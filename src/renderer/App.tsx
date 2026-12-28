@@ -8,7 +8,13 @@ async function connect() {
       setTimeout(() => reject(new Error('No reply in 5 seconds')), REPLY_TIMEOUT_MS)
     )
     const reply = await Promise.race([window.anvil.getState(), timeout])
-    if (reply.type === 'state') return 'Connected'
+    if (
+      reply.type === 'state' &&
+      Array.isArray(reply.workspaces) &&
+      Array.isArray(reply.sessions)
+    ) {
+      return 'Connected'
+    }
   } catch (error) {
     console.error(error)
   }
