@@ -41,12 +41,19 @@ test.describe('folder', () => {
       const button = page.getByRole('button', { name })
       await expect(button.locator('svg')).toBeVisible()
       await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+      // The width changes when the font of the folder path loads.
+      await page.evaluate(async () => void (await document.fonts.ready))
       const position = await button.boundingBox()
-      await button.hover()
-      await expect(button).toHaveCSS('background-color', 'rgb(244, 244, 245)')
-      expect(await button.boundingBox()).toEqual(position)
-      await page.mouse.down()
-      await expect(button).toHaveCSS('background-color', 'rgb(227, 230, 233)')
+      // The window can open under the real pointer of the Mac, which can end the hover or the press.
+      await expect(async () => {
+        await page.mouse.move(0, 0)
+        await page.mouse.up()
+        await button.hover()
+        await expect(button).toHaveCSS('background-color', 'rgb(244, 244, 245)', { timeout: 500 })
+        expect(await button.boundingBox()).toEqual(position)
+        await page.mouse.down()
+        await expect(button).toHaveCSS('background-color', 'rgb(227, 230, 233)', { timeout: 500 })
+      }).toPass({ timeout: 5000 })
       await page.mouse.move(0, 0)
       await page.mouse.up()
       await message(page).focus()
@@ -378,7 +385,9 @@ test.describe('formatted text', () => {
     const outer = (await block.boundingBox())!
     const code = (await block.locator('code').boundingBox())!
     const above = code.y - outer.y
-    const below = outer.y + outer.height - code.y - code.height
+    // macOS shows a permanent scrollbar under the code when the Mac has no trackpad.
+    const scrollbar = await block.locator('pre').evaluate((element: HTMLElement) => element.offsetHeight - element.clientHeight - 2)
+    const below = outer.y + outer.height - code.y - code.height - scrollbar
     expect(Math.abs(above - below)).toBeLessThanOrEqual(2)
 
     await block.hover()
