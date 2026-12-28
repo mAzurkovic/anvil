@@ -41,11 +41,13 @@ function mergeItems(older: Item[], newer: Item[]) {
 
 const groupedTools = ['Read', 'Grep', 'Glob']
 
-function toRows(items: (TextItem | ToolItem)[]) {
+function toRows(items: (TextItem | ToolItem)[], waiting: Set<string>) {
   const rows: (TextItem | ToolItem[])[] = []
   let group: ToolItem[] | null = null
   for (const item of items) {
-    if (item.kind !== 'tool') {
+    if (waiting.has(item.id)) {
+      group = null
+    } else if (item.kind !== 'tool') {
       rows.push(item)
       group = null
     } else if (item.state !== 'done' || !groupedTools.includes(item.name)) {
@@ -88,9 +90,7 @@ function Chat({ items, working }: { items: Item[]; working: boolean }) {
     .filter((item) => item.kind === 'approval')
     .filter(({ answer }) => answer === null)
   const waiting = new Set(approvals.map(({ actionId }) => actionId))
-  const rows = toRows(
-    items.filter((item) => item.kind !== 'approval').filter(({ id }) => !waiting.has(id))
-  )
+  const rows = toRows(items.filter((item) => item.kind !== 'approval'), waiting)
 
   const toggleAction = useCallback((id: string, grouped: boolean) => {
     setOpenActions((current) => current.symmetricDifference(new Set([id])))

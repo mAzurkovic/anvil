@@ -3,18 +3,11 @@ import type {
   FileWriteInput,
   NotebookEditInput
 } from '@anthropic-ai/claude-agent-sdk/sdk-tools'
-import { structuredPatch } from 'diff'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { markLines, summarize } from './actions'
-
-const COMPARE_TIMEOUT_MS = 1000
-
-function unixLines(text: string) {
-  return text.replaceAll('\r\n', '\n')
-}
+import { compare, replaceAllLines, summarize, unixLines } from './actions'
 
 function readText(path: string) {
   try {
@@ -22,19 +15,6 @@ function readText(path: string) {
   } catch {
     return ''
   }
-}
-
-function replaceAllLines(before: string, after: string): Change[] {
-  return [{ lines: [...markLines('-', before), ...markLines('+', after)] }]
-}
-
-function compare(before: string, after: string): Change[] {
-  const patch = structuredPatch('', '', before, unixLines(after), '', '', {
-    context: 0,
-    timeout: COMPARE_TIMEOUT_MS
-  })
-  if (!patch) return replaceAllLines(before, after)
-  return patch.hunks.map(({ lines }) => ({ lines: lines.filter((line) => line[0] !== '\\') }))
 }
 
 function editChanges(text: string, { old_string, new_string, replace_all }: FileEditInput) {
@@ -80,13 +60,17 @@ function fileChanges(name: string, input: unknown, folder: string) {
 }
 
 function describe(name: string, input: Record<string, unknown>, folder: string) {
+  const allInput = JSON.stringify(input, null, 2)
   const changes = fileChanges(name, input, folder)
-  if (changes) return { title: `Edit ${summarize(name, input, folder)}?`, detail: '', changes }
+  if (changes) {
+    const title = `Edit ${summarize(name, input, folder)}?`
+    return changes.length ? { title, detail: '', changes } : { title, detail: allInput }
+  }
   if (name === 'Bash') return { title: 'Run this command?', detail: String(input.command) }
   if (name === 'ExitPlanMode' && input.plan) {
     return { title: 'Start this plan?', detail: String(input.plan) }
   }
-  return { title: `Allow ${name}?`, detail: JSON.stringify(input, null, 2) }
+  return { title: `Allow ${name}?`, detail: allInput }
 }
 
 export function createApproval(

@@ -157,6 +157,19 @@ test('shows all lines of a new file as added, and the changed lines of a file th
   await expect(changedLines(page)).toHaveText(['-old', '+new'])
 })
 
+test('shows the changed lines of a replaced and a deleted notebook cell', async ({ page, claude }) => {
+  const results: [object, string[]][] = [
+    [{ old_source: 'a = 1\nb = 1', new_source: 'a = 1\nb = 2', edit_mode: 'replace' }, ['-b = 1', '+b = 2']],
+    [{ old_source: 'c = 1', new_source: 'ignored', edit_mode: 'delete' }, ['-c = 1']]
+  ]
+  for (const [index, [result, lines]] of results.entries()) {
+    claude.startAction(String(index), 'NotebookEdit', { notebook_path: `/${index}.ipynb` })
+    claude.completeAction(String(index), 'Updated', result)
+    await expect(parts(page)).toHaveText(['NotebookEdit', `/${index}.ipynb`, 'done'])
+    await expect(changedLines(page)).toHaveText(lines)
+  }
+})
+
 test('opens the output of a file change that has no changed lines', async ({ page, claude }) => {
   const results = [
     undefined,
@@ -254,6 +267,15 @@ test.describe('reads and searches in a row', () => {
       'Hello', searched, 'Text', searched, 'Bashlsdone', searched,
       'Read/no.tsfailedNo such file', searched, 'Notice', 'Again', searched
     ])
+  })
+
+  test('end at an action that waits for an approval', async ({ page, claude }) => {
+    search(claude, 'a')
+    claude.askToRun('fetch', 'WebFetch', { url: 'https://example.com' })
+    search(claude, 'b')
+    await expect(page.locator('.action')).toHaveText(['Grepadone', 'Grepbdone'])
+    await page.getByRole('button', { name: 'Allow' }).click()
+    await expect(rows(page)).toHaveText(['Grepadone', 'WebFetchrunning', 'Grepbdone'])
   })
 
   test('take a running action only when it completes, and stay open', async ({ page, claude }) => {

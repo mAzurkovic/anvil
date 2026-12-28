@@ -12,7 +12,6 @@ export function TextBox({ text }: { text: string }) {
 }
 
 export function ChangeBox({ changes }: { changes: Change[] }) {
-  if (!changes.length) return null
   return (
     <div className="action-box">
       {changes.map(({ lines }, index) => (

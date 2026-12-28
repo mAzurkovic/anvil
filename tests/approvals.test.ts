@@ -129,6 +129,16 @@ test.describe('request to change a file', () => {
     })
   }
 
+  test('shows all the input when no line changes', async ({ page, claude, folder }) => {
+    const notebook_path = join(folder, 'a.ipynb')
+    const cells = [{ id: 'one', cell_type: 'code', source: 'a = 1' }]
+    await writeFile(notebook_path, JSON.stringify({ cells }))
+    const input = { notebook_path, cell_id: 'one', new_source: 'a = 1', cell_type: 'markdown' }
+    claude.askToRun('a', 'NotebookEdit', input)
+    await expect(title(page)).toHaveText('Edit a.ipynb?')
+    expect(JSON.parse((await box(page).textContent())!)).toEqual(input)
+  })
+
   test('shows all old and new lines when the comparison takes too long', async ({ page, claude, folder }) => {
     const file_path = join(folder, 'a.txt')
     const text = (divisor: number) =>
