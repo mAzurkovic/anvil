@@ -92,6 +92,7 @@ function groupTitle(actions: ToolItem[]) {
 function Message({ item }: { item: TextItem }) {
   if (item.kind === 'user') return <div className="prompt">{item.text}</div>
   if (item.kind === 'notice') return <div className="notice" role="alert">{item.text}</div>
+  if (item.kind === 'info') return <div className="info">{item.text}</div>
   return <div className="answer"><Markdown text={item.text} /></div>
 }
 
@@ -284,12 +285,17 @@ const SessionView = memo(function SessionView({ session, items, front, frontProm
   front: boolean
   frontPrompt: RefObject<HTMLTextAreaElement | null>
 }) {
+  const shown = useRef(front)
+  if (front) shown.current = true
+
   return (
     <div className={session.state === 'new' ? 'session first-screen' : 'session'} hidden={!front}>
       {session.state === 'new' ? (
         <h1>What should we work on?</h1>
       ) : (
-        <Chat sessionId={session.id} items={items} working={session.state === 'working'} />
+        shown.current && (
+          <Chat sessionId={session.id} items={items} working={session.state === 'working'} />
+        )
       )}
       <PromptBox session={session} promptRef={front ? frontPrompt : undefined} />
     </div>

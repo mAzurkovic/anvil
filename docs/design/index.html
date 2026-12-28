@@ -141,6 +141,7 @@ pre i{font-style:normal}.k{color:light-dark(#0451a5,#9cdcfe)}.s{color:light-dark
       <i class="k">reason</i>?: <i class="b">string</i>,    <i class="c">// why the agent asks</i>
       <i class="k">answer</i>: <i class="s">'allow'</i> | <i class="s">'deny'</i> | <i class="s">'closed'</i> | <i class="b">null</i> }
   | { <i class="k">kind</i>: <i class="s">'notice'</i>, <i class="k">text</i>: <i class="b">string</i> }                  <i class="c">// from Anvil, for example an error</i>
+  | { <i class="k">kind</i>: <i class="s">'info'</i>, <i class="k">text</i>: <i class="b">string</i> }                    <i class="c">// from Anvil, not an error</i>
 )
 <i class="b">interface</i> Change { <i class="k">lines</i>: <i class="b">string</i>[] }    <i class="c">// each line starts with +, - or a space</i></code></pre>
 

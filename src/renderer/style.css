@@ -342,6 +342,10 @@ h1 {
   white-space: pre-wrap;
 }
 
+.info {
+  color: #5b6570;
+}
+
 .working {
   display: flex;
   align-items: center;
