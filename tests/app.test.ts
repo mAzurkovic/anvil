@@ -47,7 +47,8 @@ test('keeps its colors in dark mode', async ({ page }) => {
 
 test('shows no text, then an error, when no reply arrives in 5 seconds', async ({ anvil, page }) => {
   await expect(page.getByRole('heading')).toBeVisible()
-  await page.clock.install()
+  await page.clock.install({ time: 0 })
+  await page.clock.pauseAt(60_000)
   await anvil.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler('state')
     ipcMain.handle('state', () => new Promise(() => {}))
