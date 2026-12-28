@@ -11,7 +11,25 @@ const app = resolve(__dirname, '../dist/Anvil.app')
 const fakeClaude = resolve(__dirname, '../tests/fake-claude.mjs')
 const waitForFile = 'while [ ! -e "$HOME/ready" ]; do sleep 0.1; done\n'
 
-const test = base.extend<{ home: string; profile: string; claudeFolder: string | null; visible: boolean }>({
+const test = base.extend<
+  { home: string; profile: string; claudeFolder: string | null; visible: boolean },
+  { hiddenApp: string }
+>({
+  hiddenApp: [
+    async ({}, use) => {
+      const folder = await realpath(await mkdtemp(join(tmpdir(), 'anvil-hidden-')))
+      const copy = join(folder, 'Anvil.app')
+      const code = join(copy, 'Contents/Resources/app')
+      await run('cp', ['-Rc', app, copy])
+      await run('cp', [resolve(__dirname, '../tests/hidden.cjs'), code])
+      await writeFile(join(code, 'start.cjs'), "require('./hidden.cjs')\nrequire('./out/main/index.js')\n")
+      await run('plutil', ['-replace', 'main', '-string', 'start.cjs', join(code, 'package.json')])
+      await run('codesign', ['--force', '--deep', '--sign', '-', copy])
+      await use(copy)
+      await rm(folder, { recursive: true })
+    },
+    { scope: 'worker' }
+  ],
   profile: '',
   claudeFolder: 'tools',
   visible: false,
@@ -35,14 +53,18 @@ const test = base.extend<{ home: string; profile: string; claudeFolder: string |
     await use(home)
     await rm(home, { recursive: true })
   },
-  anvil: async ({ home, visible }, use) => {
+  anvil: async ({ home, visible, hiddenApp }, use) => {
     const anvil = await _electron.launch({
       executablePath: join(__dirname, 'open.sh'),
       args: [`--user-data-dir=${home}/data`],
-      env: { ...(process.env as Record<string, string>), TEST_HOME: home, APP: app, OPEN_FLAGS: visible ? '' : '-g -j' }
+      env: {
+        ...(process.env as Record<string, string>),
+        TEST_HOME: home,
+        APP: visible ? app : hiddenApp,
+        OPEN_FLAGS: visible ? '' : '-g'
+      }
     })
     await anvil.firstWindow()
-    if (!visible) await anvil.evaluate(({ app }) => app.setActivationPolicy('prohibited'))
     const pid = await anvil.evaluate(() => process.pid)
     await use(anvil)
     await anvil.close()
@@ -79,9 +101,10 @@ test('has the name and version of Anvil, a valid signature and no Claude Code', 
   expect(await anvil.evaluate(({ app }) => [app.name, app.getVersion()])).toEqual(['Anvil', version])
   expect(await anvil.evaluate(({ Menu }) => Menu.getApplicationMenu()!.items[0].label)).toBe('Anvil')
   await run('codesign', ['--verify', '--deep', '--strict', app])
-  expect((await run('plutil', ['-p', join(app, 'Contents/Info.plist')])).stdout).not.toContain('LSBackgroundOnly')
+  const { stdout } = await run('plutil', ['-p', join(app, 'Contents/Info.plist')])
+  expect(stdout).not.toContain('LSBackgroundOnly')
   const files = await readdir(app, { recursive: true })
-  expect(files.filter((file) => file.endsWith('/claude') || file.includes('claude-agent-sdk'))).toEqual([])
+  expect(files.filter((file) => /\/claude$|claude-agent-sdk|hidden\.cjs$|start\.cjs$/.test(file))).toEqual([])
 })
 
 test('gives the agent the environment of the terminal', async ({ anvil, page, claude, folder }) => {
@@ -177,17 +200,8 @@ test.describe('without Claude Code', () => {
   })
 })
 
-test('starts next to a development copy', async ({ anvil, home }) => {
-  const development = await _electron.launch({
-    args: ['-r', resolve(__dirname, '../tests/hidden.cjs'), '.', `--user-data-dir=${home}/data`]
-  })
-  await expect((await development.firstWindow()).getByRole('heading')).toBeVisible()
-  await development.close()
-  expect(await windowState(anvil)).toHaveLength(1)
-})
-
 test.describe('in a visible window', () => {
-  test.skip(!process.env.CI, 'It takes the focus from the user, so it runs only on GitHub.')
+  test.skip(!process.env.CI, 'Shows a window, so it runs only on GitHub.')
   test.use({ profile: 'echo start >> "$HOME/shells"\n', visible: true })
 
   test('a second start shows the open window and keeps the turn', async ({ anvil, page, claude, folder, home }) => {
@@ -224,5 +238,14 @@ test.describe('in a visible window', () => {
     expect(await readFile(join(home, 'shells'), 'utf8')).toBe('start\n')
     claude.answer('Still here')
     await expect(page.locator('.answer')).toHaveText('Still here')
+  })
+
+  test('starts next to a development copy', async ({ anvil, home }) => {
+    const development = await _electron.launch({
+      args: ['-r', resolve(__dirname, '../tests/hidden.cjs'), '.', `--user-data-dir=${home}/data`]
+    })
+    await expect((await development.firstWindow()).getByRole('heading')).toBeVisible()
+    await development.close()
+    expect(await windowState(anvil)).toHaveLength(1)
   })
 })
