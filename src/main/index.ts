@@ -169,7 +169,10 @@ app.whenReady().then(() => {
     if (workspace) closeWorkspace(workspace)
   })
 
-  ipcMain.handle('session.create', () => {
+  ipcMain.handle('session.create', (_, workspaceId: string = front.id) => {
+    const workspace = workspaces.get(workspaceId)
+    if (!workspace) return
+    front = workspace
     const unsent = sessionsOf(front).find(({ state }) => state === 'new')
     front.front = unsent?.id ?? addSession(front.id, front.folder)
     emit(stateEvent())

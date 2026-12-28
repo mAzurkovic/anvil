@@ -80,6 +80,22 @@ main {
   font-weight: 400;
 }
 
+.new-session {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 4px 0 8px;
+  border-radius: 8px;
+  color: #5b6570;
+  text-align: left;
+}
+
+.new-session:hover {
+  color: inherit;
+}
+
 .sidebar-text {
   flex: 1;
   overflow: hidden;

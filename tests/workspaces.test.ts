@@ -177,6 +177,25 @@ test.describe('sidebar', () => {
     await expect(message(page)).toBeFocused()
   })
 
+  test('opens a new session at the end of any workspace that has no unsent one', async ({ anvil, page, claudes, folder }) => {
+    const name = basename(folder)
+    const create = (name: string) =>
+      page.getByRole('button', { name: `New session in ${name}`, exact: true })
+    await startIn(anvil, page, claudes, join(folder, 'api'), 'Other')
+    await create(name).dblclick()
+    await expect(sessionNames(page)).toHaveText(['Hello', 'New session', 'Other'])
+    await expect(titles(page)).toHaveText(['Hello', 'New session'])
+    await expect(frontRow(page)).toHaveText('New session')
+    await expect(page.getByRole('button', { name: folder, exact: true })).toBeVisible()
+    await expect(message(page)).toBeFocused()
+    await expect(create(name)).toHaveCount(0)
+    await expect(create('api')).toBeVisible()
+    await sidebar(page).getByRole('button', { name: 'Close New session' }).click()
+    await expect(frontTab(page)).toHaveText('Hello')
+    await create(name).click()
+    await expect(sessionNames(page)).toHaveText(['Hello', 'New session', 'Other'])
+  })
+
   test('closes the session in front with the x of its row', async ({ page, claude, claudes }) => {
     await startNext(page, claudes, 'Second')
     await sessionNames(page).first().click()
