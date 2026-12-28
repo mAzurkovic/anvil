@@ -54,6 +54,7 @@ interface AnvilApi {
   loadItems(): Promise<Item[]>
   send(text: string): Promise<void>
   answer(itemId: string, allow: boolean): Promise<void>
+  stop(): Promise<void>
   onEvent(listener: (event: StateEvent | ItemEvent) => void): void
 }
 

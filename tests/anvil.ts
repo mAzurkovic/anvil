@@ -13,6 +13,8 @@ export class FakeClaude {
   starts: { pid: number; args: string[]; cwd: string }[] = []
   prompts: { pid: number; text: string }[] = []
   answers: { id: string; behavior: string; message?: string }[] = []
+  promptsBeforeStop: number[] = []
+  private unread: string[] = []
   private socket?: Socket
 
   connect(socket: Socket) {
@@ -20,13 +22,17 @@ export class FakeClaude {
     socket.on('error', () => {})
     createInterface({ input: socket }).on('line', (line) => {
       const message = JSON.parse(line)
-      if (message.pid) this.starts.push(message)
-      else if (message.type === 'control_request') this.reply(message.request_id)
-      else if (message.type === 'control_response') {
+      if (message.pid) {
+        this.starts.push(message)
+        this.unread = []
+      } else if (message.type === 'control_request') {
+        if (message.request.subtype === 'interrupt') this.promptsBeforeStop.push(this.prompts.length)
+        this.reply(message.request_id)
+      } else if (message.type === 'control_response') {
         const { request_id, response } = message.response
         this.answers.push({ id: request_id, behavior: response.behavior, message: response.message })
-      }
-      else if (message.type === 'user') {
+      } else if (message.type === 'user') {
+        this.unread.push(message.uuid)
         this.prompts.push({ pid: this.starts.at(-1)!.pid, text: message.message.content })
       }
     })
@@ -104,17 +110,37 @@ export class FakeClaude {
     })
   }
 
-  end() {
-    this.send({ type: 'result', subtype: 'success', is_error: false, result: '' })
+  private endTurn(result: object, readCount = this.unread.length) {
+    this.send({ type: 'result', user_message_uuids: this.unread.splice(0, readCount), ...result })
   }
 
-  answer(text: string) {
+  end(readCount?: number) {
+    this.endTurn({ subtype: 'success', is_error: false, result: '' }, readCount)
+  }
+
+  answer(text: string, readCount?: number) {
     this.completeText(text)
-    this.end()
+    this.end(readCount)
   }
 
   fail(result: string) {
-    this.send({ type: 'result', subtype: 'success', is_error: true, result })
+    this.endTurn({ subtype: 'success', is_error: true, result })
+  }
+
+  failDuringExecution(errors: string[]) {
+    this.endTurn({ subtype: 'error_during_execution', is_error: true, errors })
+  }
+
+  endStopped(readCount?: number) {
+    this.endTurn(
+      {
+        subtype: 'error_during_execution',
+        is_error: true,
+        errors: ['Stopped'],
+        terminal_reason: 'aborted_streaming'
+      },
+      readCount
+    )
   }
 
   exit(code: number, stderr = '') {
