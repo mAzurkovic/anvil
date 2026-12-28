@@ -44,12 +44,12 @@ function outputText({ content = '', is_error }: ToolResult) {
   return is_error ? text.replace(/^<tool_use_error>(.*)<\/tool_use_error>$/s, '$1') : text
 }
 
-function fileChanges(path: string, result?: Partial<FileEditOutput & FileWriteOutput>): Change[] {
+function fileChanges(result?: Partial<FileEditOutput & FileWriteOutput>): Change[] {
   if (result?.type === 'create' && result.content) {
     const lines = result.content.replace(/\r?\n$/, '').split(/\r?\n/)
-    return [{ path, lines: lines.map((line) => `+${line}`) }]
+    return [{ lines: lines.map((line) => `+${line}`) }]
   }
-  return (result?.structuredPatch ?? []).map(({ lines }) => ({ path, lines }))
+  return (result?.structuredPatch ?? []).flatMap(({ lines }) => (lines ? { lines } : []))
 }
 
 export function completeAction(action: ToolItem, block: ToolResult, result: unknown): ToolItem {
@@ -60,7 +60,7 @@ export function completeAction(action: ToolItem, block: ToolResult, result: unkn
     const read = result as FileReadOutput | undefined
     if (read?.type === 'text') done.lines = read.file.numLines
   } else if (action.name === 'Edit' || action.name === 'Write') {
-    done.changes = fileChanges(action.summary, result as FileEditOutput & FileWriteOutput)
+    done.changes = fileChanges(result as FileEditOutput & FileWriteOutput)
   }
   return done
 }

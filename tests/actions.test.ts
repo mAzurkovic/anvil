@@ -92,6 +92,21 @@ test('shows output as plain text in a box that scrolls', async ({ page, claude }
   expect(await page.locator('.chat').evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0)
 })
 
+test('keeps an opened output in its position when the next action starts', async ({ page, claude }) => {
+  claude.completeText('line\n\n'.repeat(60))
+  claude.startAction('a', 'Bash', { command: 'npm test' })
+  claude.completeAction('a', 'line\n'.repeat(100))
+  await expect(parts(page).last()).toHaveText('done')
+  await line(page).click()
+  await expect(box(page)).toBeVisible()
+  const scrollTop = () => page.locator('.chat').evaluate((element) => element.scrollTop)
+  const top = await scrollTop()
+  expect(top).toBeGreaterThan(0)
+  claude.startAction('b', 'Bash', { command: 'npm run lint' })
+  await expect(parts(page).last()).toHaveText('running')
+  expect(await scrollTop()).toBe(top)
+})
+
 test('shows the reason of a failed or refused action without a click', async ({ page, claude }) => {
   claude.startAction('a', 'Bash', { command: 'npm run lint' })
   claude.failAction('a', 'Exit code 1\nsrc/app.ts: unexpected token')
@@ -140,7 +155,12 @@ test('shows all lines of a new file as added, and the changed lines of a file th
 })
 
 test('opens the output of a file change that has no changed lines', async ({ page, claude }) => {
-  const results = [undefined, { type: 'create', content: '', ...patch() }, { type: 'update', content: 'a', ...patch() }]
+  const results = [
+    undefined,
+    { type: 'create', content: '', ...patch() },
+    { type: 'update', content: 'a', ...patch() },
+    { structuredPatch: [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 1 }] }
+  ]
   for (const [index, result] of results.entries()) {
     claude.startAction(String(index), 'Write', { file_path: `/${index}.ts` })
     claude.completeAction(String(index), 'Written', result)
