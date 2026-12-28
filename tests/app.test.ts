@@ -66,15 +66,22 @@ test('shows an error when the reply is an error', async ({ anvil, page }) => {
   await expect(page.getByRole('status')).toHaveText(ERROR)
 })
 
-test('shows an error when the reply is not a state event', async ({ anvil, page }) => {
-  await expect(page.getByRole('status')).toHaveText('Connected')
-  await anvil.evaluate(({ ipcMain }) => {
-    ipcMain.removeHandler('state')
-    ipcMain.handle('state', () => ({}))
+for (const reply of [
+  {},
+  { type: 'state' },
+  { type: 'state', workspaces: null, sessions: [] },
+  { type: 'state', workspaces: [], sessions: 'x' }
+]) {
+  test(`shows an error when the reply is ${JSON.stringify(reply)}`, async ({ anvil, page }) => {
+    await expect(page.getByRole('status')).toHaveText('Connected')
+    await anvil.evaluate(({ ipcMain }, reply) => {
+      ipcMain.removeHandler('state')
+      ipcMain.handle('state', () => reply)
+    }, reply)
+    await page.reload()
+    await expect(page.getByRole('status')).toHaveText(ERROR)
   })
-  await page.reload()
-  await expect(page.getByRole('status')).toHaveText(ERROR)
-})
+}
 
 test('quits when the window closes', async ({ anvil, page }) => {
   const exited = new Promise((resolve) => anvil.process().once('exit', resolve))
