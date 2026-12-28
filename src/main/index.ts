@@ -9,7 +9,14 @@ import { readTerminal } from './terminal'
 if (app.isPackaged && !app.requestSingleInstanceLock()) app.exit()
 
 const terminal = app.isPackaged
-  ? readTerminal({ shell: userInfo().shell!, home: homedir(), env: process.env })
+  ? app.whenReady().then(() =>
+      readTerminal({
+        shell: userInfo().shell!,
+        home: homedir(),
+        locale: app.getSystemLocale(),
+        env: process.env
+      })
+    )
   : undefined
 
 protocol.registerSchemesAsPrivileged([

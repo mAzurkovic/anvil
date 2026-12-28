@@ -191,6 +191,14 @@ export const test = base.extend<{
   }
 })
 
+export function isRunning(pid: number) {
+  try {
+    return process.kill(pid, 0)
+  } catch {
+    return false
+  }
+}
+
 export async function chooseInFolderWindow(anvil: ElectronApplication, filePaths: string[]) {
   await anvil.evaluate(({ dialog }, filePaths) => {
     dialog.showOpenDialog = async () => ({ canceled: !filePaths.length, filePaths })

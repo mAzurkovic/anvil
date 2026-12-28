@@ -1,7 +1,7 @@
 import type { ElectronApplication, Page } from '@playwright/test'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { chooseInFolderWindow, expect, sendPrompt, startConversation, test } from './anvil'
+import { chooseInFolderWindow, expect, isRunning, sendPrompt, startConversation, test } from './anvil'
 
 const working = (page: Page) => page.getByRole('status')
 const answer = (page: Page) => page.locator('.answer').last()
@@ -21,14 +21,6 @@ async function recordOpenedLinks(anvil: ElectronApplication) {
     shell.openExternal = async (url) => void opened.push(url)
   })
   return () => anvil.evaluate(() => (globalThis as unknown as { opened: string[] }).opened)
-}
-
-function isRunning(pid: number) {
-  try {
-    return process.kill(pid, 0)
-  } catch {
-    return false
-  }
 }
 
 test.describe('folder', () => {
