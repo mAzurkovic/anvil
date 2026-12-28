@@ -4,7 +4,9 @@ const REPLY_TIMEOUT_MS = 5000
 
 async function connect() {
   try {
-    const timeout = new Promise<never>((_, reject) => setTimeout(reject, REPLY_TIMEOUT_MS))
+    const timeout = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('No reply in 5 seconds')), REPLY_TIMEOUT_MS)
+    )
     const reply = await Promise.race([window.anvil.getState(), timeout])
     if (reply.type === 'state') return 'Connected'
   } catch (error) {

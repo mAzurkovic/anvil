@@ -15,10 +15,11 @@ const test = base.extend<{ anvil: ElectronApplication; page: Page }>({
 
 test('opens one window with the title and start size', async ({ anvil, page }) => {
   await expect(page).toHaveTitle('Anvil')
+  const area = await anvil.evaluate(({ screen }) => screen.getPrimaryDisplay().workAreaSize)
   const sizes = await anvil.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows().map((window) => window.getSize())
   )
-  expect(sizes).toEqual([[1440, 900]])
+  expect(sizes).toEqual([[Math.min(1440, area.width), Math.min(900, area.height)]])
 })
 
 test('shows only the connected status after the state event arrives', async ({ page }) => {
@@ -47,7 +48,9 @@ test('shows no text, then an error, when no reply arrives in 5 seconds', async (
   await page.getByRole('status').waitFor({ state: 'attached' })
   await page.clock.runFor(4900)
   await expect(page.getByRole('status')).toBeEmpty()
+  const logged = page.waitForEvent('console', (message) => message.type() === 'error')
   await page.clock.runFor(200)
+  expect((await logged).text()).toContain('No reply in 5 seconds')
   await expect(page.getByRole('status')).toHaveText(ERROR)
 })
 
