@@ -18,8 +18,23 @@ test('shows the first screen after the state event arrives', async ({ page }) =>
   await expect(page.getByRole('status')).toHaveCount(0)
   expect(await page.evaluate(() => window.anvil.getState())).toEqual({
     type: 'state',
-    workspaces: [],
-    sessions: [{ id: expect.any(String), title: 'New session', folder: null, state: 'new' }],
+    workspaces: [
+      {
+        id: expect.any(String),
+        name: 'New workspace',
+        color: expect.any(String),
+        front: expect.any(String)
+      }
+    ],
+    sessions: [
+      {
+        id: expect.any(String),
+        workspaceId: expect.any(String),
+        title: 'New session',
+        folder: null,
+        state: 'new'
+      }
+    ],
     front: expect.any(String)
   })
 })

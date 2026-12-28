@@ -11,11 +11,17 @@ import {
 import { Action } from './Action'
 import { Approval } from './Approval'
 import { Markdown } from './Markdown'
+import { Sidebar } from './Sidebar'
 import { Tabs } from './Tabs'
 
 const REPLY_TIMEOUT_MS = 5000
 const END_TOLERANCE_PX = 2
 const noItems: Item[] = []
+
+function frontSessions({ sessions, front }: StateEvent) {
+  const workspaceId = sessions.find(({ id }) => id === front)?.workspaceId
+  return sessions.filter((session) => session.workspaceId === workspaceId)
+}
 
 async function load() {
   const state = await window.anvil.getState()
@@ -312,7 +318,7 @@ export function App() {
 
   useEffect(() => {
     if (!state) return
-    const { sessions } = state
+    const sessions = frontSessions(state)
 
     function onKeyDown(event: globalThis.KeyboardEvent) {
       if (!event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
@@ -341,17 +347,20 @@ export function App() {
 
   return (
     <main>
-      <Tabs sessions={state.sessions} front={state.front} onClick={focusPrompt} />
-      <div className="sessions">
-        {state.sessions.map((session) => (
-          <SessionView
-            key={session.id}
-            session={session}
-            items={items.get(session.id) ?? noItems}
-            front={session.id === state.front}
-            frontPrompt={frontPrompt}
-          />
-        ))}
+      <Sidebar state={state} focusPrompt={focusPrompt} />
+      <div className="workspace">
+        <Tabs sessions={frontSessions(state)} front={state.front} onClick={focusPrompt} />
+        <div className="sessions">
+          {state.sessions.map((session) => (
+            <SessionView
+              key={session.id}
+              session={session}
+              items={items.get(session.id) ?? noItems}
+              front={session.id === state.front}
+              frontPrompt={frontPrompt}
+            />
+          ))}
+        </div>
       </div>
     </main>
   )

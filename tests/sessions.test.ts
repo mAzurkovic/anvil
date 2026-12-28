@@ -14,9 +14,9 @@ const tabs = (page: Page) => page.locator('.tab-name')
 const titles = (page: Page) => page.locator('.tab-title')
 const frontTab = (page: Page) => page.locator('.tab-name[aria-current="true"] .tab-title')
 const message = (page: Page) => page.getByRole('textbox', { name: 'Message' })
-const addButton = (page: Page) => page.getByRole('button', { name: 'New session', exact: true })
+const addButton = (page: Page) => page.locator('.tabs .add')
 const closeButton = (page: Page, title: string) =>
-  page.getByRole('button', { name: `Close ${title}`, exact: true })
+  page.locator('.tabs').getByRole('button', { name: `Close ${title}`, exact: true })
 const visible = (page: Page, selector: string) => page.locator(selector).filter({ visible: true })
 const scrollTop = (page: Page) => visible(page, '.chat').evaluate((element) => element.scrollTop)
 const distanceFromEnd = (page: Page) =>
@@ -31,14 +31,16 @@ async function selectFolder(anvil: ElectronApplication, page: Page, current: str
 }
 
 async function narrowWindow(anvil: ElectronApplication, page: Page) {
-  await anvil.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(500, 900))
-  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(500)
+  await anvil.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(796, 900))
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(796)
 }
 
 async function startNext(page: Page, claudes: FakeClaude[], text: string) {
   const claude = new FakeClaude(`conversation-${claudes.length + 1}`)
   claudes.push(claude)
+  const count = await titles(page).count()
   await addButton(page).click()
+  await expect(titles(page)).toHaveCount(count + 1)
   await expect(frontTab(page)).toHaveText('New session')
   await sendPrompt(page, claude, text)
   claude.begin()
@@ -146,7 +148,7 @@ test.describe('name', () => {
 test.describe('new session', () => {
   test.beforeEach(({ anvil, page, claude, folder }) => startConversation(anvil, page, claude, folder))
 
-  test('opens at the right with the folder of the front tab and the focus in its prompt box', async ({ anvil, page, claudes, folder }) => {
+  test('opens at the right with the folder of the workspace and the focus in its prompt box', async ({ anvil, page, claudes, folder }) => {
     await page.keyboard.press('Meta+t')
     await expect(titles(page)).toHaveText(['Hello', 'New session'])
     await expect(frontTab(page)).toHaveText('New session')
@@ -156,8 +158,7 @@ test.describe('new session', () => {
     claudes.push(second)
     await sendPrompt(page, second, 'Second')
     expect(second.starts[0].cwd).toBe('/')
-    await tabs(page).first().click()
-    await expect(page.getByText(folder)).toBeVisible()
+    await expect(frontTab(page)).toHaveText('Second')
     await addButton(page).click()
     await expect(titles(page)).toHaveText(['Hello', 'Second', 'New session'])
     await expect(page.getByRole('button', { name: folder })).toBeVisible()
@@ -260,7 +261,7 @@ test.describe('change of tab', () => {
       await expect(message(page)).toBeFocused()
     }
     await expect(frontTab(page)).toHaveText('Hello')
-    await page.locator('.new-session').focus()
+    await addButton(page).focus()
     await page.keyboard.press('Meta+1')
     await expect(message(page)).toBeFocused()
   })
@@ -452,7 +453,7 @@ test('has no menu item that uses Command-W', async ({ anvil, page }) => {
   expect(shortcuts.join()).not.toMatch(/\+W\b/i)
 })
 
-test('a command for an unknown session changes nothing', async ({ page }) => {
+test('a command for an unknown session or workspace changes nothing', async ({ page }) => {
   await expect(message(page)).toBeVisible()
   const [before, items, after] = await page.evaluate(async () => {
     const { anvil } = window
@@ -462,6 +463,9 @@ test('a command for an unknown session changes nothing', async ({ page }) => {
     await anvil.send('unknown', 'Hello')
     await anvil.answer('unknown', 'a', true)
     await anvil.stop('unknown')
+    await anvil.renameWorkspace('unknown', 'Name')
+    await anvil.closeWorkspace('unknown')
+    await anvil.createSession('unknown')
     return [before, await anvil.loadItems('unknown'), await anvil.getState()] as const
   })
   expect(after).toEqual(before)
@@ -474,6 +478,7 @@ test('a reload during work keeps the tabs, their chats and the front tab', async
   await addButton(page).click()
   await selectFolder(anvil, page, folder, '/code/api')
   await tabs(page).nth(1).click()
+  await expect(frontTab(page)).toHaveText('Second')
   await message(page).fill('Unsent')
   claude.openText()
   claude.addText('Before')
