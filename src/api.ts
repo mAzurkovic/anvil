@@ -56,7 +56,7 @@ interface AnvilApi {
   getState(): Promise<StateEvent>
   createSession(): Promise<void>
   showSession(sessionId: string): Promise<void>
-  closeSession(sessionId: string): Promise<void>
+  closeSession(sessionId?: string): Promise<void>
   selectFolder(sessionId: string): Promise<void>
   loadItems(sessionId: string): Promise<Item[]>
   send(sessionId: string, text: string): Promise<void>

@@ -312,7 +312,7 @@ export function App() {
 
   useEffect(() => {
     if (!state) return
-    const { sessions, front } = state
+    const { sessions } = state
 
     function onKeyDown(event: globalThis.KeyboardEvent) {
       if (!event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
@@ -327,7 +327,7 @@ export function App() {
       } else if (key === 't') {
         window.anvil.createSession()
       } else if (!event.repeat) {
-        window.anvil.closeSession(front)
+        window.anvil.closeSession()
       }
       focusPrompt()
     }

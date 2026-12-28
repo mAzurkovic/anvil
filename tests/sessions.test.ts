@@ -30,6 +30,11 @@ async function selectFolder(anvil: ElectronApplication, page: Page, current: str
   await expect(page.getByRole('button', { name: folder })).toBeVisible()
 }
 
+async function narrowWindow(anvil: ElectronApplication, page: Page) {
+  await anvil.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(500, 900))
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(500)
+}
+
 async function startNext(page: Page, claudes: FakeClaude[], text: string) {
   const claude = new FakeClaude(`conversation-${claudes.length + 1}`)
   claudes.push(claude)
@@ -281,8 +286,7 @@ test.describe('change of tab', () => {
 
   test('scrolls the tab into view, also after a reload', async ({ anvil, page, claudes }) => {
     for (let number = 2; number <= 6; number++) await startNext(page, claudes, `Session ${number}`)
-    await anvil.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(500, 900))
-    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(500)
+    await narrowWindow(anvil, page)
     await page.keyboard.press('Meta+1')
     await expect(tabs(page).first()).toBeInViewport({ ratio: 1 })
     await expect(tabs(page).last()).not.toBeInViewport()
@@ -291,6 +295,14 @@ test.describe('change of tab', () => {
     await expect(tabs(page).first()).not.toBeInViewport()
     await page.reload()
     await expect(closeButton(page, 'Session 6')).toBeInViewport({ ratio: 1 })
+  })
+
+  test('keeps the whole tab in view when the first prompt makes it wider', async ({ anvil, page, claudes }) => {
+    await narrowWindow(anvil, page)
+    for (let number = 2; number <= 4; number++) await startNext(page, claudes, `Session ${number}`)
+    const name = 'Fifth session with longer name'
+    await startNext(page, claudes, name)
+    await expect(closeButton(page, name)).toBeInViewport({ ratio: 1 })
   })
 })
 
@@ -359,6 +371,32 @@ test.describe('close', () => {
     await expect(message(page)).toBeFocused()
     await page.waitForTimeout(200)
     await expect(titles(page)).toHaveText(['Second', 'Third'])
+  })
+
+  test('keeps the front tab when the second click of a double click hits the name of a wider tab', async ({ page, claudes }) => {
+    await startNext(page, claudes, 'Second session with longer name')
+    await startNext(page, claudes, 'Third')
+    const { x, y } = (await closeButton(page, 'Hello').boundingBox())!
+    await page.mouse.move(x + 5, y + 5)
+    await page.mouse.down()
+    await page.mouse.up()
+    await expect(tabs(page)).toHaveCount(2)
+    await page.mouse.down({ clickCount: 2 })
+    await page.mouse.up({ clickCount: 2 })
+    await page.waitForTimeout(200)
+    await expect(titles(page)).toHaveText(['Second session with longer name', 'Third'])
+    await expect(frontTab(page)).toHaveText('Third')
+  })
+
+  test('closes the tab that Command and a number selected immediately before Command-W', async ({ page, claudes }) => {
+    await startNext(page, claudes, 'Second')
+    await tabs(page).first().click()
+    await expect(frontTab(page)).toHaveText('Hello')
+    await page.evaluate(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit2', key: '2', metaKey: true }))
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'w', metaKey: true }))
+    })
+    await expect(titles(page)).toHaveText(['Hello'])
   })
 
   test('closes one tab while Command-W is held down, and keeps the window open', async ({ anvil, page, claudes }) => {

@@ -6,10 +6,11 @@ export function Tabs({ sessions, front, onClick }: {
   onClick: () => void
 }) {
   const frontTab = useRef<HTMLDivElement>(null)
+  const frontTitle = sessions.find(({ id }) => id === front)?.title
 
   useEffect(() => {
     frontTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [front])
+  }, [front, frontTitle])
 
   return (
     <div className="tabs" role="group" aria-label="Sessions" onClick={onClick}>
@@ -20,7 +21,7 @@ export function Tabs({ sessions, front, onClick }: {
             className="tab-name"
             aria-current={id === front}
             title={title}
-            onClick={() => window.anvil.showSession(id)}
+            onClick={({ detail }) => detail < 2 && window.anvil.showSession(id)}
           >
             <span className="tab-title">{title}</span>
             <span className="agent">claude</span>
