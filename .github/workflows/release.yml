@@ -16,6 +16,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run package
+      - run: npx playwright test -c tests-app
       - run: gh release create "$GITHUB_REF_NAME" dist/Anvil.zip --verify-tag --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
