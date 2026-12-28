@@ -45,6 +45,7 @@ interface Session {
   title: string
   folder: string | null
   state: 'new' | 'working' | 'ready'
+  question: string | null
 }
 
 interface StateEvent {
@@ -52,6 +53,7 @@ interface StateEvent {
   workspaces: Workspace[]
   sessions: Session[]
   front: string
+  saveError: string | null
 }
 
 interface ItemEvent {
@@ -59,6 +61,14 @@ interface ItemEvent {
   sessionId: string
   item: Item
 }
+
+interface ItemsEvent {
+  type: 'items'
+  sessionId: string
+  items: Item[]
+}
+
+type AnvilEvent = StateEvent | ItemEvent | ItemsEvent
 
 interface AnvilApi {
   getState(): Promise<StateEvent>
@@ -72,8 +82,9 @@ interface AnvilApi {
   loadItems(sessionId: string): Promise<Item[]>
   send(sessionId: string, text: string): Promise<void>
   answer(sessionId: string, itemId: string, allow: boolean): Promise<void>
+  answerQuestion(sessionId: string, start: boolean): Promise<void>
   stop(sessionId: string): Promise<void>
-  onEvent(listener: (event: StateEvent | ItemEvent) => void): void
+  onEvent(listener: (event: AnvilEvent) => void): void
 }
 
 interface Window {
