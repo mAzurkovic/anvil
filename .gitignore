@@ -1,0 +1,13 @@
+# Old prototype, only to look at
+/prototype/
+
+# Private design files, kept local
+/docs/
+/design/
+
+node_modules/
+out/
+dist/
+.DS_Store
+*.log
+.env*
