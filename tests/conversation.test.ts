@@ -8,6 +8,11 @@ const answer = (page: Page) => page.locator('.answer').last()
 const message = (page: Page) => page.getByLabel('Message')
 const sendButton = (page: Page) => page.getByRole('button', { name: 'Send' })
 
+const distanceFromEnd = (page: Page) =>
+  page
+    .locator('.chat')
+    .evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight)
+
 async function recordOpenedLinks(anvil: ElectronApplication) {
   await anvil.evaluate(({ shell }) => {
     const opened: string[] = []
@@ -27,6 +32,7 @@ function isRunning(pid: number) {
 
 test.describe('folder', () => {
   test('can be selected and changed, and stays when the user cancels', async ({ anvil, page }) => {
+    await expect(page.getByRole('button', { name: 'Select a folder' })).toHaveCSS('font-family', /^"IBM Plex Sans"/)
     await chooseInFolderWindow(anvil, [join(homedir(), 'code/api')])
     await page.getByRole('button', { name: 'Select a folder' }).click()
     await chooseInFolderWindow(anvil, [`${homedir()}-other/web`])
@@ -178,13 +184,14 @@ test.describe('formatted text', () => {
   test('colors code in a known language, scrolls long lines and copies the exact code', async ({ anvil, page, claude, folder }) => {
     const code = `const a = "<b>"\n\n  // ${'long '.repeat(100)}\n`
     await startConversation(anvil, page, claude, folder)
-    claude.answer(`\`\`\`js\n${code}\n\`\`\`\n\n\`\`\`\nplain const\n\`\`\`\n\n\`\`\`nolang\nother const\n\`\`\``)
+    claude.answer(`\`\`\`js\n${code}\n\`\`\`\n\n\`\`\`\nplain const\n\`\`\`\n\n\`\`\`nolang\nother const\n\`\`\`\n\n\`\`\`dockerfile\nFROM node\n\`\`\``)
     const blocks = answer(page).locator('.code-block')
-    await expect(blocks).toHaveCount(3)
+    await expect(blocks).toHaveCount(4)
     const color = await blocks.first().locator('code').evaluate((element) => getComputedStyle(element).color)
     await expect(blocks.first().locator('.hljs-keyword')).not.toHaveCSS('color', color)
     await expect(blocks.nth(1).locator('span')).toHaveCount(0)
     await expect(blocks.nth(2).locator('span')).toHaveCount(0)
+    await expect(blocks.nth(3).locator('.hljs-keyword')).toHaveText('FROM')
     const pre = blocks.first().locator('pre')
     expect(await pre.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
     await anvil.evaluate(({ clipboard }) => clipboard.clear())
@@ -244,15 +251,17 @@ test.describe('formatted text', () => {
 test('opens web links in the browser and never in the window', async ({ anvil, page, claude, folder }) => {
   const opened = await recordOpenedLinks(anvil)
   await startConversation(anvil, page, claude, folder)
-  claude.answer('[web](https://example.com/a)')
-  await answer(page).getByRole('link').click()
-  await expect.poll(opened).toEqual(['https://example.com/a'])
+  claude.answer('[web](https://example.com/a) [![Build](https://img.example.com/b.svg)](https://ci.example.com/run)')
+  await answer(page).getByRole('link', { name: 'web' }).click()
+  await answer(page).getByText('Build').click()
+  const clicked = ['https://example.com/a', 'https://ci.example.com/run']
+  await expect.poll(opened).toEqual(clicked)
   await page.evaluate(() => {
     window.open('file:///etc/hosts')
     window.open('http://example.com/b')
     location.href = 'https://example.com/c'
   })
-  await expect.poll(opened).toEqual(['https://example.com/a', 'http://example.com/b'])
+  await expect.poll(opened).toEqual([...clicked, 'http://example.com/b'])
   const pages = await anvil.evaluate(({ webContents }) =>
     Promise.all(
       webContents.getAllWebContents().map(async (contents) => ({
@@ -261,14 +270,13 @@ test('opens web links in the browser and never in the window', async ({ anvil, p
       }))
     )
   )
-  expect(pages).toEqual([{ url: 'anvil://app/index.html', answer: 'web' }])
+  expect(pages).toEqual([{ url: 'anvil://app/index.html', answer: 'web Build' }])
 })
 
 test('follows new text unless the user scrolls up', async ({ anvil, page, claude, folder }) => {
   await startConversation(anvil, page, claude, folder)
   const chat = page.locator('.chat')
-  const distance = () =>
-    chat.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight)
+  const distance = () => distanceFromEnd(page)
   const paragraphs = 'Text\n\n'.repeat(60)
   claude.openText()
   claude.addText(paragraphs)
@@ -290,7 +298,49 @@ test('follows new text unless the user scrolls up', async ({ anvil, page, claude
   expect(await distance()).toBeLessThan(2)
 })
 
+test('follows new text after the window size changes', async ({ anvil, page, claude, folder }) => {
+  await startConversation(anvil, page, claude, folder)
+  const paragraphs = `${'Long text '.repeat(30)}\n\n`.repeat(20)
+  claude.openText()
+  claude.addText(paragraphs)
+  await expect(answer(page).locator('p')).toHaveCount(20)
+  await anvil.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(500, 900))
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(500)
+  await expect.poll(() => distanceFromEnd(page)).toBeLessThan(2)
+  claude.addText(paragraphs)
+  await expect(answer(page).locator('p')).toHaveCount(40)
+  await expect.poll(() => distanceFromEnd(page)).toBeLessThan(2)
+})
+
+test('stops following when the user scrolls up slowly', async ({ anvil, page, claude, folder }) => {
+  await startConversation(anvil, page, claude, folder)
+  claude.openText()
+  claude.addText('Text\n\n'.repeat(60))
+  await expect(answer(page).locator('p')).toHaveCount(60)
+  await page.locator('.chat').hover()
+  for (let step = 1; step <= 10; step++) {
+    await page.mouse.wheel(0, -6)
+    await expect.poll(() => distanceFromEnd(page)).toBeGreaterThanOrEqual(step * 6 - 1)
+    claude.addText(` word${step}`)
+    await expect(answer(page)).toContainText(`word${step}`)
+  }
+  expect(await distanceFromEnd(page)).toBeGreaterThan(50)
+})
+
 test.describe('failure', () => {
+  test('shows why a hook in the setup of the user stopped the turn', async ({ anvil, page, claude, folder }) => {
+    await startConversation(anvil, page, claude, folder)
+    claude.send({
+      type: 'system',
+      subtype: 'informational',
+      content: 'Blocked by a hook',
+      prevent_continuation: true
+    })
+    claude.end()
+    await expect(page.getByRole('alert')).toHaveText(['Blocked by a hook'])
+    await expect(working(page)).toHaveCount(0)
+  })
+
   test('shows the error, keeps the partial answer and accepts the next prompt', async ({ anvil, page, claude, folder }) => {
     await startConversation(anvil, page, claude, folder)
     claude.openText()

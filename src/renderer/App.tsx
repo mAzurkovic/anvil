@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { Markdown } from './Markdown'
 
 const REPLY_TIMEOUT_MS = 5000
-const END_TOLERANCE_PX = 8
+const END_TOLERANCE_PX = 2
 
 async function connect() {
   try {
@@ -39,17 +39,30 @@ function Message({ item }: { item: Item }) {
 function Chat({ items, working }: { items: Item[]; working: boolean }) {
   const chat = useRef<HTMLDivElement>(null)
   const following = useRef(true)
+  const lastTop = useRef(0)
 
-  useLayoutEffect(() => {
-    if (following.current) chat.current!.scrollTop = chat.current!.scrollHeight
-  }, [items, working])
+  function follow() {
+    if (!following.current) return
+    chat.current!.scrollTop = chat.current!.scrollHeight
+    lastTop.current = chat.current!.scrollTop
+  }
+
+  useLayoutEffect(follow, [items, working])
+
+  useEffect(() => {
+    const observer = new ResizeObserver(follow)
+    observer.observe(chat.current!)
+    return () => observer.disconnect()
+  }, [])
 
   return (
     <div
       className="chat"
       ref={chat}
       onScroll={({ currentTarget: { scrollHeight, scrollTop, clientHeight } }) => {
-        following.current = scrollHeight - scrollTop - clientHeight < END_TOLERANCE_PX
+        if (scrollHeight - scrollTop - clientHeight < END_TOLERANCE_PX) following.current = true
+        else if (scrollTop < lastTop.current) following.current = false
+        lastTop.current = scrollTop
       }}
     >
       <div className="messages">
@@ -94,11 +107,15 @@ function PromptBox({ session }: { session: Session }) {
         </button>
       </div>
       {session.state === 'new' ? (
-        <button type="button" className="folder" onClick={() => window.anvil.selectFolder()}>
+        <button
+          type="button"
+          className={session.folder ? 'folder path' : 'folder'}
+          onClick={() => window.anvil.selectFolder()}
+        >
           {session.folder ?? 'Select a folder'}
         </button>
       ) : (
-        <div className="folder">{session.folder}</div>
+        <div className="folder path">{session.folder}</div>
       )}
     </div>
   )
