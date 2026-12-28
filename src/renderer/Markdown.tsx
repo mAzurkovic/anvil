@@ -1,0 +1,49 @@
+import { memo, useRef, type ComponentProps } from 'react'
+import ReactMarkdown, { type Components } from 'react-markdown'
+import rehypeHighlight from 'rehype-highlight'
+import remarkGfm from 'remark-gfm'
+
+function Link({ href, children }: ComponentProps<'a'>) {
+  if (!href || !/^https?:\/\//i.test(href)) return children
+  return (
+    <a href={href} target="_blank">
+      {children}
+    </a>
+  )
+}
+
+function CodeBlock({ children }: ComponentProps<'pre'>) {
+  const block = useRef<HTMLPreElement>(null)
+  return (
+    <div className="code-block">
+      <pre ref={block}>{children}</pre>
+      <button
+        type="button"
+        onClick={() =>
+          navigator.clipboard.writeText(block.current!.textContent.replace(/\n$/, ''))
+        }
+      >
+        Copy
+      </button>
+    </div>
+  )
+}
+
+const components: Components = {
+  a: Link,
+  img: ({ src, alt }) => <Link href={src}>{alt || src}</Link>,
+  pre: CodeBlock
+}
+
+export const Markdown = memo(function Markdown({ text }: { text: string }) {
+  return (
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
+      rehypePlugins={[rehypeHighlight]}
+      components={components}
+      urlTransform={(url) => url}
+    >
+      {text}
+    </ReactMarkdown>
+  )
+})
