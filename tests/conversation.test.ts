@@ -244,6 +244,15 @@ test.describe('stop', () => {
 })
 
 test.describe('message during a turn', () => {
+  test('does not stop the turn when the user double-clicks Send', async ({ anvil, page, claude, folder }) => {
+    await startConversation(anvil, page, claude, folder)
+    await message(page).fill('Second')
+    await sendButton(page).dblclick()
+    await expect.poll(() => claude.prompts.length).toBe(2)
+    await sendPrompt(page, claude, 'Third')
+    expect(claude.promptsBeforeStop).toEqual([])
+  })
+
   test('goes to Claude immediately and shows below the answer in progress', async ({ anvil, page, claude, folder }) => {
     await startConversation(anvil, page, claude, folder)
     claude.openText()
