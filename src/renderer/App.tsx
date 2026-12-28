@@ -112,6 +112,9 @@ function PromptBox({ session }: { session: Session }) {
           className={session.folder ? 'folder path' : 'folder'}
           onClick={() => window.anvil.selectFolder()}
         >
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16">
+            <path d="M2 13V3.5h4.5L8 5.5h6V13z" />
+          </svg>
           {session.folder ?? 'Select a folder'}
         </button>
       ) : (
