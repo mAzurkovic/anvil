@@ -32,8 +32,16 @@ interface Change {
   lines: string[]
 }
 
+interface Workspace {
+  id: string
+  name: string
+  color: string
+  front: string
+}
+
 interface Session {
   id: string
+  workspaceId: string
   title: string
   folder: string | null
   state: 'new' | 'working' | 'ready'
@@ -41,7 +49,7 @@ interface Session {
 
 interface StateEvent {
   type: 'state'
-  workspaces: []
+  workspaces: Workspace[]
   sessions: Session[]
   front: string
 }
@@ -54,6 +62,9 @@ interface ItemEvent {
 
 interface AnvilApi {
   getState(): Promise<StateEvent>
+  createWorkspace(): Promise<void>
+  renameWorkspace(workspaceId: string, name: string): Promise<void>
+  closeWorkspace(workspaceId: string): Promise<void>
   createSession(): Promise<void>
   showSession(sessionId: string): Promise<void>
   closeSession(sessionId?: string): Promise<void>

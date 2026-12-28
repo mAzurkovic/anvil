@@ -1,5 +1,21 @@
 import { useEffect, useRef } from 'react'
 
+export function CloseSession({ id, title }: Pick<Session, 'id' | 'title'>) {
+  return (
+    <button
+      type="button"
+      className="close"
+      aria-label={`Close ${title}`}
+      title="Close"
+      onClick={({ detail }) => detail < 2 && window.anvil.closeSession(id)}
+    >
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12">
+        <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
+      </svg>
+    </button>
+  )
+}
+
 export function Tabs({ sessions, front, onClick }: {
   sessions: Session[]
   front: string
@@ -26,17 +42,7 @@ export function Tabs({ sessions, front, onClick }: {
             <span className="tab-title">{title}</span>
             <span className="agent">claude</span>
           </button>
-          <button
-            type="button"
-            className="close"
-            aria-label={`Close ${title}`}
-            title="Close"
-            onClick={({ detail }) => detail < 2 && window.anvil.closeSession(id)}
-          >
-            <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12">
-              <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
-            </svg>
-          </button>
+          <CloseSession id={id} title={title} />
         </div>
       ))}
       <button

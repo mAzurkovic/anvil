@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, shell } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { start, type AgentEvent } from './claude'
 
@@ -9,19 +9,46 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'anvil', privileges: { standard: true, secure: true } }
 ])
 
+interface OpenWorkspace {
+  id: string
+  name: string | null
+  color: string
+  folder: string | null
+  front: string
+}
+
 interface OpenSession extends Session {
   items: Map<string, Item>
   agent: ReturnType<typeof start> | null
   resumeId?: string
 }
 
+const colors = ['#0f7a74', '#4a57c4', '#a03a7e', '#6a761b', '#1f6fb2']
+const workspaces = new Map<string, OpenWorkspace>()
 const sessions = new Map<string, OpenSession>()
-let front: string = addSession(null)
+let front: OpenWorkspace = addWorkspace(null)
 
-function addSession(folder: string | null) {
+function addWorkspace(folder: string | null) {
+  const id = randomUUID()
+  const uses = (color: string) =>
+    [...workspaces.values()].filter((workspace) => workspace.color === color).length
+  const [color] = colors.toSorted((a, b) => uses(a) - uses(b))
+  const workspace: OpenWorkspace = {
+    id,
+    name: null,
+    color,
+    folder: null,
+    front: addSession(id, folder)
+  }
+  workspaces.set(id, workspace)
+  return workspace
+}
+
+function addSession(workspaceId: string, folder: string | null) {
   const id = randomUUID()
   sessions.set(id, {
     id,
+    workspaceId,
     title: 'New session',
     folder,
     state: 'new',
@@ -29,6 +56,20 @@ function addSession(folder: string | null) {
     agent: null
   })
   return id
+}
+
+function sessionsOf(workspace: OpenWorkspace) {
+  return [...sessions.values()].filter(({ workspaceId }) => workspaceId === workspace.id)
+}
+
+function neighbor<T>(list: T[], item: T): T | undefined {
+  const index = list.indexOf(item)
+  return list[index + 1] ?? list[index - 1]
+}
+
+function nameOf({ name, folder }: OpenWorkspace) {
+  if (name) return name
+  return folder ? basename(folder) || folder : 'New workspace'
 }
 
 function shortFolder(folder: string | null) {
@@ -39,14 +80,20 @@ function shortFolder(folder: string | null) {
 function stateEvent(): StateEvent {
   return {
     type: 'state',
-    workspaces: [],
-    sessions: [...sessions.values()].map(({ id, title, folder, state }) => ({
+    workspaces: [...workspaces.values()].map((workspace) => ({
+      id: workspace.id,
+      name: nameOf(workspace),
+      color: workspace.color,
+      front: workspace.front
+    })),
+    sessions: [...sessions.values()].map(({ id, workspaceId, title, folder, state }) => ({
       id,
+      workspaceId,
       title,
       folder: shortFolder(folder),
       state
     })),
-    front
+    front: front.front
   }
 }
 
@@ -80,9 +127,15 @@ app.whenReady().then(() => {
     emit({ type: 'item', sessionId: session.id, item })
   }
 
-  function bringToFront(sessionId: string) {
-    front = sessionId
+  function closeWorkspace(workspace: OpenWorkspace) {
+    const closed = sessionsOf(workspace)
+    const { folder } = sessions.get(workspace.front)!
+    const next = neighbor([...workspaces.values()], workspace)
+    workspaces.delete(workspace.id)
+    for (const { id } of closed) sessions.delete(id)
+    if (front === workspace) front = next ?? addWorkspace(folder)
     emit(stateEvent())
+    for (const { agent } of closed) agent?.close()
   }
 
   function onAgentEvent(session: OpenSession, event: AgentEvent) {
@@ -98,24 +151,46 @@ app.whenReady().then(() => {
 
   ipcMain.handle('state', stateEvent)
 
+  ipcMain.handle('workspace.create', () => {
+    front = [...workspaces.values()].find(({ folder }) => !folder) ?? addWorkspace(null)
+    emit(stateEvent())
+  })
+
+  ipcMain.handle('workspace.update', (_, workspaceId: string, name: string) => {
+    const workspace = workspaces.get(workspaceId)
+    const newName = name.trim()
+    if (!workspace || !newName || newName === nameOf(workspace)) return
+    workspace.name = newName
+    emit(stateEvent())
+  })
+
+  ipcMain.handle('workspace.close', (_, workspaceId: string) => {
+    const workspace = workspaces.get(workspaceId)
+    if (workspace) closeWorkspace(workspace)
+  })
+
   ipcMain.handle('session.create', () => {
-    const unsent = [...sessions.values()].find(({ state }) => state === 'new')
-    bringToFront(unsent?.id ?? addSession(sessions.get(front)!.folder))
+    const unsent = sessionsOf(front).find(({ state }) => state === 'new')
+    front.front = unsent?.id ?? addSession(front.id, front.folder)
+    emit(stateEvent())
   })
 
   ipcMain.handle('session.seen', (_, sessionId: string) => {
-    if (sessions.has(sessionId)) bringToFront(sessionId)
-  })
-
-  ipcMain.handle('session.close', (_, sessionId: string = front) => {
     const session = sessions.get(sessionId)
     if (!session) return
-    const ids = [...sessions.keys()]
-    const index = ids.indexOf(sessionId)
+    front = workspaces.get(session.workspaceId)!
+    front.front = sessionId
+    emit(stateEvent())
+  })
+
+  ipcMain.handle('session.close', (_, sessionId: string = front.front) => {
+    const session = sessions.get(sessionId)
+    if (!session) return
+    const workspace = workspaces.get(session.workspaceId)!
+    const next = neighbor(sessionsOf(workspace), session)
+    if (!next) return closeWorkspace(workspace)
     sessions.delete(sessionId)
-    if (front === sessionId) {
-      front = ids[index + 1] ?? ids[index - 1] ?? addSession(session.folder)
-    }
+    if (workspace.front === sessionId) workspace.front = next.id
     emit(stateEvent())
     session.agent?.close()
   })
@@ -137,6 +212,7 @@ app.whenReady().then(() => {
     const session = sessions.get(sessionId)
     if (!session?.folder || !text.trim()) return
     if (session.state === 'new') session.title = text.trim().split(/\s+/).slice(0, 5).join(' ')
+    workspaces.get(session.workspaceId)!.folder ??= session.folder
     session.state = 'working'
     setItem(session, { id: randomUUID(), kind: 'user', text })
     emit(stateEvent())
