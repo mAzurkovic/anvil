@@ -32,10 +32,12 @@ test('shows the first screen after the state event arrives', async ({ page }) =>
         workspaceId: expect.any(String),
         title: 'New session',
         folder: null,
-        state: 'new'
+        state: 'new',
+        question: null
       }
     ],
-    front: expect.any(String)
+    front: expect.any(String),
+    saveError: null
   })
 })
 

@@ -19,7 +19,7 @@
 </p>
 
 > [!WARNING]
-> **Anvil is pre-alpha.** It does not save your sessions yet. If you close a tab or quit Anvil, that chat is lost.
+> **Anvil is pre-alpha.** It keeps your open sessions after a restart. If you close a tab or a workspace, Anvil deletes its chats, and you cannot open them again.
 
 ## Features
 
@@ -30,7 +30,7 @@
 | **Stop:** stop Claude at any time, then continue the chat | ✅ Available |
 | **Inbox:** see which sessions wait for you | 🚧 Planned |
 | **Workspaces:** group related sessions | 🚧 Planned |
-| **History:** continue your sessions after a restart | 🚧 Planned |
+| **History:** continue your open sessions after a restart | ✅ Available |
 | **Codex:** use a different agent | 🚧 Planned, after the first version |
 
 Anvil is an Agentic Development Environment (ADE): a window around Claude Code. It uses your Claude Code sign-in and settings.
@@ -51,7 +51,7 @@ Anvil reads the environment of your terminal when it starts. After a change to y
 |---|---|
 | `Command-T` | Open a new session |
 | `Command-1` to `Command-9` | Go to a tab |
-| `Command-W` | Close the tab and stop its session |
+| `Command-W` | Close the tab, stop its session and delete its chat |
 
 ### If macOS blocks Anvil
 
@@ -76,6 +76,8 @@ npm run package       # builds dist/Anvil.zip, and publishes nothing
 npm run test:app      # builds the Mac app and tests it. Two tests run only on GitHub, because they show a window
 npm run test:claude   # sends one short prompt to the real Claude Code, and uses your Claude usage
 ```
+
+A development copy (`npm run dev`) saves its chats in a separate file, so it does not change the chats of the installed Anvil.
 
 A push of a version tag, such as `v0.1.0`, runs `npm test` and the tests of the Mac app on GitHub, and then publishes a release.
 

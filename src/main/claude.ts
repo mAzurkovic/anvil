@@ -6,7 +6,7 @@ import {
   type SDKMessage,
   type SDKResultMessage
 } from '@anthropic-ai/claude-agent-sdk'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, type UUID } from 'node:crypto'
 import { PassThrough } from 'node:stream'
 import { completeAction, startAction } from './actions'
 import { createApproval } from './approvals'
@@ -16,7 +16,9 @@ export type AgentEvent =
   | { type: 'started'; resumeId: string }
   | { type: 'item'; item: Item }
   | { type: 'turnEnd'; more: boolean }
-  | { type: 'closed' }
+  | { type: 'closed'; takenBack?: string[] }
+
+const cannotContinue = /^(No conversation found with session ID|Failed to resume session)/
 
 const responses: Record<'allow' | 'deny' | 'closed', PermissionResult> = {
   allow: { behavior: 'allow' },
@@ -29,13 +31,14 @@ export function start(
     folder,
     resumeId,
     terminal
-  }: { folder: string; resumeId?: string; terminal?: Promise<Terminal> },
+  }: { folder: string; resumeId: string | null; terminal?: Promise<Terminal> },
   onEvent: (event: AgentEvent) => void
 ) {
   const prompts = new PassThrough({ objectMode: true })
   const unanswered = new Set<string>()
   let messages: Query | undefined
   let stopped = false
+  let conversationLost = false
   let signedOut = false
   let openText: TextItem | null = null
   let root: string | undefined
@@ -79,6 +82,15 @@ export function start(
     for (const action of running.values()) show({ ...action, state: 'failed' })
     running.clear()
     for (const itemId of approvals.keys()) settle(itemId, 'closed')
+  }
+
+  function isConversationLost(message: SDKMessage) {
+    return (
+      resumeId !== null &&
+      message.type === 'result' &&
+      message.subtype !== 'success' &&
+      message.errors.some((error) => cannotContinue.test(error))
+    )
   }
 
   function endTurn(result: SDKResultMessage) {
@@ -161,7 +173,7 @@ export function start(
         prompt: prompts,
         options: {
           cwd: folder,
-          resume: resumeId,
+          resume: resumeId ?? undefined,
           disallowedTools: ['AskUserQuestion'],
           canUseTool,
           includePartialMessages: true,
@@ -170,11 +182,16 @@ export function start(
           pathToClaudeCodeExecutable: found ? found.claude : process.env.ANVIL_CLAUDE_PATH
         }
       })
-      for await (const message of messages) handle(message)
+      for await (const message of messages) {
+        conversationLost = isConversationLost(message)
+        if (conversationLost) break
+        handle(message)
+      }
     } catch (error) {
       reason = error instanceof Error ? error.message : String(error)
     }
     closeOpenActions()
+    if (conversationLost) return onEvent({ type: 'closed', takenBack: [...unanswered] })
     if (unanswered.size) showNotice(reason)
     onEvent({ type: 'closed' })
   }
@@ -182,8 +199,7 @@ export function start(
   run()
 
   return {
-    send(text: string) {
-      const uuid = randomUUID()
+    send(uuid: UUID, text: string) {
       unanswered.add(uuid)
       prompts.write({
         type: 'user',

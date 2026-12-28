@@ -127,8 +127,8 @@ pre i{font-style:normal}.k{color:light-dark(#0451a5,#9cdcfe)}.s{color:light-dark
 <h3>Low level design</h3>
 <h4>Data</h4>
 <div class="scroll" tabindex="0"><table class=""><thead><tr><th>Table</th><th>Fields</th><th>Why</th></tr></thead><tbody>
-<tr><th><code>workspace</code></th><td>id, name, color, folder</td><td>Groups the sessions. The folder is the default for new sessions.</td></tr>
-<tr><th><code>session</code></th><td>id, workspaceId, title, agent, model, effort, mode, folder, state, unread, closed, resumeId, updatedAt</td><td><code>resumeId</code> lets the agent continue its conversation. <code>closed</code> keeps the history of a session that is not in the sidebar.</td></tr>
+<tr><th><code>workspace</code></th><td>id, position, name, color, folder, front, inFront</td><td>Groups the sessions. The folder is the default for new sessions. <code>front</code> is the session that the user last had in front there. <code>inFront</code> marks the workspace on the screen.</td></tr>
+<tr><th><code>session</code></th><td>id, position, workspaceId, title, agent, model, effort, mode, folder, state, unread, closed, resumeId, updatedAt</td><td><code>resumeId</code> lets the agent continue its conversation. <code>closed</code> keeps the history of a session that is not in the sidebar.</td></tr>
 <tr><th><code>item</code></th><td>id, sessionId, position, data</td><td>One part of the chat. Anvil keeps its own copy, because Claude Code deletes its history after 30 days by default.</td></tr>
 <tr><th><code>setting</code></th><td>key, value</td><td>Defaults for new sessions, and the alert sound.</td></tr>
 </tbody></table></div>
@@ -162,11 +162,11 @@ pre i{font-style:normal}.k{color:light-dark(#0451a5,#9cdcfe)}.s{color:light-dark
 <div class="scroll" tabindex="0"><table class=""><thead><tr><th>Group</th><th>Commands</th></tr></thead><tbody>
 <tr><th>Workspace</th><td><code>workspace.create</code>, <code>workspace.update</code>, <code>workspace.close</code>, <code>workspace.delete</code></td></tr>
 <tr><th>Session</th><td><code>session.create</code>, <code>session.update</code>, <code>session.close</code>, <code>session.reopen</code>, <code>session.delete</code></td></tr>
-<tr><th>Chat</th><td><code>session.load</code>, <code>session.seen</code>, <code>session.send</code>, <code>session.answer</code>, <code>session.stop</code></td></tr>
+<tr><th>Chat</th><td><code>session.load</code>, <code>session.seen</code>, <code>session.send</code>, <code>session.answer</code>, <code>session.answerQuestion</code>, <code>session.stop</code></td></tr>
 <tr><th>App</th><td><code>settings.update</code>, <code>folder.select</code></td></tr>
 </tbody></table></div>
 <ul>
-<li>There are two events. <code>state</code> has all workspaces, sessions, settings and models. <code>item</code> has one new or changed item.</li>
+<li>There are three events. <code>state</code> has all workspaces, sessions, settings and models. <code>item</code> has one new or changed item. <code>items</code> replaces a chat, when Anvil moves a prompt that the agent did not read back to the prompt box.</li>
 <li>Anvil sends the full <code>state</code> after each change. It is small, and the UI cannot become different from the app process.</li>
 <li>Search has no command, because the UI already has all names and titles.</li>
 </ul>
@@ -180,7 +180,7 @@ pre i{font-style:normal}.k{color:light-dark(#0451a5,#9cdcfe)}.s{color:light-dark
 <i class="b">interface</i> Options { <i class="k">folder</i>: <i class="b">string</i>, <i class="k">model</i>: <i class="b">string</i>, <i class="k">effort</i>: <i class="b">string</i> | <i class="b">null</i>, <i class="k">mode</i>: <i class="b">string</i>, <i class="k">resumeId</i>: <i class="b">string</i> | <i class="b">null</i> }
 
 <i class="b">interface</i> AgentSession {
-  <i class="k">send</i>(<i class="k">text</i>: <i class="b">string</i>): <i class="b">void</i>
+  <i class="k">send</i>(<i class="k">id</i>: <i class="b">string</i>, <i class="k">text</i>: <i class="b">string</i>): <i class="b">void</i>
   <i class="k">answer</i>(<i class="k">itemId</i>: <i class="b">string</i>, <i class="k">allow</i>: <i class="b">boolean</i>): <i class="b">void</i>
   <i class="k">change</i>(<i class="k">patch</i>: { <i class="k">model</i>?: <i class="b">string</i>, <i class="k">effort</i>?: <i class="b">string</i>, <i class="k">mode</i>?: <i class="b">string</i> }): <i class="b">void</i>
   <i class="k">stop</i>(): <i class="b">void</i>                                        <i class="c">// ends the turn</i>
@@ -192,7 +192,7 @@ pre i{font-style:normal}.k{color:light-dark(#0451a5,#9cdcfe)}.s{color:light-dark
   | { <i class="b">type</i>: <i class="s">'item'</i>, <i class="k">item</i>: Item }                      <i class="c">// new, or replaces the item with the same ID</i>
   | { <i class="b">type</i>: <i class="s">'mode'</i>, <i class="k">mode</i>: <i class="b">string</i> }
   | { <i class="b">type</i>: <i class="s">'turnEnd'</i>, <i class="k">more</i>: <i class="b">boolean</i> }                <i class="c">// more: the agent has messages in its queue</i>
-  | { <i class="b">type</i>: <i class="s">'closed'</i>, <i class="k">error</i>?: <i class="b">string</i> }</code></pre>
+  | { <i class="b">type</i>: <i class="s">'closed'</i>, <i class="k">takenBack</i>?: <i class="b">string</i>[] }           <i class="c">// the unread prompts, if the agent cannot continue the conversation</i></code></pre>
 
 <h4>Rules</h4>
 <div class="scroll" tabindex="0"><table class=""><thead><tr><th>Rule</th><th>Why</th></tr></thead><tbody>
