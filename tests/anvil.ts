@@ -223,6 +223,7 @@ export async function sendPrompt(page: Page, claude: FakeClaude, text: string) {
   await message.fill(text)
   await message.press('Enter')
   await expect.poll(() => claude.prompts.length).toBe(count + 1)
+  await expect(page.locator('.tab-name[aria-current="true"] .tab-title')).not.toHaveText('New session')
 }
 
 export async function startConversation(
