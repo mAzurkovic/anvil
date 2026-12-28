@@ -430,6 +430,14 @@ code {
   background: #b4bcc4;
 }
 
+.prompt-box .stop {
+  background: #2b2e34;
+}
+
+.prompt-box rect {
+  fill: #fff;
+}
+
 .prompt-box path {
   fill: none;
   stroke: #fff;

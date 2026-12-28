@@ -53,7 +53,7 @@ app.whenReady().then(() => {
   function onAgentEvent(event: AgentEvent) {
     if (event.type === 'started') resumeId = event.resumeId
     else if (event.type === 'item') setItem(event.item)
-    else {
+    else if (event.type === 'closed' || !event.more) {
       if (event.type === 'closed') agent = null
       setState('ready')
     }
@@ -72,7 +72,7 @@ app.whenReady().then(() => {
   ipcMain.handle('session.load', () => [...items.values()])
 
   ipcMain.handle('session.send', (_, text: string) => {
-    if (!text.trim() || !folder || state === 'working') return
+    if (!text.trim() || !folder) return
     setItem({ id: randomUUID(), kind: 'user', text })
     setState('working')
     agent ??= start({ folder, resumeId }, onAgentEvent)
@@ -82,6 +82,8 @@ app.whenReady().then(() => {
   ipcMain.handle('session.answer', (_, itemId: string, allow: boolean) =>
     agent?.answer(itemId, allow)
   )
+
+  ipcMain.handle('session.stop', () => agent?.stop())
 
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url)) shell.openExternal(url)
