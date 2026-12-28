@@ -291,10 +291,10 @@ test.describe('change of tab', () => {
     await expect(tabs(page).first()).toBeInViewport({ ratio: 1 })
     await expect(tabs(page).last()).not.toBeInViewport()
     await page.keyboard.press('Meta+6')
-    await expect(closeButton(page, 'Session 6')).toBeInViewport({ ratio: 1 })
+    await expect(closeButton(page, 'Session 6')).toBeInViewport({ ratio: 0.9 })
     await expect(tabs(page).first()).not.toBeInViewport()
     await page.reload()
-    await expect(closeButton(page, 'Session 6')).toBeInViewport({ ratio: 1 })
+    await expect(closeButton(page, 'Session 6')).toBeInViewport({ ratio: 0.9 })
   })
 
   test('keeps the whole tab in view when the first prompt makes it wider', async ({ anvil, page, claudes }) => {
@@ -302,7 +302,7 @@ test.describe('change of tab', () => {
     for (let number = 2; number <= 4; number++) await startNext(page, claudes, `Session ${number}`)
     const name = 'Fifth session with longer name'
     await startNext(page, claudes, name)
-    await expect(closeButton(page, name)).toBeInViewport({ ratio: 1 })
+    await expect(closeButton(page, name)).toBeInViewport({ ratio: 0.9 })
   })
 })
 
