@@ -113,6 +113,65 @@ h1 {
   }
 }
 
+.action {
+  font-size: 13px;
+}
+
+.action-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+summary.action-line {
+  cursor: pointer;
+}
+
+.action-name {
+  font-weight: 500;
+}
+
+.action-summary {
+  min-width: 0;
+  color: #4a535d;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.action-result {
+  color: #5b6570;
+}
+
+.action-box {
+  box-sizing: border-box;
+  max-height: 320px;
+  margin-top: 8px;
+  border: 1px solid #dde1e5;
+  border-radius: 8px;
+  overflow: auto;
+}
+
+.action-box pre {
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 8px 12px;
+  font: inherit;
+}
+
+.action-box pre + pre {
+  border-top: 1px solid #dde1e5;
+}
+
+.added {
+  color: #1a7434;
+}
+
+.removed {
+  color: #b42318;
+}
+
 .answer {
   max-width: 68ch;
   line-height: 1.55;
@@ -169,6 +228,7 @@ h1 {
 }
 
 code,
+.action,
 .path {
   font-family: 'IBM Plex Mono', monospace;
 }

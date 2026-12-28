@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Action } from './Action'
 import { Markdown } from './Markdown'
 
 const REPLY_TIMEOUT_MS = 5000
@@ -31,6 +32,7 @@ function mergeItems(older: Item[], newer: Item[]) {
 }
 
 function Message({ item }: { item: Item }) {
+  if (item.kind === 'tool') return <Action item={item} />
   if (item.kind === 'user') return <div className="prompt">{item.text}</div>
   if (item.kind === 'notice') return <div className="notice" role="alert">{item.text}</div>
   return <div className="answer"><Markdown text={item.text} /></div>

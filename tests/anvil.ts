@@ -41,7 +41,7 @@ export class FakeClaude {
   }
 
   begin() {
-    this.send({ type: 'system', subtype: 'init' })
+    this.send({ type: 'system', subtype: 'init', cwd: this.starts.at(-1)!.cwd })
   }
 
   openText() {
@@ -59,6 +59,29 @@ export class FakeClaude {
       type: 'assistant',
       error,
       message: { role: 'assistant', content: [{ type: 'text', text }] }
+    })
+  }
+
+  startAction(id: string, name: string, input: object) {
+    this.send({
+      type: 'assistant',
+      message: { role: 'assistant', content: [{ type: 'tool_use', id, name, input }] }
+    })
+  }
+
+  completeAction(id: string, content: string | object[], tool_use_result?: unknown) {
+    this.sendActionResult({ tool_use_id: id, content }, tool_use_result)
+  }
+
+  failAction(id: string, content: string) {
+    this.sendActionResult({ tool_use_id: id, content, is_error: true }, `Error: ${content}`)
+  }
+
+  private sendActionResult(result: object, tool_use_result: unknown) {
+    this.send({
+      type: 'user',
+      message: { role: 'user', content: [{ type: 'tool_result', ...result }] },
+      tool_use_result
     })
   }
 

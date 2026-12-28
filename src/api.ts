@@ -1,7 +1,25 @@
-interface Item {
+interface TextItem {
   id: string
   kind: 'user' | 'text' | 'notice'
   text: string
+}
+
+interface ToolItem {
+  id: string
+  kind: 'tool'
+  name: string
+  summary: string
+  state: 'running' | 'done' | 'failed'
+  lines?: number
+  changes?: Change[]
+  output?: string
+}
+
+type Item = TextItem | ToolItem
+
+interface Change {
+  path: string
+  lines: string[]
 }
 
 interface Session {
