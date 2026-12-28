@@ -10,7 +10,7 @@ import { createInterface } from 'node:readline'
 export { expect }
 
 export class FakeClaude {
-  starts: { pid: number; args: string[]; cwd: string }[] = []
+  starts: { pid: number; args: string[]; cwd: string; variables: string[] }[] = []
   prompts: { pid: number; text: string }[] = []
   answers: { id: string; behavior: string; message?: string }[] = []
   promptsBeforeStop: number[] = []
@@ -197,6 +197,12 @@ export async function chooseInFolderWindow(anvil: ElectronApplication, filePaths
   }, filePaths)
 }
 
+export async function selectFolder(anvil: ElectronApplication, page: Page, folder: string) {
+  await chooseInFolderWindow(anvil, [folder])
+  await page.getByRole('button', { name: 'Select a folder' }).click()
+  await expect(page.getByRole('button', { name: folder })).toBeVisible()
+}
+
 export async function sendPrompt(page: Page, claude: FakeClaude, text: string) {
   const count = claude.prompts.length
   await page.getByLabel('Message').fill(text)
@@ -210,9 +216,7 @@ export async function startConversation(
   claude: FakeClaude,
   folder: string
 ) {
-  await chooseInFolderWindow(anvil, [folder])
-  await page.getByRole('button', { name: 'Select a folder' }).click()
-  await expect(page.getByRole('button', { name: folder })).toBeVisible()
+  await selectFolder(anvil, page, folder)
   await sendPrompt(page, claude, 'Hello')
   claude.begin()
 }

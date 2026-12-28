@@ -1,9 +1,16 @@
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { homedir } from 'node:os'
+import { homedir, userInfo } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { start, type AgentEvent } from './claude'
+import { readTerminal } from './terminal'
+
+if (app.isPackaged && !app.requestSingleInstanceLock()) app.exit()
+
+const terminal = app.isPackaged
+  ? readTerminal({ shell: userInfo().shell!, home: homedir(), env: process.env })
+  : undefined
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'anvil', privileges: { standard: true, secure: true } }
@@ -35,6 +42,17 @@ app.whenReady().then(() => {
     height: 900,
     webPreferences: { preload: join(__dirname, '../preload/index.js') }
   })
+
+  function showWindow() {
+    if (window.isDestroyed()) return
+    app.show()
+    window.restore()
+    window.show()
+    app.focus({ steal: true })
+  }
+
+  app.on('second-instance', showWindow)
+  app.on('activate', showWindow)
 
   function emit(event: StateEvent | ItemEvent) {
     if (!window.isDestroyed()) window.webContents.send('event', event)
@@ -75,7 +93,7 @@ app.whenReady().then(() => {
     if (!text.trim() || !folder) return
     setItem({ id: randomUUID(), kind: 'user', text })
     setState('working')
-    agent ??= start({ folder, resumeId }, onAgentEvent)
+    agent ??= start({ folder, resumeId, terminal }, onAgentEvent)
     agent.send(text)
   })
 
