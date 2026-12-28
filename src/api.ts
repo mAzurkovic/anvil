@@ -18,7 +18,6 @@ interface ToolItem {
 type Item = TextItem | ToolItem
 
 interface Change {
-  path: string
   lines: string[]
 }
 
