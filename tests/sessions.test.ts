@@ -399,6 +399,18 @@ test.describe('close', () => {
     await expect(titles(page)).toHaveText(['Hello'])
   })
 
+  test('raises no error in the page when Command-W closes an idle chat', async ({ page, claude }) => {
+    const errors: Error[] = []
+    page.on('pageerror', (error) => errors.push(error))
+    claude.answer('Done')
+    await expect(visible(page, '.answer')).toHaveText(['Done'])
+    await page.waitForTimeout(300)
+    await page.keyboard.press('Meta+w')
+    await expect(titles(page)).toHaveText(['New session'])
+    await page.waitForTimeout(200)
+    expect(errors).toEqual([])
+  })
+
   test('closes one tab while Command-W is held down, and keeps the window open', async ({ anvil, page, claudes }) => {
     await startNext(page, claudes, 'Second')
     await startNext(page, claudes, 'Third')
