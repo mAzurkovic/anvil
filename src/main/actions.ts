@@ -2,9 +2,13 @@ import type { SDKAssistantMessage, SDKUserMessage } from '@anthropic-ai/claude-a
 import type {
   FileEditOutput,
   FileReadOutput,
-  FileWriteOutput
+  FileWriteOutput,
+  NotebookEditOutput
 } from '@anthropic-ai/claude-agent-sdk/sdk-tools'
+import { structuredPatch } from 'diff'
 import { relative, resolve } from 'node:path'
+
+const COMPARE_TIMEOUT_MS = 1000
 
 type ToolUse = Extract<SDKAssistantMessage['message']['content'][number], { type: 'tool_use' }>
 type ToolResult = Extract<
@@ -40,9 +44,26 @@ export function startAction({ id, name, input }: ToolUse, folder: string): ToolI
   return { id, kind: 'tool', name, summary, state: 'running' }
 }
 
-export function markLines(mark: '+' | '-', text: string) {
+function markLines(mark: '+' | '-', text: string) {
   if (!text) return []
   return text.replace(/\r?\n$/, '').split(/\r?\n/).map((line) => mark + line)
+}
+
+export function unixLines(text: string) {
+  return text.replaceAll('\r\n', '\n')
+}
+
+export function replaceAllLines(before: string, after: string): Change[] {
+  return [{ lines: [...markLines('-', before), ...markLines('+', after)] }]
+}
+
+export function compare(before: string, after: string): Change[] {
+  const patch = structuredPatch('', '', before, unixLines(after), '', '', {
+    context: 0,
+    timeout: COMPARE_TIMEOUT_MS
+  })
+  if (!patch) return replaceAllLines(before, after)
+  return patch.hunks.map(({ lines }) => ({ lines: lines.filter((line) => line[0] !== '\\') }))
 }
 
 function outputText({ content = '', is_error }: ToolResult) {
@@ -60,6 +81,12 @@ function fileChanges(result?: Partial<FileEditOutput & FileWriteOutput>): Change
   return (result?.structuredPatch ?? []).flatMap(({ lines }) => (lines ? { lines } : []))
 }
 
+function notebookChanges(result?: NotebookEditOutput) {
+  if (!result) return []
+  const { old_source = '', new_source, edit_mode } = result
+  return compare(unixLines(old_source), edit_mode === 'delete' ? '' : new_source)
+}
+
 export function completeAction(action: ToolItem, block: ToolResult, result: unknown): ToolItem {
   const output = outputText(block)
   if (block.is_error) return { ...action, state: 'failed', output }
@@ -69,6 +96,8 @@ export function completeAction(action: ToolItem, block: ToolResult, result: unkn
     if (read?.type === 'text') done.lines = read.file.numLines
   } else if (action.name === 'Edit' || action.name === 'Write') {
     done.changes = fileChanges(result as FileEditOutput & FileWriteOutput)
+  } else if (action.name === 'NotebookEdit') {
+    done.changes = notebookChanges(result as NotebookEditOutput | undefined)
   }
   return done
 }
