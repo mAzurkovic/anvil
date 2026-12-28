@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>[Design] Anvil</title>
+<meta name="claude:search" content="Short high-level design document for Anvil, a desktop app that groups and runs coding agent sessions. It has numbered requirements, mock screenshots, a system diagram, a sequence diagram, JSON interfaces, a task table with a status for each task and a comparison of three designs. Plain white page with blue accents. Also known as a design doc, tech spec or RFC.">
+<meta name="viewport" content="width=device-width">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17181b);--ink:light-dark(#2b2e34,#e6e7ea);--muted:light-dark(#5b6570,#a3abb5);--line:light-dark(#e3e6e9,#34373d);--soft:light-dark(#f4f4f5,#212328);--blue:light-dark(#2563eb,#7ba4ff);--mono:'IBM Plex Mono',ui-monospace,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'IBM Plex Sans',system-ui,sans-serif;overflow-x:clip}
+main{max-width:944px;margin:0 auto;padding:clamp(28px,5vw,60px) max(16px,4vw) 72px}
+h1{font-size:clamp(30px,5vw,42px);line-height:1.1;font-weight:600;margin:0}
+h2{font-size:26px;line-height:1.2;font-weight:600;margin:52px 0 12px;padding-top:18px;border-top:1px solid var(--line)}
+h3{font-size:18px;font-weight:600;margin:32px 0 10px}h4{font-size:15px;font-weight:600;margin:20px 0 6px}
+p,ul{margin:0 0 12px;max-width:70ch}ul{padding-left:20px}li{margin:4px 0}a{color:var(--blue)}
+.req{list-style:none;padding:0;max-width:none}.req li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;margin:0;padding:8px 0;border-bottom:1px solid var(--line)}
+.req b{font:500 14px/1.8 var(--mono);color:var(--muted)}
+figure{margin:0 0 16px}figcaption{margin-top:6px;font-size:14px;color:var(--muted)}
+img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:10px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.scroll,pre{overflow-x:auto}.scroll svg{display:block;width:100%;min-width:680px;height:auto}
+code{font-family:var(--mono);font-size:.9em}pre{white-space:pre-wrap;margin:0 0 12px;padding:12px 14px;background:var(--soft);border-radius:8px;font-size:14px;line-height:1.6}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:15px}th,td{text-align:left;vertical-align:top;padding:9px 14px 9px 0;border-bottom:1px solid var(--line)}th{font-weight:600}.pick{color:var(--blue)}
+.api{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}.api figure{margin:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:9px;overflow:hidden}.api figure:only-child,.api figure:last-child:nth-child(odd){grid-column:1/-1}
+.api figcaption{margin:0;padding:7px 14px;border-bottom:1px solid var(--line);font-size:13px}.api pre{flex:1;margin:0;border-radius:0}
+pre i{font-style:normal}.k{color:light-dark(#0451a5,#9cdcfe)}.s{color:light-dark(#a31515,#ce9178)}.n{color:light-dark(#0b7a53,#b5cea8)}.b{color:light-dark(#0000ff,#569cd6)}.c{color:light-dark(#5b7a3a,#8fb573)}.ts{white-space:pre;font-size:13px}td code,th code{white-space:nowrap}table+ul,table+p,.scroll+ul,.scroll+p,.scroll+.scroll,.scroll+pre{margin-top:14px}h4{margin-top:34px}h3+h4{margin-top:16px}
+@media(max-width:600px){.api{grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}}
+.tasks{min-width:860px;table-layout:fixed}.tasks th:nth-child(1){width:46px}.tasks th:nth-child(2){width:66px}.tasks th:nth-child(4){width:38%}.tasks th:nth-child(5){width:78px}.tasks th:nth-child(6){width:136px}.tasks td:last-child,.tasks th:last-child{padding-right:0}
+.tasks td:first-child{font:500 14px/1.7 var(--mono);color:var(--muted)}.tasks td b{display:block;font-weight:600}.wait{color:var(--muted)}
+.st{width:100%;height:32px;padding:0 6px;border:1px solid transparent;border-radius:7px;font:500 14px 'IBM Plex Sans',system-ui,sans-serif;cursor:pointer;background:light-dark(#ececef,#2f3238);color:light-dark(#4a535d,#c3c9d0)}.st:disabled{opacity:1;cursor:default}.st option{background:var(--bg);color:var(--ink)}
+.st[data-s=doing]{background:light-dark(#dfe9ff,#1d3262);color:light-dark(#1d4fc4,#a9c4ff)}.st[data-s=review]{background:light-dark(#fdeec8,#46360f);color:light-dark(#7a4b00,#f3cf7a)}.st[data-s=done]{background:light-dark(#d9f2e3,#163d2a);color:light-dark(#13643c,#8fdcb1)}
+.st:focus-visible{outline:2px solid var(--blue);outline-offset:2px}#sm:empty{display:none}
+</style></head><body><main>
+<h1>[Design] Anvil</h1>
+
+<h2>Context</h2>
+<p>Tools such as CMUX are useful, but the terminal limits them. Apps such as Claude Code Desktop do not have sufficient features to organize and group related sessions.</p>
+<p>Anvil is an Agentic Development Environment (ADE): a desktop app that groups agent sessions into workspaces.</p>
+
+<h2>Requirements</h2>
+<h3>Priority 0 (P0): first version</h3>
+<ul class="req"><li><b>[R1]</b><span>The user can group related sessions.</span></li><li><b>[R2]</b><span>The user can run many sessions at the same time.</span></li><li><b>[R3]</b><span>The user can see which sessions need an answer.</span></li><li><b>[R4]</b><span>The user can start a session in one step.</span></li><li><b>[R5]</b><span>The user can allow or deny an agent action.</span></li><li><b>[R6]</b><span>The user can continue a session after an app restart.</span></li><li><b>[R7]</b><span>The user can search for sessions and groups.</span></li><li><b>[R9]</b><span>The user can set defaults for new sessions.</span></li><li><b>[R10]</b><span>The user can select how much an agent can do without approval.</span></li><li><b>[R11]</b><span>The user can see which sessions are ready for the next prompt.</span></li><li><b>[R12]</b><span>The user gets an alert when a session needs an answer or is ready.</span></li></ul>
+<h3>Priority 1 (P1): next version</h3>
+<ul class="req"><li><b>[R8]</b><span>The user can select the agent for each session.</span></li><li><b>[R13]</b><span>The user can see files and file changes adjacent to the session.</span></li><li><b>[R14]</b><span>The user can attach files to a prompt.</span></li><li><b>[R15]</b><span>The user can see and control sessions from a phone.</span></li></ul>
+
+<h2>Mocks</h2>
+<figure><img src="session.png" width="2160" height="1350" alt="A session with the Inbox and workspaces on the left, and an approval request in the chat"><figcaption>A session. The Inbox and the workspaces are on the left.</figcaption></figure>
+<div class="two"><figure><img src="new.png" width="2160" height="1350" alt="A new session with a prompt box and the agent and model menu"><figcaption>A new session. The agent and the model are below the prompt.</figcaption></figure>
+<figure><img src="search.png" width="2160" height="1350" alt="The search window with two results"><figcaption>Search.</figcaption></figure></div>
+<p><a href="https://claude.ai/artifact/TiHzDMTV68utWPKmHcSshb">Open all mocks</a></p>
+
+<h2>Design</h2>
+<h3>System diagram</h3>
+<figure><div class="scroll" tabindex="0"><svg viewBox="0 0 880 300" role="img" aria-label="The user interface talks to the app process. The app process uses the database and the agent adapter. The adapter runs Claude Code." font-size="13.5" fill="currentColor"><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="currentColor"/></marker></defs><rect x="8" y="8" width="864" height="156" rx="12" fill="var(--soft)"/><text x="24" y="32" text-anchor="start" font-size="12">Anvil app</text><rect x="24" y="72" width="150" height="60" rx="7" fill="var(--bg)" stroke="currentColor" stroke-width="1.3"/><text x="99.0" y="98.5" text-anchor="middle" font-weight="600">User interface</text><text x="99.0" y="115.5" text-anchor="middle" font-size="12" opacity=".75">React</text><rect x="330" y="72" width="200" height="60" rx="7" fill="var(--bg)" stroke="currentColor" stroke-width="1.3"/><text x="430.0" y="98.5" text-anchor="middle" font-weight="600">App process</text><text x="430.0" y="115.5" text-anchor="middle" font-size="12" opacity=".75">Electron</text><rect x="680" y="72" width="170" height="60" rx="7" fill="var(--bg)" stroke="var(--blue)" stroke-width="2"/><text x="765.0" y="107.0" text-anchor="middle" font-weight="600">Agent adapter</text><line x1="174" y1="92" x2="327" y2="92" stroke="currentColor" stroke-width="1.3" marker-end="url(#a)"/><text x="251" y="84" text-anchor="middle" font-size="12">commands</text><line x1="330" y1="114" x2="177" y2="114" stroke="currentColor" stroke-width="1.3" marker-end="url(#a)"/><text x="251" y="132" text-anchor="middle" font-size="12">events</text><line x1="533" y1="102" x2="677" y2="102" stroke="currentColor" stroke-width="1.3" marker-end="url(#a)" marker-start="url(#a)"/><rect x="355" y="228" width="150" height="52" rx="7" fill="var(--bg)" stroke="currentColor" stroke-width="1.3"/><text x="430.0" y="250.5" text-anchor="middle" font-weight="600">Database</text><text x="430.0" y="267.5" text-anchor="middle" font-size="12" opacity=".75">SQLite</text><line x1="430" y1="135" x2="430" y2="225" stroke="currentColor" stroke-width="1.3" marker-end="url(#a)" marker-start="url(#a)"/><rect x="640" y="228" width="104" height="52" rx="7" fill="var(--bg)" stroke="currentColor" stroke-width="1.3"/><text x="692.0" y="259.0" text-anchor="middle" font-weight="600">Claude Code</text><rect x="770" y="228" width="80" height="52" rx="7" fill="var(--bg)" stroke="currentColor" stroke-width="1.3" stroke-dasharray="5 4"/><text x="810.0" y="250.5" text-anchor="middle" font-weight="600">Codex</text><text x="810.0" y="267.5" text-anchor="middle" font-size="12" opacity=".75">later</text><line x1="692" y1="135" x2="692" y2="225" stroke="currentColor" stroke-width="1.3" marker-end="url(#a)" marker-start="url(#a)"/><line x1="810" y1="132" x2="810" y2="225" stroke="currentColor" stroke-width="1.3" marker-end="url(#a)" stroke-dasharray="5 4"/><text x="700" y="190" text-anchor="start" font-size="12">prompts, events</text></svg></div></figure>
+<ul>
+<li><b>User interface (UI)</b> shows the app. Language: TypeScript with React. Runtime: Chromium, in Electron.</li>
+<li><b>App process</b> keeps the sessions, saves the data and controls the window. Electron calls it the main process. If the UI reloads, the agents continue. Language: TypeScript. Runtime: Node.js, in Electron.</li>
+<li><b>Agent adapter</b> is the only code that knows the agent, because Codex comes later. It uses the Claude Agent Software Development Kit (SDK), which runs Claude Code in its own process.</li>
+<li><b>Database</b> is one SQLite file. It keeps the history after a restart. SQLite is a part of Node.js, thus it adds no dependency.</li>
+</ul>
+<h3>Sequence diagram</h3>
+<figure><div class="scroll" tabindex="0"><svg viewBox="0 0 880 384" role="img" aria-label="A prompt goes from the UI to Claude Code. A tool request comes back to the Inbox. The user allows it and the agent continues." font-size="13.5" fill="currentColor"><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="currentColor"/></marker></defs><line x1="70" y1="44" x2="70" y2="376" stroke="currentColor" stroke-opacity=".35"/><rect x="18" y="8" width="104" height="34" rx="7" fill="var(--bg)" stroke="currentColor" stroke-width="1.3"/><text x="70.0" y="30.0" text-anchor="middle" font-weight="600">User</text><line x1="300" y1="44" x2="300" y2="376" stroke="currentColor" stroke-opacity=".35"/><rect x="248" y="8" width="104" height="34" rx="7" fill="var(--bg)" stroke="currentColor" stroke-width="1.3"/><text x="300.0" y="30.0" text-anchor="middle" font-weight="600">UI</text><line x1="540" y1="44" x2="540" y2="376" stroke="currentColor" stroke-opacity=".35"/><rect x="488" y="8" width="104" height="34" rx="7" fill="var(--bg)" stroke="currentColor" stroke-width="1.3"/><text x="540.0" y="30.0" text-anchor="middle" font-weight="600">App process</text><line x1="800" y1="44" x2="800" y2="376" stroke="currentColor" stroke-opacity=".35"/><rect x="748" y="8" width="104" height="34" rx="7" fill="var(--bg)" stroke="currentColor" stroke-width="1.3"/><text x="800.0" y="30.0" text-anchor="middle" font-weight="600">Claude Code</text><line x1="70" y1="78" x2="299" y2="78" stroke="currentColor" stroke-width="1.3" marker-end="url(#a)"/><text x="185.0" y="72" text-anchor="middle" font-size="12">type a prompt</text><line x1="300" y1="109" x2="539" y2="109" stroke="currentColor" stroke-width="1.3" marker-end="url(#a)"/><text x="420.0" y="103" text-anchor="middle" font-size="12">session.send</text><line x1="540" y1="140" x2="799" y2="140" stroke="currentColor" stroke-width="1.3" marker-end="url(#a)"/><text x="670.0" y="134" text-anchor="middle" font-size="12">prompt</text><line x1="800" y1="171" x2="541" y2="171" stroke="currentColor" stroke-width="1.3" marker-end="url(#a)"/><text x="670.0" y="165" text-anchor="middle" font-size="12">wants to edit a file</text><line x1="540" y1="202" x2="301" y2="202" stroke="currentColor" stroke-width="1.3" marker-end="url(#a)"/><text x="420.0" y="196" text-anchor="middle" font-size="12" font-weight="600" fill="var(--blue)">state: needs → Inbox</text><line x1="70" y1="233" x2="299" y2="233" stroke="currentColor" stroke-width="1.3" marker-end="url(#a)"/><text x="185.0" y="227" text-anchor="middle" font-size="12">Allow</text><line x1="300" y1="264" x2="539" y2="264" stroke="currentColor" stroke-width="1.3" marker-end="url(#a)"/><text x="420.0" y="258" text-anchor="middle" font-size="12">session.answer</text><line x1="540" y1="295" x2="799" y2="295" stroke="currentColor" stroke-width="1.3" marker-end="url(#a)"/><text x="670.0" y="289" text-anchor="middle" font-size="12">allow</text><line x1="800" y1="326" x2="541" y2="326" stroke="currentColor" stroke-width="1.3" marker-end="url(#a)"/><text x="670.0" y="320" text-anchor="middle" font-size="12">text, end of turn</text><line x1="540" y1="357" x2="301" y2="357" stroke="currentColor" stroke-width="1.3" marker-end="url(#a)"/><text x="420.0" y="351" text-anchor="middle" font-size="12" font-weight="600" fill="var(--blue)">state: ready → Inbox</text></svg></div><figcaption>The user sends a prompt and allows one action.</figcaption></figure>
+<h3>Application Programming Interfaces (APIs)</h3>
+<h4>Input: UI to app process</h4><div class="api"><figure><figcaption>Make a workspace</figcaption><pre tabindex="0"><code>{
+  <i class="k">"type"</i>: <i class="s">"workspace.create"</i>,
+  <i class="k">"id"</i>: <i class="s">"w1"</i>,
+  <i class="k">"sessionId"</i>: <i class="s">"s1"</i>,
+  <i class="k">"folder"</i>: <i class="s">"/code/api"</i>
+}</code></pre></figure><figure><figcaption>Send a prompt</figcaption><pre tabindex="0"><code>{
+  <i class="k">"type"</i>: <i class="s">"session.send"</i>,
+  <i class="k">"id"</i>: <i class="s">"s1"</i>,
+  <i class="k">"text"</i>: <i class="s">"Fix the login bug"</i>
+}</code></pre></figure><figure><figcaption>Allow an action</figcaption><pre tabindex="0"><code>{
+  <i class="k">"type"</i>: <i class="s">"session.answer"</i>,
+  <i class="k">"id"</i>: <i class="s">"s1"</i>,
+  <i class="k">"itemId"</i>: <i class="s">"i3"</i>,
+  <i class="k">"allow"</i>: <i class="b">true</i>
+}</code></pre></figure><figure><figcaption>Set the permission mode</figcaption><pre tabindex="0"><code>{
+  <i class="k">"type"</i>: <i class="s">"session.update"</i>,
+  <i class="k">"id"</i>: <i class="s">"s1"</i>,
+  <i class="k">"patch"</i>: {
+    <i class="k">"mode"</i>: <i class="s">"auto"</i>
+  }
+}</code></pre></figure></div>
+<h4>Output: app process to UI</h4><div class="api"><figure><figcaption>State</figcaption><pre tabindex="0"><code>{
+  <i class="k">"type"</i>: <i class="s">"state"</i>,
+  <i class="k">"workspaces"</i>: [
+    {
+      <i class="k">"id"</i>: <i class="s">"w1"</i>,
+      <i class="k">"name"</i>: <i class="s">"api"</i>,
+      <i class="k">"color"</i>: <i class="n">0</i>,
+      <i class="k">"folder"</i>: <i class="s">"/code/api"</i>
+    }
+  ],
+  <i class="k">"sessions"</i>: [
+    {
+      <i class="k">"id"</i>: <i class="s">"s1"</i>,
+      <i class="k">"workspaceId"</i>: <i class="s">"w1"</i>,
+      <i class="k">"title"</i>: <i class="s">"Fix the login bug"</i>,
+      <i class="k">"agent"</i>: <i class="s">"claude"</i>,
+      <i class="k">"mode"</i>: <i class="s">"default"</i>,
+      <i class="k">"state"</i>: <i class="s">"needs"</i>,
+      <i class="k">"unread"</i>: <i class="b">false</i>
+    }
+  ]
+}</code></pre></figure><figure><figcaption>Item</figcaption><pre tabindex="0"><code>{
+  <i class="k">"type"</i>: <i class="s">"item"</i>,
+  <i class="k">"sessionId"</i>: <i class="s">"s1"</i>,
+  <i class="k">"item"</i>: {
+    <i class="k">"id"</i>: <i class="s">"i3"</i>,
+    <i class="k">"kind"</i>: <i class="s">"approval"</i>,
+    <i class="k">"title"</i>: <i class="s">"Edit login.ts?"</i>,
+    <i class="k">"changes"</i>: [
+      {
+        <i class="k">"path"</i>: <i class="s">"login.ts"</i>,
+        <i class="k">"lines"</i>: [
+          <i class="s">"- if (user)"</i>,
+          <i class="s">"+ if (user?.active)"</i>
+        ]
+      }
+    ],
+    <i class="k">"answer"</i>: <i class="b">null</i>
+  }
+}</code></pre></figure></div>
+
+<h3>Low level design</h3>
+<h4>Data</h4>
+<div class="scroll" tabindex="0"><table class=""><thead><tr><th>Table</th><th>Fields</th><th>Why</th></tr></thead><tbody>
+<tr><th><code>workspace</code></th><td>id, name, color, folder</td><td>Groups the sessions. The folder is the default for new sessions.</td></tr>
+<tr><th><code>session</code></th><td>id, workspaceId, title, agent, model, effort, mode, folder, state, unread, closed, resumeId, updatedAt</td><td><code>resumeId</code> lets the agent continue its conversation. <code>closed</code> keeps the history of a session that is not in the sidebar.</td></tr>
+<tr><th><code>item</code></th><td>id, sessionId, position, data</td><td>One part of the chat. Anvil keeps its own copy, because Claude Code deletes its history after 30 days by default.</td></tr>
+<tr><th><code>setting</code></th><td>key, value</td><td>Defaults for new sessions, and the alert sound.</td></tr>
+</tbody></table></div>
+<pre class="ts" tabindex="0"><code><i class="b">type</i> Item = { <i class="k">id</i>: <i class="b">string</i> } &amp; (
+  | { <i class="k">kind</i>: <i class="s">'user'</i>, <i class="k">text</i>: <i class="b">string</i> }
+  | { <i class="k">kind</i>: <i class="s">'text'</i>, <i class="k">text</i>: <i class="b">string</i> }                    <i class="c">// from the agent, in Markdown</i>
+  | { <i class="k">kind</i>: <i class="s">'tool'</i>, <i class="k">name</i>: <i class="b">string</i>, <i class="k">summary</i>: <i class="b">string</i>, <i class="k">state</i>: <i class="s">'running'</i> | <i class="s">'done'</i> | <i class="s">'failed'</i>,
+      <i class="k">changes</i>?: Change[], <i class="k">output</i>?: <i class="b">string</i> }
+  | { <i class="k">kind</i>: <i class="s">'approval'</i>, <i class="k">title</i>: <i class="b">string</i>, <i class="k">detail</i>: <i class="b">string</i>, <i class="k">changes</i>?: Change[],
+      <i class="k">answer</i>: <i class="s">'allow'</i> | <i class="s">'deny'</i> | <i class="s">'closed'</i> | <i class="b">null</i> }
+  | { <i class="k">kind</i>: <i class="s">'notice'</i>, <i class="k">text</i>: <i class="b">string</i> }                  <i class="c">// from Anvil, for example an error</i>
+)
+<i class="b">interface</i> Change { <i class="k">path</i>: <i class="b">string</i>, <i class="k">lines</i>: <i class="b">string</i>[] }    <i class="c">// each line starts with +, - or a space</i></code></pre>
+
+<h4>Session states</h4>
+<div class="scroll" tabindex="0"><table class=""><thead><tr><th>State</th><th>Starts when</th><th>Sidebar</th><th>Inbox and alert</th></tr></thead><tbody>
+<tr><th><code>new</code></th><td>The user makes a session.</td><td>None</td><td>No</td></tr>
+<tr><th><code>working</code></th><td>The user sends a prompt or answers the last approval.</td><td>Blue spinner</td><td>No</td></tr>
+<tr><th><code>needs</code></th><td>The agent asks for approval.</td><td>Blue dot that blinks</td><td>Yes, at the top</td></tr>
+<tr><th><code>ready</code></th><td>The turn ends, and the agent has no messages in its queue.</td><td>Green dot, until the user opens the session</td><td>Yes, until the user opens the session</td></tr>
+</tbody></table></div>
+<ul>
+<li>A workspace shows the most important state of its sessions: <code>needs</code>, then <code>ready</code>, then <code>working</code>. Thus, the user sees it when the workspace is collapsed.</li>
+<li>An error also makes the session <code>ready</code>, because the user must do the next step. The chat shows the error.</li>
+<li>An alert is a sound and a number on the app icon. macOS blocks notifications from an unsigned app.</li>
+<li>There is no sound for the session that the user looks at.</li>
+</ul>
+
+<h4>Commands and events</h4>
+<div class="scroll" tabindex="0"><table class=""><thead><tr><th>Group</th><th>Commands</th></tr></thead><tbody>
+<tr><th>Workspace</th><td><code>workspace.create</code>, <code>workspace.update</code>, <code>workspace.close</code>, <code>workspace.delete</code></td></tr>
+<tr><th>Session</th><td><code>session.create</code>, <code>session.update</code>, <code>session.close</code>, <code>session.reopen</code>, <code>session.delete</code></td></tr>
+<tr><th>Chat</th><td><code>session.load</code>, <code>session.seen</code>, <code>session.send</code>, <code>session.answer</code>, <code>session.stop</code></td></tr>
+<tr><th>App</th><td><code>settings.update</code>, <code>folder.select</code></td></tr>
+</tbody></table></div>
+<ul>
+<li>There are two events. <code>state</code> has all workspaces, sessions, settings and models. <code>item</code> has one new or changed item.</li>
+<li>Anvil sends the full <code>state</code> after each change. It is small, and the UI cannot become different from the app process.</li>
+<li>Search has no command, because the UI already has all names and titles.</li>
+</ul>
+
+<h4>Agent adapter</h4>
+<pre class="ts" tabindex="0"><code><i class="b">interface</i> Agent {
+  <i class="k">models</i>(): <i class="b">Promise</i>&lt;Model[]&gt;
+  <i class="k">start</i>(<i class="k">options</i>: Options, <i class="k">onEvent</i>: (<i class="k">event</i>: AgentEvent) =&gt; <i class="b">void</i>): AgentSession
+}
+<i class="b">interface</i> Model { <i class="k">id</i>: <i class="b">string</i>, <i class="k">name</i>: <i class="b">string</i>, <i class="k">efforts</i>: <i class="b">string</i>[], <i class="k">modes</i>: <i class="b">string</i>[] }
+<i class="b">interface</i> Options { <i class="k">folder</i>: <i class="b">string</i>, <i class="k">model</i>: <i class="b">string</i>, <i class="k">effort</i>: <i class="b">string</i> | <i class="b">null</i>, <i class="k">mode</i>: <i class="b">string</i>, <i class="k">resumeId</i>: <i class="b">string</i> | <i class="b">null</i> }
+
+<i class="b">interface</i> AgentSession {
+  <i class="k">send</i>(<i class="k">text</i>: <i class="b">string</i>): <i class="b">void</i>
+  <i class="k">answer</i>(<i class="k">itemId</i>: <i class="b">string</i>, <i class="k">allow</i>: <i class="b">boolean</i>): <i class="b">void</i>
+  <i class="k">change</i>(<i class="k">patch</i>: { <i class="k">model</i>?: <i class="b">string</i>, <i class="k">effort</i>?: <i class="b">string</i>, <i class="k">mode</i>?: <i class="b">string</i> }): <i class="b">void</i>
+  <i class="k">stop</i>(): <i class="b">void</i>                                        <i class="c">// ends the turn</i>
+  <i class="k">close</i>(): <i class="b">Promise</i>&lt;<i class="b">void</i>&gt;                              <i class="c">// ends the agent</i>
+}
+
+<i class="b">type</i> AgentEvent =
+  | { <i class="b">type</i>: <i class="s">'started'</i>, <i class="k">resumeId</i>: <i class="b">string</i> }
+  | { <i class="b">type</i>: <i class="s">'item'</i>, <i class="k">item</i>: Item }                      <i class="c">// new, or replaces the item with the same ID</i>
+  | { <i class="b">type</i>: <i class="s">'mode'</i>, <i class="k">mode</i>: <i class="b">string</i> }
+  | { <i class="b">type</i>: <i class="s">'turnEnd'</i>, <i class="k">more</i>: <i class="b">boolean</i> }                <i class="c">// more: the agent has messages in its queue</i>
+  | { <i class="b">type</i>: <i class="s">'closed'</i>, <i class="k">error</i>?: <i class="b">string</i> }</code></pre>
+
+<h4>Rules</h4>
+<div class="scroll" tabindex="0"><table class=""><thead><tr><th>Rule</th><th>Why</th></tr></thead><tbody>
+<tr><th>The agent controls the permissions. Anvil only shows its modes. It does not offer the mode that skips all checks.</th><td>Two permission systems can disagree.</td></tr>
+<tr><th>Anvil saves the mode that the agent reports.</th><td>The agent can change the mode itself, for example when the user approves a plan.</td></tr>
+<tr><th>An approval shows the file changes before they occur.</th><td>The user cannot approve a change that is not visible.</td></tr>
+<tr><th>A message during a turn goes directly to the agent.</th><td>The agent already has a queue.</td></tr>
+<tr><th>Anvil asks before it closes, deletes or quits when an agent works. Then it stops the agent.</th><td>Work can be lost, and no agent must continue out of view.</td></tr>
+<tr><th>After a crash, sessions that worked become <code>ready</code> with a notice. Open approvals close. Anvil does not send the prompt again.</th><td>The agent can have completed some of the work.</td></tr>
+<tr><th>If the agent cannot continue a conversation, Anvil asks before it starts a new one.</th><td>A new conversation does not remember the earlier messages.</td></tr>
+<tr><th>Agents get the environment of the terminal of the user.</th><td>An app that starts from the Dock does not find tools such as <code>npm</code>.</td></tr>
+<tr><th>The UI has no access to files or Node.js. Text from the agent cannot run scripts or load web images.</th><td>Text from the agent can contain harmful content.</td></tr>
+<tr><th>Only one copy of Anvil can operate at a time.</th><td>Two copies can start the same session two times.</td></tr>
+</tbody></table></div>
+
+<h4>Not included</h4>
+<div class="scroll" tabindex="0"><table class=""><thead><tr><th>Item</th><th>Add it when</th></tr></thead><tbody>
+<tr><th>Separate background process for the agents</th><td>Agents must continue after the app closes, or a crash of the app process becomes a real problem.</td></tr>
+<tr><th>Loading the chat in parts, and limits on size</th><td>A long chat is slow in a measurement.</td></tr>
+<tr><th>Stop of agents that are not in use</th><td>Memory is a problem in a measurement.</td></tr>
+<tr><th>Question about trust in a folder</th><td>Other people use Anvil. A project folder can contain settings that run commands.</td></tr>
+<tr><th>Notifications</th><td>The app is signed.</td></tr>
+<tr><th>Cards for questions from the agent</th><td>Questions as text are not sufficient.</td></tr>
+<tr><th>Details for Codex, the file panel and attachments</th><td>That work starts.</td></tr>
+<tr><th>Connection and sign-in for the phone</th><td>Remote control starts. The phone can use the same commands and events as the UI.</td></tr>
+</tbody></table></div>
+<p>One decision is open for a public version: Anthropic does not let other products offer the Claude sign-in without approval. The alternative is an API key from the user.</p>
+
+<h2>Task breakdown</h2>
+<p>T0 makes the app. Each subsequent task builds one feature in it, from the UI to the agent or the database. The tasks are in the sequence of the work.</p>
+<p id="sm" role="status"></p>
+<div class="scroll" tabindex="0"><table class="tasks"><thead><tr><th>ID</th><th>Priority</th><th>Description</th><th>End state</th><th>Link</th><th>Status</th></tr></thead><tbody>
+<tr><td>T0</td><td>P0</td><td><b>App setup</b>Make the new project: the Electron app, the React UI, the connection between them and the automatic tests.</td><td>One command opens an empty Anvil window. The UI gets a reply from the app process. One more command runs the tests.</td><td><a href="https://github.com/mAzurkovic/anvil/issues/1" target="_blank" rel="noreferrer" aria-label="Issue for T0">#1</a></td><td><select class="st" data-id="T0" data-s="todo" aria-label="Status of T0, App setup" disabled><option value="todo">Not started</option><option value="doing">In progress</option><option value="review">Review</option><option value="done">Complete</option></select></td></tr>
+<tr><td>T1</td><td>P0</td><td><b>First conversation</b>Send one prompt to Claude Code in one folder, and show the answer as safe, formatted text.</td><td>The user types a prompt and reads the answer while it arrives. Lists, links and code are easy to read. Text from the agent cannot run scripts or load web images.</td><td><a href="https://github.com/mAzurkovic/anvil/issues/2" target="_blank" rel="noreferrer" aria-label="Issue for T1">#2</a></td><td><select class="st" data-id="T1" data-s="todo" aria-label="Status of T1, First conversation" disabled><option value="todo">Not started</option><option value="doing">In progress</option><option value="review">Review</option><option value="done">Complete</option></select></td></tr>
+<tr><td>T2</td><td>P0</td><td><b>Agent actions</b>Show the commands and file changes of the agent in the chat.</td><td>The user sees each action, its result and the lines that changed.</td><td><a href="https://github.com/mAzurkovic/anvil/issues/3" target="_blank" rel="noreferrer" aria-label="Issue for T2">#3</a></td><td><select class="st" data-id="T2" data-s="todo" aria-label="Status of T2, Agent actions" disabled><option value="todo">Not started</option><option value="doing">In progress</option><option value="review">Review</option><option value="done">Complete</option></select></td></tr>
+<tr><td>T3</td><td>P0</td><td><b>Approvals</b>Let the user allow or deny an action before it occurs.</td><td>The agent waits. The user sees the command or the change and selects Allow or Deny. The agent obeys.</td><td><a href="https://github.com/mAzurkovic/anvil/issues/4" target="_blank" rel="noreferrer" aria-label="Issue for T3">#4</a></td><td><select class="st" data-id="T3" data-s="todo" aria-label="Status of T3, Approvals" disabled><option value="todo">Not started</option><option value="doing">In progress</option><option value="review">Review</option><option value="done">Complete</option></select></td></tr>
+<tr><td>T4</td><td>P0</td><td><b>Control of a turn</b>Let the user stop the agent or send it a message while it works.</td><td>The user selects Stop, and the agent stops. The user sends a message before the turn ends, and the agent reads it and continues.</td><td><a href="https://github.com/mAzurkovic/anvil/issues/5" target="_blank" rel="noreferrer" aria-label="Issue for T4">#5</a></td><td><select class="st" data-id="T4" data-s="todo" aria-label="Status of T4, Control of a turn" disabled><option value="todo">Not started</option><option value="doing">In progress</option><option value="review">Review</option><option value="done">Complete</option></select></td></tr>
+<tr><td>T5</td><td>P0</td><td><b>Many sessions</b>Run more than one session at the same time, with one tab for each.</td><td>Two agents work at the same time. The user changes tabs, and no work stops.</td><td><a href="https://github.com/mAzurkovic/anvil/issues/6" target="_blank" rel="noreferrer" aria-label="Issue for T5">#6</a></td><td><select class="st" data-id="T5" data-s="todo" aria-label="Status of T5, Many sessions" disabled><option value="todo">Not started</option><option value="doing">In progress</option><option value="review">Review</option><option value="done">Complete</option></select></td></tr>
+<tr><td>T6</td><td>P0</td><td><b>Workspaces</b>Group sessions in the sidebar. A new workspace opens with a new session.</td><td>One click opens a prompt in a new workspace. The user selects the folder below the prompt.</td><td><a href="https://github.com/mAzurkovic/anvil/issues/7" target="_blank" rel="noreferrer" aria-label="Issue for T6">#7</a></td><td><select class="st" data-id="T6" data-s="todo" aria-label="Status of T6, Workspaces" disabled><option value="todo">Not started</option><option value="doing">In progress</option><option value="review">Review</option><option value="done">Complete</option></select></td></tr>
+<tr><td>T7</td><td>P0</td><td><b>Continue after a restart</b>Save workspaces, sessions and chats, and connect each session to its agent conversation.</td><td>After a restart, all chats are there and the agent remembers the earlier messages. If it cannot, Anvil asks before it starts a new conversation.</td><td><a href="https://github.com/mAzurkovic/anvil/issues/8" target="_blank" rel="noreferrer" aria-label="Issue for T7">#8</a></td><td><select class="st" data-id="T7" data-s="todo" aria-label="Status of T7, Continue after a restart" disabled><option value="todo">Not started</option><option value="doing">In progress</option><option value="review">Review</option><option value="done">Complete</option></select></td></tr>
+<tr><td>T8</td><td>P0</td><td><b>Crash recovery</b>Put sessions in a safe state after a crash.</td><td>After a crash, a session that worked is ready and shows a notice. Its open approvals are closed. No prompt is sent again.</td><td><a href="https://github.com/mAzurkovic/anvil/issues/9" target="_blank" rel="noreferrer" aria-label="Issue for T8">#9</a></td><td><select class="st" data-id="T8" data-s="todo" aria-label="Status of T8, Crash recovery" disabled><option value="todo">Not started</option><option value="doing">In progress</option><option value="review">Review</option><option value="done">Complete</option></select></td></tr>
+<tr><td>T9</td><td>P0</td><td><b>Names and colors</b>Let the user change the name of a session, and the name and color of a workspace.</td><td>The new name and color show immediately and stay after a restart.</td><td><a href="https://github.com/mAzurkovic/anvil/issues/10" target="_blank" rel="noreferrer" aria-label="Issue for T9">#10</a></td><td><select class="st" data-id="T9" data-s="todo" aria-label="Status of T9, Names and colors" disabled><option value="todo">Not started</option><option value="doing">In progress</option><option value="review">Review</option><option value="done">Complete</option></select></td></tr>
+<tr><td>T10</td><td>P0</td><td><b>Session states</b>Show the state of each session and workspace in the sidebar and tabs.</td><td>The user sees which sessions work, need an answer or are ready. A collapsed workspace shows its most important state.</td><td><a href="https://github.com/mAzurkovic/anvil/issues/11" target="_blank" rel="noreferrer" aria-label="Issue for T10">#11</a></td><td><select class="st" data-id="T10" data-s="todo" aria-label="Status of T10, Session states" disabled><option value="todo">Not started</option><option value="doing">In progress</option><option value="review">Review</option><option value="done">Complete</option></select></td></tr>
+<tr><td>T11</td><td>P0</td><td><b>Inbox</b>Collect the sessions that wait for the user.</td><td>Sessions that need an answer are at the top, then ready sessions. One click opens a session. A ready session goes out of the Inbox when it opens.</td><td><a href="https://github.com/mAzurkovic/anvil/issues/12" target="_blank" rel="noreferrer" aria-label="Issue for T11">#12</a></td><td><select class="st" data-id="T11" data-s="todo" aria-label="Status of T11, Inbox" disabled><option value="todo">Not started</option><option value="doing">In progress</option><option value="review">Review</option><option value="done">Complete</option></select></td></tr>
+<tr><td>T12</td><td>P0</td><td><b>Search</b>Find sessions and workspaces by name.</td><td>The user presses Command-K, types a part of a name and opens the result.</td><td><a href="https://github.com/mAzurkovic/anvil/issues/13" target="_blank" rel="noreferrer" aria-label="Issue for T12">#13</a></td><td><select class="st" data-id="T12" data-s="todo" aria-label="Status of T12, Search" disabled><option value="todo">Not started</option><option value="doing">In progress</option><option value="review">Review</option><option value="done">Complete</option></select></td></tr>
+<tr><td>T13</td><td>P0</td><td><b>Close, delete and quit</b>Ask before Anvil stops an agent that works, then stop it safely.</td><td>The user can find a closed session with search and open it again. A deleted chat is permanently removed, but the project files do not change. After Anvil quits, no agent continues.</td><td><a href="https://github.com/mAzurkovic/anvil/issues/14" target="_blank" rel="noreferrer" aria-label="Issue for T13">#14</a></td><td><select class="st" data-id="T13" data-s="todo" aria-label="Status of T13, Close, delete and quit" disabled><option value="todo">Not started</option><option value="doing">In progress</option><option value="review">Review</option><option value="done">Complete</option></select></td></tr>
+<tr><td>T14</td><td>P0</td><td><b>Session options</b>Let the user select the model, effort and permission mode of a session.</td><td>The user selects each option below the prompt, and the agent uses it. If the agent changes the permission mode, Anvil shows the new mode.</td><td><a href="https://github.com/mAzurkovic/anvil/issues/15" target="_blank" rel="noreferrer" aria-label="Issue for T14">#15</a></td><td><select class="st" data-id="T14" data-s="todo" aria-label="Status of T14, Session options" disabled><option value="todo">Not started</option><option value="doing">In progress</option><option value="review">Review</option><option value="done">Complete</option></select></td></tr>
+<tr><td>T15</td><td>P0</td><td><b>Default settings</b>Let the user set the model, effort and permission mode for new sessions.</td><td>The user changes a default in Settings. The next new session uses it.</td><td><a href="https://github.com/mAzurkovic/anvil/issues/16" target="_blank" rel="noreferrer" aria-label="Issue for T15">#16</a></td><td><select class="st" data-id="T15" data-s="todo" aria-label="Status of T15, Default settings" disabled><option value="todo">Not started</option><option value="doing">In progress</option><option value="review">Review</option><option value="done">Complete</option></select></td></tr>
+<tr><td>T16</td><td>P0</td><td><b>Alerts</b>Play a sound and show a number on the app icon when a session waits.</td><td>The user hears a sound when a session needs an answer or is ready, but not for the session on the screen. Settings can turn off the sound.</td><td><a href="https://github.com/mAzurkovic/anvil/issues/17" target="_blank" rel="noreferrer" aria-label="Issue for T16">#17</a></td><td><select class="st" data-id="T16" data-s="todo" aria-label="Status of T16, Alerts" disabled><option value="todo">Not started</option><option value="doing">In progress</option><option value="review">Review</option><option value="done">Complete</option></select></td></tr>
+<tr><td>T17</td><td>P0</td><td><b>Mac app</b>Make an unsigned Mac app that gives agents the environment of the terminal of the user.</td><td>The user installs Anvil and opens it from the Dock. The agent can run tools such as <code>npm</code>. A second start shows the window that is open.</td><td><a href="https://github.com/mAzurkovic/anvil/issues/18" target="_blank" rel="noreferrer" aria-label="Issue for T17">#18</a></td><td><select class="st" data-id="T17" data-s="todo" aria-label="Status of T17, Mac app" disabled><option value="todo">Not started</option><option value="doing">In progress</option><option value="review">Review</option><option value="done">Complete</option></select></td></tr>
+<tr><td>T18</td><td>P1</td><td><b>Codex</b>Add the adapter for Codex, and let the user select the agent.</td><td>The user selects Codex for a new session, or as the default in Settings. Prompts, actions, approvals and Stop operate as they do with Claude Code.</td><td><a href="https://github.com/mAzurkovic/anvil/issues/19" target="_blank" rel="noreferrer" aria-label="Issue for T18">#19</a></td><td><select class="st" data-id="T18" data-s="todo" aria-label="Status of T18, Codex" disabled><option value="todo">Not started</option><option value="doing">In progress</option><option value="review">Review</option><option value="done">Complete</option></select></td></tr>
+<tr><td>T19</td><td>P1</td><td><b>File panel</b>Show a file and its changes in a panel on the right.</td><td>The user selects a file name in the chat and reads the file adjacent to the session. The user selects Changes and sees the lines that the agent added and removed.</td><td><a href="https://github.com/mAzurkovic/anvil/issues/20" target="_blank" rel="noreferrer" aria-label="Issue for T19">#20</a></td><td><select class="st" data-id="T19" data-s="todo" aria-label="Status of T19, File panel" disabled><option value="todo">Not started</option><option value="doing">In progress</option><option value="review">Review</option><option value="done">Complete</option></select></td></tr>
+<tr><td>T20</td><td>P1</td><td><b>Attachments</b>Send files with a prompt.</td><td>The user adds a file to the prompt, and the agent can read it.</td><td><a href="https://github.com/mAzurkovic/anvil/issues/21" target="_blank" rel="noreferrer" aria-label="Issue for T20">#21</a></td><td><select class="st" data-id="T20" data-s="todo" aria-label="Status of T20, Attachments" disabled><option value="todo">Not started</option><option value="doing">In progress</option><option value="review">Review</option><option value="done">Complete</option></select></td></tr>
+<tr><td>T21</td><td>P1</td><td><b>Sessions on a phone</b>Connect a phone safely and show the sessions on it.</td><td>The user connects a phone and reads the sessions while the Mac is awake and Anvil is open. Other persons cannot connect.</td><td><a href="https://github.com/mAzurkovic/anvil/issues/22" target="_blank" rel="noreferrer" aria-label="Issue for T21">#22</a></td><td><select class="st" data-id="T21" data-s="todo" aria-label="Status of T21, Sessions on a phone" disabled><option value="todo">Not started</option><option value="doing">In progress</option><option value="review">Review</option><option value="done">Complete</option></select></td></tr>
+<tr><td>T22</td><td>P1</td><td><b>Control from a phone</b>Send prompts and answer approvals from the phone.</td><td>The user allows an action and sends a prompt from the phone. The agent on the Mac continues.</td><td><a href="https://github.com/mAzurkovic/anvil/issues/23" target="_blank" rel="noreferrer" aria-label="Issue for T22">#23</a></td><td><select class="st" data-id="T22" data-s="todo" aria-label="Status of T22, Control from a phone" disabled><option value="todo">Not started</option><option value="doing">In progress</option><option value="review">Review</option><option value="done">Complete</option></select></td></tr>
+</tbody></table></div>
+
+<h2>Appendix</h2>
+<h3>Design alternatives</h3>
+<div class="scroll" tabindex="0"><table>
+<thead><tr><th></th><th class="pick">A. Electron and SDK (chosen)</th><th>B. Terminal in a window</th><th>C. Native Mac app</th></tr></thead><tbody>
+<tr><th>How it operates</th><td>A web UI gets events from the SDK.</td><td>Each tab runs the Claude Code terminal.</td><td>A Swift UI starts a helper process for the SDK.</td></tr>
+<tr><th>Approvals and Inbox</th><td>The SDK sends clear events.</td><td>Hooks can report status, but the terminal controls the approval.</td><td>The SDK sends clear events.</td></tr>
+<tr><th>Languages</th><td>TypeScript only</td><td>TypeScript only</td><td>Swift and TypeScript</td></tr>
+<tr><th>Platforms</th><td>Mac now. Windows and Linux are possible.</td><td>Mac, Windows and Linux are possible.</td><td>Mac only</td></tr>
+<tr><th>Primary problem</th><td>The app is large and uses more memory.</td><td>The terminal limits the UI.</td><td>The app needs two languages.</td></tr>
+</tbody></table></div>
+<h3>Why A is the best design</h3>
+<ul>
+<li>It removes the terminal limits. B keeps the primary problem.</li>
+<li>One language is sufficient for the full app. C needs two.</li>
+<li>The app is larger, but development is faster. Fast development is more important now.</li>
+</ul>
+</main><script>
+(async () => {
+  const all = [...document.querySelectorAll('.st')], saved = {}, msg = (t) => { document.getElementById('sm').textContent = t; };
+  const show = (el, s) => { if (![...el.options].some((o) => o.value === s)) s = 'todo'; el.value = s; el.dataset.s = s; };
+  if (!window.claude) return msg('Open the online document to see and change the status.');
+  const timer = setTimeout(() => msg('The status is not available. Load the page again.'), 10000);
+  const fail = () => { clearTimeout(timer); all.forEach((el) => { el.disabled = true; }); msg('The status is not available. Load the page again.'); };
+  const db = await claude.use('db').catch(() => null);
+  if (!db) return fail();
+  db.collection('tasks').onSnapshot((snap) => {
+    if (snap.metadata && snap.metadata.fromCache) return;
+    clearTimeout(timer); msg('');
+    const now = {}; snap.docs.forEach((d) => { now[d.id] = d.data().status; });
+    all.forEach((el) => { const id = el.dataset.id; saved[id] = now[id] || 'todo'; if (!el.dataset.busy) { show(el, saved[id]); el.disabled = false; } });
+  }, fail);
+  all.forEach((el) => el.addEventListener('change', async () => {
+    const id = el.dataset.id; show(el, el.value); el.dataset.busy = '1'; el.disabled = true; msg('');
+    try { await db.doc('tasks/' + id).set({ status: el.value }); saved[id] = el.value; }
+    catch { show(el, saved[id]); msg('The status of ' + id + ' was not saved. Try again.'); }
+    delete el.dataset.busy; el.disabled = false; el.focus();
+  }));
+})();
+</script></body></html>
