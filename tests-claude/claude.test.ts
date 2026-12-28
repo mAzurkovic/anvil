@@ -22,3 +22,27 @@ test('reads a file and answers with the real Claude Code', async () => {
   await anvil.close()
   await rm(folder, { recursive: true })
 })
+
+test('stops the real Claude Code while it has no network connection', async () => {
+  const anvil = await _electron.launch({
+    args: ['.'],
+    env: {
+      ...(process.env as Record<string, string>),
+      ANTHROPIC_API_KEY: 'none',
+      ANTHROPIC_BASE_URL: 'http://127.0.0.1:1'
+    }
+  })
+  await anvil.evaluate(({ dialog }, folder) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+  }, tmpdir())
+  const page = await anvil.firstWindow()
+  await page.getByRole('button', { name: 'Select a folder' }).click()
+  await page.getByLabel('Message').fill('Hello')
+  await page.getByRole('button', { name: 'Send' }).click()
+  await page.waitForTimeout(5000)
+  await expect(page.getByRole('status')).toHaveText('Working')
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await expect(page.getByRole('status')).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await anvil.close()
+})

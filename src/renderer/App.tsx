@@ -172,7 +172,9 @@ function Chat({ items, working }: { items: Item[]; working: boolean }) {
 
 function PromptBox({ session }: { session: Session }) {
   const [text, setText] = useState('')
-  const canSend = session.folder !== null && session.state !== 'working' && text.trim() !== ''
+  const empty = text.trim() === ''
+  const canSend = session.folder !== null && !empty
+  const canStop = session.state === 'working' && empty
 
   function send() {
     if (!canSend) return
@@ -197,9 +199,19 @@ function PromptBox({ session }: { session: Session }) {
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKeyDown}
         />
-        <button type="button" aria-label="Send" disabled={!canSend} onClick={send}>
+        <button
+          type="button"
+          className={canStop ? 'stop' : undefined}
+          aria-label={canStop ? 'Stop' : 'Send'}
+          disabled={!canSend && !canStop}
+          onClick={canStop ? () => window.anvil.stop() : send}
+        >
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
-            <path d="M8 13V3M4 7l4-4 4 4" />
+            {canStop ? (
+              <rect x="2.5" y="2.5" width="11" height="11" rx="2" />
+            ) : (
+              <path d="M8 13V3M4 7l4-4 4 4" />
+            )}
           </svg>
         </button>
       </div>
