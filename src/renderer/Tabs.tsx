@@ -16,6 +16,16 @@ export function CloseSession({ id, title }: Pick<Session, 'id' | 'title'>) {
   )
 }
 
+export function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="add" aria-label={label} title={label} onClick={onClick}>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+        <path d="M8 3v10M3 8h10" />
+      </svg>
+    </button>
+  )
+}
+
 export function Tabs({ sessions, front, onClick }: {
   sessions: Session[]
   front: string
@@ -45,17 +55,7 @@ export function Tabs({ sessions, front, onClick }: {
           <CloseSession id={id} title={title} />
         </div>
       ))}
-      <button
-        type="button"
-        className="new-session"
-        aria-label="New session"
-        title="New session"
-        onClick={() => window.anvil.createSession()}
-      >
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
-          <path d="M8 3v10M3 8h10" />
-        </svg>
-      </button>
+      <AddButton label="New session" onClick={() => window.anvil.createSession()} />
     </div>
   )
 }

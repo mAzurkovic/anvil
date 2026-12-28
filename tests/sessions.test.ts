@@ -14,7 +14,7 @@ const tabs = (page: Page) => page.locator('.tab-name')
 const titles = (page: Page) => page.locator('.tab-title')
 const frontTab = (page: Page) => page.locator('.tab-name[aria-current="true"] .tab-title')
 const message = (page: Page) => page.getByRole('textbox', { name: 'Message' })
-const addButton = (page: Page) => page.locator('.tabs .new-session')
+const addButton = (page: Page) => page.locator('.tabs .add')
 const closeButton = (page: Page, title: string) =>
   page.locator('.tabs').getByRole('button', { name: `Close ${title}`, exact: true })
 const visible = (page: Page, selector: string) => page.locator(selector).filter({ visible: true })
