@@ -1,7 +1,7 @@
 import { expect, test as base } from '@playwright/test'
 import { execFile, spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { chmod, cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -13,10 +13,9 @@ const script = resolve(__dirname, '../install.sh')
 
 async function createApp(folder: string, version: string) {
   const contents = join(folder, 'Anvil.app/Contents')
-  await mkdir(join(contents, 'MacOS'), { recursive: true })
+  await mkdir(contents, { recursive: true })
   await run('plutil', ['-create', 'xml1', join(contents, 'Info.plist')])
   await run('plutil', ['-insert', 'CFBundleShortVersionString', '-string', version, join(contents, 'Info.plist')])
-  await cp('/bin/sleep', join(contents, 'MacOS/Anvil'))
 }
 
 class Install {
@@ -86,7 +85,7 @@ const test = base.extend<{ install: Install }>({
 })
 
 async function openCopy(folder: string) {
-  const copy = spawn(join(folder, 'Anvil.app/Contents/MacOS/Anvil'), ['60'])
+  const copy = spawn('/bin/sleep', ['60'], { argv0: join(folder, 'Anvil.app/Contents/MacOS/Anvil') })
   await once(copy, 'spawn')
   return copy
 }
