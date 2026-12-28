@@ -33,6 +33,8 @@ interface Change {
 }
 
 interface Session {
+  id: string
+  title: string
   folder: string | null
   state: 'new' | 'working' | 'ready'
 }
@@ -40,21 +42,26 @@ interface Session {
 interface StateEvent {
   type: 'state'
   workspaces: []
-  sessions: [Session]
+  sessions: Session[]
+  front: string
 }
 
 interface ItemEvent {
   type: 'item'
+  sessionId: string
   item: Item
 }
 
 interface AnvilApi {
   getState(): Promise<StateEvent>
-  selectFolder(): Promise<void>
-  loadItems(): Promise<Item[]>
-  send(text: string): Promise<void>
-  answer(itemId: string, allow: boolean): Promise<void>
-  stop(): Promise<void>
+  createSession(): Promise<void>
+  showSession(sessionId: string): Promise<void>
+  closeSession(sessionId?: string): Promise<void>
+  selectFolder(sessionId: string): Promise<void>
+  loadItems(sessionId: string): Promise<Item[]>
+  send(sessionId: string, text: string): Promise<void>
+  answer(sessionId: string, itemId: string, allow: boolean): Promise<void>
+  stop(sessionId: string): Promise<void>
   onEvent(listener: (event: StateEvent | ItemEvent) => void): void
 }
 
