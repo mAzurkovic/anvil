@@ -1,7 +1,7 @@
 import type { ElectronApplication, Page } from '@playwright/test'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { chooseInFolderWindow, expect, sendPrompt, startConversation, test } from './anvil'
+import { chooseInFolderWindow, expect, isRunning, sendPrompt, startConversation, test } from './anvil'
 
 const working = (page: Page) => page.getByRole('status')
 const answer = (page: Page) => page.locator('.answer').last()
@@ -21,14 +21,6 @@ async function recordOpenedLinks(anvil: ElectronApplication) {
     shell.openExternal = async (url) => void opened.push(url)
   })
   return () => anvil.evaluate(() => (globalThis as unknown as { opened: string[] }).opened)
-}
-
-function isRunning(pid: number) {
-  try {
-    return process.kill(pid, 0)
-  } catch {
-    return false
-  }
 }
 
 test.describe('folder', () => {
@@ -80,7 +72,10 @@ test.describe('folder', () => {
     await page.getByText(folder).hover()
     await expect(page.getByText(folder)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     await chooseInFolderWindow(anvil, ['/other'])
-    await page.evaluate(() => window.anvil.selectFolder())
+    await page.evaluate(async () => {
+      const { front } = await window.anvil.getState()
+      await window.anvil.selectFolder(front)
+    })
     await expect(page.getByText(folder)).toBeVisible()
   })
 
@@ -88,7 +83,10 @@ test.describe('folder', () => {
     await message(page).fill('Hello')
     await expect(sendButton(page)).toBeDisabled()
     await message(page).press('Enter')
-    await page.evaluate(() => window.anvil.send('Hello'))
+    await page.evaluate(async () => {
+      const { front } = await window.anvil.getState()
+      await window.anvil.send(front, 'Hello')
+    })
     await expect(message(page)).toHaveValue('Hello')
     await expect(page.getByRole('heading')).toBeVisible()
     expect(claude.starts).toEqual([])
@@ -104,7 +102,10 @@ test.describe('prompt', () => {
     await message(page).fill('  \n\n ')
     await expect(sendButton(page)).toBeDisabled()
     await message(page).press('Enter')
-    await page.evaluate(() => window.anvil.send(' \n'))
+    await page.evaluate(async () => {
+      const { front } = await window.anvil.getState()
+      await window.anvil.send(front, ' \n')
+    })
     await expect(page.getByRole('heading')).toBeVisible()
     expect(claude.starts).toEqual([])
   })
@@ -210,9 +211,10 @@ test.describe('stop', () => {
     await chooseInFolderWindow(anvil, [folder])
     await page.getByRole('button', { name: 'Select a folder' }).click()
     await expect(page.getByRole('button', { name: folder })).toBeVisible()
-    await page.evaluate(() => {
-      window.anvil.send('Hello')
-      window.anvil.stop()
+    await page.evaluate(async () => {
+      const { front } = await window.anvil.getState()
+      window.anvil.send(front, 'Hello')
+      window.anvil.stop(front)
     })
     await expect.poll(() => claude.promptsBeforeStop).toEqual([1])
   })
