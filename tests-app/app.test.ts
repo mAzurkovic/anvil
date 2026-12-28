@@ -144,6 +144,18 @@ test.describe('while the shell is slow', () => {
     await expect(page.getByRole('status')).toHaveCount(0)
     await expect(page.getByRole('alert')).toHaveCount(0)
   })
+
+  test('starts no agent for a chat that the user closed', async ({ anvil, page, claude, folder, home }) => {
+    await selectFolder(anvil, page, folder)
+    await typeAndSend(page, 'First')
+    await expect(page.getByRole('status')).toHaveText('Working')
+    await page.getByRole('button', { name: 'Close' }).click()
+    await expect(page.getByRole('status')).toHaveCount(0)
+    await typeAndSend(page, 'Second')
+    await writeFile(join(home, 'ready'), '')
+    await expect.poll(() => claude.prompts.map(({ text }) => text)).toEqual(['Second'])
+    expect(claude.starts).toHaveLength(1)
+  })
 })
 
 test.describe('when the shell does not finish', () => {

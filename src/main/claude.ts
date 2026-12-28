@@ -14,7 +14,7 @@ import type { Terminal } from './terminal'
 
 export type AgentEvent =
   | { type: 'started'; resumeId: string }
-  | ItemEvent
+  | { type: 'item'; item: Item }
   | { type: 'turnEnd'; more: boolean }
   | { type: 'closed' }
 
@@ -202,6 +202,10 @@ export function start(
         stopped = true
         onEvent({ type: 'closed' })
       }
+    },
+    close() {
+      stopped = true
+      messages?.close()
     }
   }
 }

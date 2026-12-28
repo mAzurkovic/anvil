@@ -79,7 +79,10 @@ test.describe('folder', () => {
     await page.getByText(folder).hover()
     await expect(page.getByText(folder)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     await chooseInFolderWindow(anvil, ['/other'])
-    await page.evaluate(() => window.anvil.selectFolder())
+    await page.evaluate(async () => {
+      const { front } = await window.anvil.getState()
+      await window.anvil.selectFolder(front)
+    })
     await expect(page.getByText(folder)).toBeVisible()
   })
 
@@ -87,7 +90,10 @@ test.describe('folder', () => {
     await message(page).fill('Hello')
     await expect(sendButton(page)).toBeDisabled()
     await message(page).press('Enter')
-    await page.evaluate(() => window.anvil.send('Hello'))
+    await page.evaluate(async () => {
+      const { front } = await window.anvil.getState()
+      await window.anvil.send(front, 'Hello')
+    })
     await expect(message(page)).toHaveValue('Hello')
     await expect(page.getByRole('heading')).toBeVisible()
     expect(claude.starts).toEqual([])
@@ -103,7 +109,10 @@ test.describe('prompt', () => {
     await message(page).fill('  \n\n ')
     await expect(sendButton(page)).toBeDisabled()
     await message(page).press('Enter')
-    await page.evaluate(() => window.anvil.send(' \n'))
+    await page.evaluate(async () => {
+      const { front } = await window.anvil.getState()
+      await window.anvil.send(front, ' \n')
+    })
     await expect(page.getByRole('heading')).toBeVisible()
     expect(claude.starts).toEqual([])
   })
@@ -209,9 +218,10 @@ test.describe('stop', () => {
     await chooseInFolderWindow(anvil, [folder])
     await page.getByRole('button', { name: 'Select a folder' }).click()
     await expect(page.getByRole('button', { name: folder })).toBeVisible()
-    await page.evaluate(() => {
-      window.anvil.send('Hello')
-      window.anvil.stop()
+    await page.evaluate(async () => {
+      const { front } = await window.anvil.getState()
+      window.anvil.send(front, 'Hello')
+      window.anvil.stop(front)
     })
     await expect.poll(() => claude.promptsBeforeStop).toEqual([1])
   })

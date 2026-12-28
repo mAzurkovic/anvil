@@ -17,6 +17,8 @@ export class FakeClaude {
   private unread: string[] = []
   private socket?: Socket
 
+  constructor(private conversation = 'conversation-1') {}
+
   connect(socket: Socket) {
     this.socket = socket
     socket.on('error', () => {})
@@ -48,7 +50,7 @@ export class FakeClaude {
   }
 
   send(message: object) {
-    this.write({ uuid: randomUUID(), session_id: 'conversation-1', parent_tool_use_id: null, ...message })
+    this.write({ uuid: randomUUID(), session_id: this.conversation, parent_tool_use_id: null, ...message })
   }
 
   begin() {
@@ -153,20 +155,24 @@ export class FakeClaude {
 }
 
 export const test = base.extend<{
+  claudes: FakeClaude[]
   claude: FakeClaude
   claudePort: number
   folder: string
   anvil: ElectronApplication
   page: Page
 }>({
-  claude: async ({}, use) => {
-    await use(new FakeClaude())
+  claudes: async ({}, use) => {
+    await use([new FakeClaude()])
   },
-  claudePort: async ({ claude }, use) => {
-    const server = createServer((socket) => claude.connect(socket)).listen(0, '127.0.0.1')
+  claude: async ({ claudes }, use) => {
+    await use(claudes[0])
+  },
+  claudePort: async ({ claudes }, use) => {
+    const server = createServer((socket) => claudes.at(-1)!.connect(socket)).listen(0, '127.0.0.1')
     await once(server, 'listening')
     await use((server.address() as AddressInfo).port)
-    claude.close()
+    for (const claude of claudes) claude.close()
     server.close()
   },
   folder: async ({}, use) => {
@@ -213,8 +219,9 @@ export async function selectFolder(anvil: ElectronApplication, page: Page, folde
 
 export async function sendPrompt(page: Page, claude: FakeClaude, text: string) {
   const count = claude.prompts.length
-  await page.getByLabel('Message').fill(text)
-  await page.getByLabel('Message').press('Enter')
+  const message = page.getByRole('textbox', { name: 'Message' })
+  await message.fill(text)
+  await message.press('Enter')
   await expect.poll(() => claude.prompts.length).toBe(count + 1)
 }
 
