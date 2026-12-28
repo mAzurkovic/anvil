@@ -1,17 +1,6 @@
-import { _electron, expect, test as base, type ElectronApplication, type Page } from '@playwright/test'
+import { expect, test } from './anvil'
 
 const ERROR = 'Anvil cannot connect to the app process.'
-
-const test = base.extend<{ anvil: ElectronApplication; page: Page }>({
-  anvil: async ({}, use) => {
-    const anvil = await _electron.launch({ args: ['.'] })
-    await use(anvil)
-    await anvil.close()
-  },
-  page: async ({ anvil }, use) => {
-    await use(await anvil.firstWindow())
-  }
-})
 
 test('opens one window with the title and start size', async ({ anvil, page }) => {
   await expect(page).toHaveTitle('Anvil')
@@ -22,23 +11,26 @@ test('opens one window with the title and start size', async ({ anvil, page }) =
   expect(sizes).toEqual([[Math.min(1440, area.width), Math.min(900, area.height)]])
 })
 
-test('shows only the connected status after the state event arrives', async ({ page }) => {
-  await expect(page.locator('body')).toHaveText('Connected')
+test('shows the first screen after the state event arrives', async ({ page }) => {
+  await expect(page.getByRole('heading')).toHaveText('What should we work on?')
+  await expect(page.getByPlaceholder('Describe a task or ask a question')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Select a folder' })).toBeVisible()
+  await expect(page.getByRole('status')).toHaveCount(0)
   expect(await page.evaluate(() => window.anvil.getState())).toEqual({
     type: 'state',
     workspaces: [],
-    sessions: []
+    sessions: [{ folder: null, state: 'new' }]
   })
 })
 
 test('keeps its colors in dark mode', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
-  await expect(page.getByRole('status')).toHaveCSS('color', 'rgb(43, 46, 52)')
+  await expect(page.getByRole('heading')).toHaveCSS('color', 'rgb(43, 46, 52)')
 })
 
 test('shows no text, then an error, when no reply arrives in 5 seconds', async ({ anvil, page }) => {
-  await expect(page.getByRole('status')).toHaveText('Connected')
+  await expect(page.getByRole('heading')).toBeVisible()
   await page.clock.install()
   await anvil.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler('state')
@@ -55,7 +47,7 @@ test('shows no text, then an error, when no reply arrives in 5 seconds', async (
 })
 
 test('shows an error when the reply is an error', async ({ anvil, page }) => {
-  await expect(page.getByRole('status')).toHaveText('Connected')
+  await expect(page.getByRole('heading')).toBeVisible()
   await anvil.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler('state')
     ipcMain.handle('state', () => {
@@ -73,7 +65,7 @@ for (const reply of [
   { type: 'state', workspaces: [], sessions: 'x' }
 ]) {
   test(`shows an error when the reply is ${JSON.stringify(reply)}`, async ({ anvil, page }) => {
-    await expect(page.getByRole('status')).toHaveText('Connected')
+    await expect(page.getByRole('heading')).toBeVisible()
     await anvil.evaluate(({ ipcMain }, reply) => {
       ipcMain.removeHandler('state')
       ipcMain.handle('state', () => reply)
@@ -90,7 +82,7 @@ test('quits when the window closes', async ({ anvil, page }) => {
 })
 
 test('gives the UI no access to files or Node.js', async ({ page }) => {
-  await expect(page.getByRole('status')).toHaveText('Connected')
+  await expect(page.getByRole('heading')).toBeVisible()
   const access = await page.evaluate(async (file) => ({
     require: 'require' in window,
     process: 'process' in window,
