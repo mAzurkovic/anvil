@@ -40,6 +40,12 @@ export function start(
   function handle(message: SDKMessage) {
     if (message.type === 'system' && message.subtype === 'init') {
       onEvent({ type: 'started', resumeId: message.session_id })
+    } else if (
+      message.type === 'system' &&
+      message.subtype === 'informational' &&
+      message.prevent_continuation
+    ) {
+      showNotice(message.content)
     } else if (message.type === 'stream_event') {
       const { event } = message
       if (event.type === 'content_block_start' && event.content_block.type === 'text') {
