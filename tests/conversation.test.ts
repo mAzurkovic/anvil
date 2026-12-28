@@ -7,6 +7,7 @@ const working = (page: Page) => page.getByRole('status')
 const answer = (page: Page) => page.locator('.answer').last()
 const message = (page: Page) => page.getByLabel('Message')
 const sendButton = (page: Page) => page.getByRole('button', { name: 'Send' })
+const stopButton = (page: Page) => page.getByRole('button', { name: 'Stop' })
 
 const distanceFromEnd = (page: Page) =>
   page
@@ -140,20 +141,6 @@ test.describe('turn', () => {
     await expect(page.locator('.answer')).toHaveText(['First second.'])
   })
 
-  test('keeps typed text and does not send it while Claude works', async ({ anvil, page, claude, folder }) => {
-    await startConversation(anvil, page, claude, folder)
-    await message(page).fill('Next')
-    await expect(sendButton(page)).toBeDisabled()
-    await message(page).press('Enter')
-    await page.evaluate(() => window.anvil.send('Next'))
-    await expect(message(page)).toHaveValue('Next')
-    await expect(page.locator('.prompt')).toHaveText(['Hello'])
-    claude.answer('Hi')
-    await expect(sendButton(page)).toBeEnabled()
-    await sendButton(page).click()
-    await expect(page.locator('.prompt')).toHaveText(['Hello', 'Next'])
-  })
-
   test('sends each prompt to the same Claude process', async ({ anvil, page, claude, folder }) => {
     await startConversation(anvil, page, claude, folder)
     claude.answer('Hi')
@@ -176,6 +163,159 @@ test.describe('turn', () => {
     claude.openText()
     claude.addText('More')
     await expect(page.locator('.answer')).toHaveText(['Complete', 'More'])
+  })
+})
+
+test.describe('stop', () => {
+  test('has one button that is Stop only while Claude works and the prompt box is empty', async ({ anvil, page, claude, folder }) => {
+    await startConversation(anvil, page, claude, folder)
+    const button = page.locator('.prompt-box button')
+    await expect(button).toHaveAccessibleName('Stop')
+    await expect(button).toBeEnabled()
+    await expect(button).toHaveCSS('background-color', 'rgb(43, 46, 52)')
+    await expect(button.locator('rect')).toHaveCSS('fill', 'rgb(255, 255, 255)')
+    const position = await button.boundingBox()
+    await message(page).fill(' \n\n ')
+    await expect(button).toHaveAccessibleName('Stop')
+    await message(page).fill('Next')
+    await expect(button).toHaveAccessibleName('Send')
+    await expect(button).toBeEnabled()
+    expect(await button.boundingBox()).toEqual(position)
+    await message(page).fill('')
+    await expect(button).toHaveAccessibleName('Stop')
+    claude.answer('Hi')
+    await expect(button).toHaveAccessibleName('Send')
+    await expect(button).toBeDisabled()
+    expect(await button.boundingBox()).toEqual(position)
+  })
+
+  test('ends the turn with no notice, keeps the partial answer and accepts the next prompt', async ({ anvil, page, claude, folder }) => {
+    await startConversation(anvil, page, claude, folder)
+    claude.openText()
+    claude.addText('Partial')
+    await expect(answer(page)).toHaveText('Partial')
+    await stopButton(page).click()
+    await expect.poll(() => claude.promptsBeforeStop).toEqual([1])
+    claude.endStopped()
+    await expect(working(page)).toHaveCount(0)
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(page.locator('.answer')).toHaveText(['Partial'])
+    await sendPrompt(page, claude, 'Again')
+    claude.answer('Works')
+    await expect(page.locator('.answer')).toHaveText(['Partial', 'Works'])
+    expect(claude.starts).toHaveLength(1)
+  })
+
+  test('reaches Claude after the prompt when the user stops while Claude Code starts', async ({ anvil, page, claude, folder }) => {
+    await chooseInFolderWindow(anvil, [folder])
+    await page.getByRole('button', { name: 'Select a folder' }).click()
+    await expect(page.getByRole('button', { name: folder })).toBeVisible()
+    await page.evaluate(() => {
+      window.anvil.send('Hello')
+      window.anvil.stop()
+    })
+    await expect.poll(() => claude.promptsBeforeStop).toEqual([1])
+  })
+
+  test('has no effect when the turn fails by itself at the same moment', async ({ anvil, page, claude, folder }) => {
+    await startConversation(anvil, page, claude, folder)
+    await stopButton(page).click()
+    claude.fail('API Error: overloaded')
+    await expect(page.getByRole('alert')).toHaveText(['API Error: overloaded'])
+    await expect(working(page)).toHaveCount(0)
+  })
+
+  test('ends only the current turn when a message waits', async ({ anvil, page, claude, folder }) => {
+    await startConversation(anvil, page, claude, folder)
+    await sendPrompt(page, claude, 'Next')
+    await stopButton(page).click()
+    claude.completeText('Partial')
+    claude.endStopped(1)
+    claude.begin()
+    claude.completeText('Reply to next')
+    await expect(answer(page)).toHaveText('Reply to next')
+    await expect(working(page)).toHaveText('Working')
+    await stopButton(page).click()
+    await expect.poll(() => claude.promptsBeforeStop).toEqual([2, 2])
+    claude.endStopped()
+    await expect(working(page)).toHaveCount(0)
+    await expect(page.getByRole('alert')).toHaveCount(0)
+  })
+})
+
+test.describe('message during a turn', () => {
+  test('does not stop the turn when the user double-clicks Send', async ({ anvil, page, claude, folder }) => {
+    await startConversation(anvil, page, claude, folder)
+    await message(page).fill('Second')
+    await sendButton(page).dblclick()
+    await expect.poll(() => claude.prompts.length).toBe(2)
+    await sendPrompt(page, claude, 'Third')
+    expect(claude.promptsBeforeStop).toEqual([])
+  })
+
+  test('goes to Claude immediately and shows below the answer in progress', async ({ anvil, page, claude, folder }) => {
+    await startConversation(anvil, page, claude, folder)
+    claude.openText()
+    claude.addText('First')
+    await expect(answer(page)).toHaveText('First')
+    await sendPrompt(page, claude, 'Second')
+    await expect(message(page)).toHaveValue('')
+    await message(page).fill(' Third ')
+    await sendButton(page).click()
+    await expect(message(page)).toHaveValue('')
+    await expect.poll(() => claude.prompts.map(({ text }) => text)).toEqual(['Hello', 'Second', ' Third '])
+    claude.addText(' answer')
+    claude.completeText('First answer')
+    claude.openText()
+    claude.addText('New answer')
+    await expect(page.locator('.messages > :not(.working)')).toHaveText([
+      'Hello', 'First answer', 'Second', 'Third', 'New answer'
+    ])
+    claude.end()
+    await expect(working(page)).toHaveCount(0)
+    expect(claude.starts).toHaveLength(1)
+  })
+
+  test('keeps Working between turns until Claude has read each message', async ({ anvil, page, claude, folder }) => {
+    await startConversation(anvil, page, claude, folder)
+    await sendPrompt(page, claude, 'Second')
+    await sendPrompt(page, claude, 'Third')
+    for (const text of ['One', 'Two']) {
+      claude.answer(text, 1)
+      claude.begin()
+      claude.openText()
+      claude.addText(`After ${text}`)
+      await expect(answer(page)).toHaveText(`After ${text}`)
+      await expect(working(page)).toHaveText('Working')
+      await expect(stopButton(page)).toBeEnabled()
+    }
+    claude.answer('Three')
+    await expect(working(page)).toHaveCount(0)
+  })
+
+  test('stays in the chat and is not sent again when the process stops', async ({ anvil, page, claude, folder }) => {
+    await startConversation(anvil, page, claude, folder)
+    await sendPrompt(page, claude, 'Second')
+    claude.answer('One', 1)
+    await expect(answer(page)).toHaveText('One')
+    claude.exit(3)
+    await expect(page.getByRole('alert')).toContainText('exited with code 3')
+    await expect(working(page)).toHaveCount(0)
+    await sendPrompt(page, claude, 'Third')
+    await expect(page.locator('.prompt')).toHaveText(['Hello', 'Second', 'Third'])
+    expect(claude.prompts.map(({ text }) => text)).toEqual(['Hello', 'Second', 'Third'])
+    claude.answer('Three')
+    await expect(working(page)).toHaveCount(0)
+  })
+
+  test('comes back with Working and Stop after a reload', async ({ anvil, page, claude, folder }) => {
+    await startConversation(anvil, page, claude, folder)
+    await sendPrompt(page, claude, 'Second')
+    await page.reload()
+    await expect(page.locator('.prompt')).toHaveText(['Hello', 'Second'])
+    await expect(working(page)).toHaveText('Working')
+    await stopButton(page).click()
+    await expect.poll(() => claude.promptsBeforeStop).toEqual([2])
   })
 })
 
@@ -457,7 +597,7 @@ test.describe('failure', () => {
 
   test('shows the errors of a turn that stopped during execution', async ({ anvil, page, claude, folder }) => {
     await startConversation(anvil, page, claude, folder)
-    claude.send({ type: 'result', subtype: 'error_during_execution', is_error: true, errors: ['One', 'Two'] })
+    claude.failDuringExecution(['One', 'Two'])
     await expect(page.getByRole('alert')).toHaveText('One\nTwo')
   })
 

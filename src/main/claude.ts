@@ -2,6 +2,7 @@ import {
   query,
   type CanUseTool,
   type PermissionResult,
+  type Query,
   type SDKMessage,
   type SDKResultMessage
 } from '@anthropic-ai/claude-agent-sdk'
@@ -13,7 +14,7 @@ import { createApproval } from './approvals'
 export type AgentEvent =
   | { type: 'started'; resumeId: string }
   | ItemEvent
-  | { type: 'turnEnd' }
+  | { type: 'turnEnd'; more: boolean }
   | { type: 'closed' }
 
 const responses: Record<'allow' | 'deny' | 'closed', PermissionResult> = {
@@ -27,7 +28,8 @@ export function start(
   onEvent: (event: AgentEvent) => void
 ) {
   const prompts = new PassThrough({ objectMode: true })
-  let working = false
+  const unanswered = new Set<string>()
+  let messages: Query | undefined
   let signedOut = false
   let openText: TextItem | null = null
   let root: string | undefined
@@ -75,15 +77,16 @@ export function start(
 
   function endTurn(result: SDKResultMessage) {
     closeOpenActions()
-    if (result.is_error) {
+    const stopped = result.terminal_reason?.startsWith('aborted_')
+    if (result.is_error && !stopped) {
       const reason =
         result.subtype === 'success' ? result.result : result.errors.join('\n') || result.subtype
       showNotice(signedOut ? `${reason}\nSign in to Claude Code in the terminal.` : reason)
     }
-    working = false
+    for (const uuid of result.user_message_uuids ?? []) unanswered.delete(uuid)
     signedOut = false
     openText = null
-    onEvent({ type: 'turnEnd' })
+    onEvent({ type: 'turnEnd', more: unanswered.size > 0 })
   }
 
   function handle(message: SDKMessage) {
@@ -137,7 +140,7 @@ export function start(
   async function run() {
     let reason = 'Claude Code stopped.'
     try {
-      const messages = query({
+      messages = query({
         prompt: prompts,
         options: {
           cwd: folder,
@@ -154,7 +157,7 @@ export function start(
       reason = error instanceof Error ? error.message : String(error)
     }
     closeOpenActions()
-    if (working) showNotice(reason)
+    if (unanswered.size) showNotice(reason)
     onEvent({ type: 'closed' })
   }
 
@@ -162,15 +165,20 @@ export function start(
 
   return {
     send(text: string) {
-      working = true
+      const uuid = randomUUID()
+      unanswered.add(uuid)
       prompts.write({
         type: 'user',
+        uuid,
         message: { role: 'user', content: text },
         parent_tool_use_id: null
       })
     },
     answer(itemId: string, allow: boolean) {
       settle(itemId, allow ? 'allow' : 'deny')
+    },
+    stop() {
+      messages?.interrupt().catch(console.error)
     }
   }
 }

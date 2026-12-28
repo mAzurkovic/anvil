@@ -237,6 +237,22 @@ test.describe('answer', () => {
 })
 
 test.describe('request that closes without an answer', () => {
+  test('goes away when the user stops the turn', async ({ page, claude }) => {
+    claude.askToRun('a', 'Bash', { command: 'ls' })
+    await expect(request(page)).toBeVisible()
+    await page.getByRole('button', { name: 'Stop' }).click()
+    await expect.poll(() => claude.promptsBeforeStop).toEqual([1])
+    claude.withdrawApproval('a')
+    claude.endStopped()
+    await expect(request(page)).toHaveCount(0)
+    await expect(working(page)).toHaveCount(0)
+    await expect(actionLine(page)).toHaveText('Bashlsfailed')
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    expect(claude.answers.filter(({ behavior }) => behavior === 'allow')).toEqual([])
+    await sendPrompt(page, claude, 'Again')
+    await expect(working(page)).toHaveText('Working')
+  })
+
   test('goes away when the turn ends', async ({ page, claude }) => {
     claude.askToRun('a', 'Bash', { command: 'ls' })
     await expect(request(page)).toBeVisible()
@@ -274,6 +290,19 @@ test.describe('request that closes without an answer', () => {
     expect(await exited).toBe(0)
     expect(claude.answers.filter(({ behavior }) => behavior === 'allow')).toEqual([])
   })
+})
+
+test('a message goes to Claude while a request is open and does not answer it', async ({ page, claude }) => {
+  claude.askToRun('a', 'Bash', { command: 'ls' })
+  await expect(request(page)).toBeVisible()
+  await sendPrompt(page, claude, 'Use the other folder')
+  await expect(page.locator('.prompt')).toHaveText(['Hello', 'Use the other folder'])
+  await expect(request(page)).toBeVisible()
+  await expect(working(page)).toHaveCount(0)
+  expect(claude.answers).toEqual([])
+  await allow(page).click()
+  await expect.poll(() => claude.answers.map(({ behavior }) => behavior)).toEqual(['allow'])
+  await expect(working(page)).toHaveText('Working')
 })
 
 test('an open request stays after a reload and can be answered', async ({ page, claude }) => {
