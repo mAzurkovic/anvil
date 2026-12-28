@@ -1,6 +1,7 @@
 import { query, type SDKMessage, type SDKResultMessage } from '@anthropic-ai/claude-agent-sdk'
 import { randomUUID } from 'node:crypto'
 import { PassThrough } from 'node:stream'
+import { completeAction, startAction } from './actions'
 
 export type AgentEvent =
   | { type: 'started'; resumeId: string }
@@ -15,7 +16,9 @@ export function start(
   const prompts = new PassThrough({ objectMode: true })
   let working = false
   let signedOut = false
-  let openText: Item | null = null
+  let openText: TextItem | null = null
+  let root: string | undefined
+  const running = new Map<string, ToolItem>()
 
   function show(item: Item) {
     onEvent({ type: 'item', item })
@@ -25,7 +28,13 @@ export function start(
     show({ id: randomUUID(), kind: 'notice', text })
   }
 
+  function failRunningActions() {
+    for (const action of running.values()) show({ ...action, state: 'failed' })
+    running.clear()
+  }
+
   function endTurn(result: SDKResultMessage) {
+    failRunningActions()
     if (result.is_error) {
       const reason =
         result.subtype === 'success' ? result.result : result.errors.join('\n') || result.subtype
@@ -39,6 +48,7 @@ export function start(
 
   function handle(message: SDKMessage) {
     if (message.type === 'system' && message.subtype === 'init') {
+      root ??= message.cwd
       onEvent({ type: 'started', resumeId: message.session_id })
     } else if (
       message.type === 'system' &&
@@ -65,6 +75,18 @@ export function start(
         if (block.type === 'text') {
           show({ id: openText?.id ?? randomUUID(), kind: 'text', text: block.text })
           openText = null
+        } else if (block.type === 'tool_use') {
+          const action = startAction(block, root ?? folder)
+          running.set(action.id, action)
+          show(action)
+        }
+      }
+    } else if (message.type === 'user' && typeof message.message.content !== 'string') {
+      for (const block of message.message.content) {
+        const action = block.type === 'tool_result' && running.get(block.tool_use_id)
+        if (action) {
+          running.delete(action.id)
+          show(completeAction(action, block, message.tool_use_result))
         }
       }
     } else if (message.type === 'result') {
@@ -92,6 +114,7 @@ export function start(
     } catch (error) {
       reason = error instanceof Error ? error.message : String(error)
     }
+    failRunningActions()
     if (working) showNotice(reason)
     onEvent({ type: 'closed' })
   }

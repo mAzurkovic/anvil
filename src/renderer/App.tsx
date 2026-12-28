@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Action } from './Action'
 import { Markdown } from './Markdown'
 
 const REPLY_TIMEOUT_MS = 5000
@@ -31,6 +32,7 @@ function mergeItems(older: Item[], newer: Item[]) {
 }
 
 function Message({ item }: { item: Item }) {
+  if (item.kind === 'tool') return <Action item={item} />
   if (item.kind === 'user') return <div className="prompt">{item.text}</div>
   if (item.kind === 'notice') return <div className="notice" role="alert">{item.text}</div>
   return <div className="answer"><Markdown text={item.text} /></div>
@@ -41,6 +43,11 @@ function Chat({ items, working }: { items: Item[]; working: boolean }) {
   const following = useRef(true)
   const lastTop = useRef(0)
 
+  function atEnd() {
+    const { scrollHeight, scrollTop, clientHeight } = chat.current!
+    return scrollHeight - scrollTop - clientHeight < END_TOLERANCE_PX
+  }
+
   function follow() {
     if (!following.current) return
     chat.current!.scrollTop = chat.current!.scrollHeight
@@ -50,6 +57,7 @@ function Chat({ items, working }: { items: Item[]; working: boolean }) {
   useLayoutEffect(follow, [items, working])
 
   useEffect(() => {
+    chat.current!.addEventListener('toggle', () => { following.current = atEnd() }, true)
     const observer = new ResizeObserver(follow)
     observer.observe(chat.current!)
     return () => observer.disconnect()
@@ -59,8 +67,8 @@ function Chat({ items, working }: { items: Item[]; working: boolean }) {
     <div
       className="chat"
       ref={chat}
-      onScroll={({ currentTarget: { scrollHeight, scrollTop, clientHeight } }) => {
-        if (scrollHeight - scrollTop - clientHeight < END_TOLERANCE_PX) following.current = true
+      onScroll={({ currentTarget: { scrollTop } }) => {
+        if (atEnd()) following.current = true
         else if (scrollTop < lastTop.current) following.current = false
         lastTop.current = scrollTop
       }}
