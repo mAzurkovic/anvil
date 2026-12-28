@@ -1,9 +1,9 @@
 import type { MouseEvent } from 'react'
 import { ChangeBox, TextBox } from './Action'
 
-export function Approval({ item }: { item: ApprovalItem }) {
+export function Approval({ sessionId, item }: { sessionId: string; item: ApprovalItem }) {
   function answer(event: MouseEvent, allow: boolean) {
-    if (event.detail <= 1) window.anvil.answer(item.id, allow)
+    if (event.detail <= 1) window.anvil.answer(sessionId, item.id, allow)
   }
 
   return (
