@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="design/logo/banner.svg" alt="Anvil: Agentic Development Environment (ADE)" width="100%">
+  <img src="design/logo/banner.svg" alt="Anvil: an ADE for modern engineering" width="100%">
 </p>
 
 <p align="center">
@@ -33,7 +33,7 @@
 | **History:** continue your sessions after a restart | 🚧 Planned |
 | **Codex:** use a different agent | 🚧 Planned, after the first version |
 
-Anvil is a window around Claude Code. It uses your Claude Code sign-in and settings.
+Anvil is an Agentic Development Environment (ADE): a window around Claude Code. It uses your Claude Code sign-in and settings.
 
 ## Quick start
 
