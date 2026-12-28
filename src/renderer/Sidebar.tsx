@@ -1,25 +1,24 @@
-import { useState, type KeyboardEvent } from 'react'
-import { CloseSession } from './Tabs'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { AddButton, CloseSession } from './Tabs'
 
 export function Sidebar({ state, focusPrompt }: { state: StateEvent; focusPrompt: () => void }) {
+  const list = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
+  }, [state.front])
+
   return (
-    <nav className="sidebar" aria-label="Workspaces">
+    <nav className="sidebar" ref={list} aria-label="Workspaces">
       <div className="sidebar-title">
         Workspaces
-        <button
-          type="button"
-          className="new-session"
-          aria-label="New workspace"
-          title="New workspace"
+        <AddButton
+          label="New workspace"
           onClick={() => {
             window.anvil.createWorkspace()
             focusPrompt()
           }}
-        >
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
-            <path d="M8 3v10M3 8h10" />
-          </svg>
-        </button>
+        />
       </div>
       {state.workspaces.map((workspace) => (
         <WorkspaceGroup
@@ -44,6 +43,8 @@ function WorkspaceGroup({ workspace, sessions, front, focusPrompt }: {
   const [open, setOpen] = useState(true)
   const [renaming, setRenaming] = useState(false)
   const square = <span className="color" style={{ background: color }} />
+  const current = !open && workspace.front === front
+  const count = !open && <span className="count">{sessions.length}</span>
 
   function onRenameKey(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing || !['Enter', 'Escape'].includes(event.key)) return
@@ -71,6 +72,7 @@ function WorkspaceGroup({ workspace, sessions, front, focusPrompt }: {
             {square}
             <input
               aria-label="Workspace name"
+              aria-current={current}
               defaultValue={name}
               autoFocus
               onFocus={({ target }) => target.select()}
@@ -80,12 +82,13 @@ function WorkspaceGroup({ workspace, sessions, front, focusPrompt }: {
                 setRenaming(false)
               }}
             />
+            {count}
           </>
         ) : (
           <button
             type="button"
             className="sidebar-name"
-            aria-current={!open && workspace.front === front}
+            aria-current={current}
             title={name}
             onClick={({ detail }) => {
               if (detail < 2) window.anvil.showSession(workspace.front)
@@ -94,7 +97,7 @@ function WorkspaceGroup({ workspace, sessions, front, focusPrompt }: {
           >
             {square}
             <span className="sidebar-text">{name}</span>
-            {!open && <span className="count">{sessions.length}</span>}
+            {count}
           </button>
         )}
         <button
@@ -113,7 +116,6 @@ function WorkspaceGroup({ workspace, sessions, front, focusPrompt }: {
           <button
             type="button"
             popoverTarget={`menu-${id}`}
-            popoverTargetAction="hide"
             onClick={() => setRenaming(true)}
           >
             Rename

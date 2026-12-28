@@ -12,7 +12,7 @@ import {
 } from './anvil'
 
 const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Workspaces' })
-const addWorkspace = (page: Page) => page.getByRole('button', { name: 'New workspace', exact: true })
+const addWorkspace = (page: Page) => page.locator('.sidebar .add')
 const names = (page: Page) => page.locator('button[aria-label^="Sessions in"] + button .sidebar-text')
 const arrow = (page: Page, name: string) =>
   page.getByRole('button', { name: `Sessions in ${name}`, exact: true })
@@ -146,6 +146,10 @@ test.describe('sidebar', () => {
     await expect(arrow(page, name)).toHaveAttribute('aria-expanded', 'false')
     await expect(frontRow(page)).toHaveText(`${name}2`)
     await expect(frontTab(page)).toHaveText('Second')
+    await choose(page, name, 'Rename')
+    await expect(nameField(page).locator('..')).toHaveCSS('background-color', 'rgb(244, 244, 245)')
+    await expect(page.locator('.count')).toHaveText('2')
+    await nameField(page).press('Escape')
     await startIn(anvil, page, claudes, join(folder, 'api'), 'Other')
     await expect(frontRow(page)).toHaveText('Other')
     await arrow(page, name).click()
@@ -203,6 +207,19 @@ test.describe('sidebar', () => {
   })
 })
 
+test('a new workspace scrolls into view in a long sidebar', async ({ anvil, page, claudes, folder }) => {
+  await page.setViewportSize({ width: 1000, height: 300 })
+  for (let number = 1; number <= 4; number++) {
+    await startIn(anvil, page, claudes, join(folder, `w${number}`), `Session ${number}`)
+  }
+  await names(page).first().click()
+  await expect(names(page).first()).toBeInViewport({ ratio: 1 })
+  await sidebar(page).evaluate((element) => element.scrollTo(0, 0))
+  await addWorkspace(page).click()
+  await expect(frontRow(page)).toHaveText('New session')
+  await expect(frontRow(page)).toBeInViewport({ ratio: 1 })
+})
+
 test.describe('sessions of a workspace', () => {
   test.beforeEach(({ anvil, page, claude, folder }) => startConversation(anvil, page, claude, folder))
 
@@ -215,7 +232,7 @@ test.describe('sessions of a workspace', () => {
     await expect(titles(page)).toHaveText(['Other', 'New session'])
     await expect(page.getByRole('button', { name: api })).toBeVisible()
     await page.locator('.tab-name').first().click()
-    await page.locator('.tabs .new-session').click()
+    await page.locator('.tabs .add').click()
     await expect(frontTab(page)).toHaveText('New session')
     await expect(titles(page)).toHaveCount(2)
     await page.keyboard.press('Meta+1')
@@ -260,6 +277,9 @@ test.describe('name', () => {
     await expect(nameField(page)).toHaveValue(name)
     await expect(page.locator('.color')).toBeVisible()
     await page.keyboard.type('  Web client ')
+    await nameField(page).dispatchEvent('keydown', { key: 'Enter', isComposing: true })
+    await page.waitForTimeout(200)
+    await expect(nameField(page)).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(names(page)).toHaveText(['Web client'])
     await expect(message(page)).toBeFocused()
@@ -320,6 +340,25 @@ test('the menu closes with Escape and with a click outside', async ({ page }) =>
   }
 })
 
+test('the menu opens above a button at the bottom edge, so a double click closes no workspace', async ({ anvil, page, claudes, folder }) => {
+  await page.setViewportSize({ width: 1000, height: 250 })
+  for (const name of ['a', 'b']) await startIn(anvil, page, claudes, join(folder, name), name)
+  await addWorkspace(page).click()
+  await expect(names(page)).toHaveText(['a', 'b', 'New workspace'])
+  await sidebar(page).evaluate((element) => element.scrollTo(0, 0))
+  const options = page.getByRole('button', { name: 'Options for New workspace' })
+  await options.click()
+  const [button, menu] = [
+    (await options.boundingBox())!,
+    (await page.locator('.menu').filter({ visible: true }).boundingBox())!
+  ]
+  expect(menu.y + menu.height).toBeLessThanOrEqual(button.y + 1)
+  await page.keyboard.press('Escape')
+  await options.dblclick()
+  await page.waitForTimeout(200)
+  await expect(names(page)).toHaveText(['a', 'b', 'New workspace'])
+})
+
 test.describe('close', () => {
   test.beforeEach(({ anvil, page, claude, folder }) => startConversation(anvil, page, claude, folder))
 
@@ -331,6 +370,7 @@ test.describe('close', () => {
     await choose(page, basename(folder), 'Close')
     await expect(names(page)).toHaveText(['api'])
     await expect(frontTab(page)).toHaveText('Other')
+    await expect(message(page)).toBeFocused()
     for (const { starts } of [claude, second]) {
       await expect.poll(() => isRunning(starts[0].pid)).toBe(false)
     }
@@ -354,6 +394,38 @@ test.describe('close', () => {
     await expect(frontTab(page)).toHaveText('Hello')
     await expect(message(page)).toBeFocused()
   })
+
+  for (const { below, hidden } of [
+    { below: 'Third', hidden: [] },
+    { below: 'e', hidden: ['c', 'd'] }
+  ]) {
+    test(`keeps the session in front for a double click above the row "${below}"`, async ({ anvil, page, claudes, folder }) => {
+      await startIn(anvil, page, claudes, join(folder, 'b'), 'In b')
+      await startIn(anvil, page, claudes, join(folder, 'c'), 'Second')
+      await startNext(page, claudes, 'Third')
+      await startIn(anvil, page, claudes, join(folder, 'd'), 'In d')
+      await startIn(anvil, page, claudes, join(folder, 'e'), 'In e')
+      for (const name of hidden) await arrow(page, name).click()
+      await sessionNames(page).first().click()
+      await expect(frontTab(page)).toHaveText('Hello')
+      await page.getByRole('button', { name: 'Options for b', exact: true }).click()
+      const { x, y, width, height } = (await page
+        .getByRole('button', { name: 'Close', exact: true })
+        .boundingBox())!
+      const point = { x: x + width / 2, y: y + height / 2 }
+      await page.mouse.click(point.x, point.y)
+      await expect(names(page)).toHaveText([basename(folder), 'c', 'd', 'e'])
+      const row = await page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.title,
+        point
+      )
+      expect(row).toBe(below)
+      await page.mouse.down({ clickCount: 2 })
+      await page.mouse.up({ clickCount: 2 })
+      await page.waitForTimeout(200)
+      await expect(frontTab(page)).toHaveText('Hello')
+    })
+  }
 
   test('replaces the only workspace with a new one that has the folder of the session in front', async ({ page, claude, folder }) => {
     await message(page).fill('Unsent')
