@@ -29,11 +29,20 @@ function shortPath(path: string, folder: string) {
   return !short || `${short}/`.startsWith('../') ? full : short
 }
 
-export function startAction({ id, name, input }: ToolUse, folder: string): ToolItem {
+export function summarize(name: string, input: Record<string, unknown>, folder: string) {
   const field = summaryFields[name]
-  const value = String((input as Record<string, unknown>)[field] ?? '')
-  const summary = value && field.endsWith('_path') ? shortPath(value, folder) : value
+  const value = String(input[field] ?? '')
+  return value && field.endsWith('_path') ? shortPath(value, folder) : value
+}
+
+export function startAction({ id, name, input }: ToolUse, folder: string): ToolItem {
+  const summary = summarize(name, input as Record<string, unknown>, folder)
   return { id, kind: 'tool', name, summary, state: 'running' }
+}
+
+export function markLines(mark: '+' | '-', text: string) {
+  if (!text) return []
+  return text.replace(/\r?\n$/, '').split(/\r?\n/).map((line) => mark + line)
 }
 
 function outputText({ content = '', is_error }: ToolResult) {
@@ -46,8 +55,7 @@ function outputText({ content = '', is_error }: ToolResult) {
 
 function fileChanges(result?: Partial<FileEditOutput & FileWriteOutput>): Change[] {
   if (result?.type === 'create' && result.content) {
-    const lines = result.content.replace(/\r?\n$/, '').split(/\r?\n/)
-    return [{ lines: lines.map((line) => `+${line}`) }]
+    return [{ lines: markLines('+', result.content) }]
   }
   return (result?.structuredPatch ?? []).flatMap(({ lines }) => (lines ? { lines } : []))
 }

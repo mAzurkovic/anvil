@@ -1,13 +1,26 @@
-import { query, type SDKMessage, type SDKResultMessage } from '@anthropic-ai/claude-agent-sdk'
+import {
+  query,
+  type CanUseTool,
+  type PermissionResult,
+  type SDKMessage,
+  type SDKResultMessage
+} from '@anthropic-ai/claude-agent-sdk'
 import { randomUUID } from 'node:crypto'
 import { PassThrough } from 'node:stream'
 import { completeAction, startAction } from './actions'
+import { createApproval } from './approvals'
 
 export type AgentEvent =
   | { type: 'started'; resumeId: string }
   | ItemEvent
   | { type: 'turnEnd' }
   | { type: 'closed' }
+
+const responses: Record<'allow' | 'deny' | 'closed', PermissionResult> = {
+  allow: { behavior: 'allow' },
+  deny: { behavior: 'deny', message: 'The user denied this action.' },
+  closed: { behavior: 'deny', message: 'The request closed before the user answered.' }
+}
 
 export function start(
   { folder, resumeId }: { folder: string; resumeId?: string },
@@ -19,6 +32,10 @@ export function start(
   let openText: TextItem | null = null
   let root: string | undefined
   const running = new Map<string, ToolItem>()
+  const approvals = new Map<
+    string,
+    { item: ApprovalItem; respond: (response: PermissionResult) => void }
+  >()
 
   function show(item: Item) {
     onEvent({ type: 'item', item })
@@ -28,13 +45,36 @@ export function start(
     show({ id: randomUUID(), kind: 'notice', text })
   }
 
-  function failRunningActions() {
+  const canUseTool: CanUseTool = (name, input, { signal, toolUseID, decisionReason }) =>
+    new Promise((respond) => {
+      const item = createApproval(name, input, root ?? folder, toolUseID, decisionReason)
+      approvals.set(item.id, { item, respond })
+      signal.addEventListener('abort', () => settle(item.id, 'closed'))
+      show(item)
+    })
+
+  function settle(itemId: string, answer: keyof typeof responses) {
+    const approval = approvals.get(itemId)
+    if (!approval) return
+    const { item, respond } = approval
+    approvals.delete(itemId)
+    const action = running.get(item.actionId)
+    if (answer === 'deny' && action) {
+      running.delete(action.id)
+      show({ ...action, state: 'denied' })
+    }
+    show({ ...item, answer })
+    respond(responses[answer])
+  }
+
+  function closeOpenActions() {
     for (const action of running.values()) show({ ...action, state: 'failed' })
     running.clear()
+    for (const itemId of approvals.keys()) settle(itemId, 'closed')
   }
 
   function endTurn(result: SDKResultMessage) {
-    failRunningActions()
+    closeOpenActions()
     if (result.is_error) {
       const reason =
         result.subtype === 'success' ? result.result : result.errors.join('\n') || result.subtype
@@ -102,9 +142,8 @@ export function start(
         options: {
           cwd: folder,
           resume: resumeId,
-          tools: ['Read', 'Grep', 'Glob'],
-          disallowedTools: ['mcp__*'],
-          permissionMode: 'dontAsk',
+          disallowedTools: ['AskUserQuestion'],
+          canUseTool,
           includePartialMessages: true,
           systemPrompt: { type: 'preset', preset: 'claude_code' },
           pathToClaudeCodeExecutable: process.env.ANVIL_CLAUDE_PATH
@@ -114,7 +153,7 @@ export function start(
     } catch (error) {
       reason = error instanceof Error ? error.message : String(error)
     }
-    failRunningActions()
+    closeOpenActions()
     if (working) showNotice(reason)
     onEvent({ type: 'closed' })
   }
@@ -129,6 +168,9 @@ export function start(
         message: { role: 'user', content: text },
         parent_tool_use_id: null
       })
+    },
+    answer(itemId: string, allow: boolean) {
+      settle(itemId, allow ? 'allow' : 'deny')
     }
   }
 }

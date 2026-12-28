@@ -1,5 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent
+} from 'react'
 import { Action } from './Action'
+import { Approval } from './Approval'
 import { Markdown } from './Markdown'
 
 const REPLY_TIMEOUT_MS = 5000
@@ -31,8 +39,39 @@ function mergeItems(older: Item[], newer: Item[]) {
   return [...new Map([...older, ...newer].map((item) => [item.id, item])).values()]
 }
 
-function Message({ item }: { item: Item }) {
-  if (item.kind === 'tool') return <Action item={item} />
+const groupedTools = ['Read', 'Grep', 'Glob']
+
+function toRows(items: (TextItem | ToolItem)[]) {
+  const rows: (TextItem | ToolItem[])[] = []
+  let group: ToolItem[] | null = null
+  for (const item of items) {
+    if (item.kind !== 'tool') {
+      rows.push(item)
+      group = null
+    } else if (item.state !== 'done' || !groupedTools.includes(item.name)) {
+      rows.push([item])
+      group = null
+    } else if (group) {
+      group.push(item)
+    } else {
+      group = [item]
+      rows.push(group)
+    }
+  }
+  return rows
+}
+
+function groupTitle(actions: ToolItem[]) {
+  const reads = actions.filter(({ name }) => name === 'Read')
+  const files = new Set(reads.map(({ summary }) => summary)).size
+  const searches = actions.length - reads.length
+  const read = files > 0 && `Read ${files} ${files === 1 ? 'file' : 'files'}`
+  const searched = searches > 0 && `searched ${searches} ${searches === 1 ? 'time' : 'times'}`
+  const title = [read, searched].filter(Boolean).join(', ')
+  return title[0].toUpperCase() + title.slice(1)
+}
+
+function Message({ item }: { item: TextItem }) {
   if (item.kind === 'user') return <div className="prompt">{item.text}</div>
   if (item.kind === 'notice') return <div className="notice" role="alert">{item.text}</div>
   return <div className="answer"><Markdown text={item.text} /></div>
@@ -42,6 +81,55 @@ function Chat({ items, working }: { items: Item[]; working: boolean }) {
   const chat = useRef<HTMLDivElement>(null)
   const following = useRef(true)
   const lastTop = useRef(0)
+  const [openActions, setOpenActions] = useState<ReadonlySet<string>>(new Set())
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set())
+
+  const approvals = items
+    .filter((item) => item.kind === 'approval')
+    .filter(({ answer }) => answer === null)
+  const waiting = new Set(approvals.map(({ actionId }) => actionId))
+  const rows = toRows(
+    items.filter((item) => item.kind !== 'approval').filter(({ id }) => !waiting.has(id))
+  )
+
+  const toggleAction = useCallback((id: string, grouped: boolean) => {
+    setOpenActions((current) => current.symmetricDifference(new Set([id])))
+    if (grouped) setOpenGroups((current) => current.union(new Set([id])))
+  }, [])
+
+  function toggleGroup(ids: Set<string>, open: boolean) {
+    if (open) setOpenActions((current) => current.difference(ids))
+    setOpenGroups((current) => (open ? current.difference(ids) : current.union(ids)))
+  }
+
+  function renderRow(row: TextItem | ToolItem[]) {
+    if (!Array.isArray(row)) return <Message key={row.id} item={row} />
+    const grouped = row.length > 1
+    const actions = row.map((item) => (
+      <Action
+        key={item.id}
+        item={item}
+        open={openActions.has(item.id)}
+        grouped={grouped}
+        onToggle={toggleAction}
+      />
+    ))
+    if (!grouped) return actions
+    const ids = new Set(row.map(({ id }) => id))
+    const open = !ids.isDisjointFrom(openActions) || !ids.isDisjointFrom(openGroups)
+    return [
+      <button
+        key={`group-${row[0].id}`}
+        type="button"
+        className="group action-line"
+        aria-expanded={open}
+        onClick={() => toggleGroup(ids, open)}
+      >
+        {groupTitle(row)}
+      </button>,
+      ...(open ? actions : [])
+    ]
+  }
 
   function atEnd() {
     const { scrollHeight, scrollTop, clientHeight } = chat.current!
@@ -55,9 +143,9 @@ function Chat({ items, working }: { items: Item[]; working: boolean }) {
   }
 
   useLayoutEffect(follow, [items, working])
+  useLayoutEffect(() => { following.current = atEnd() }, [openActions, openGroups])
 
   useEffect(() => {
-    chat.current!.addEventListener('toggle', () => { following.current = atEnd() }, true)
     const observer = new ResizeObserver(follow)
     observer.observe(chat.current!)
     return () => observer.disconnect()
@@ -74,8 +162,9 @@ function Chat({ items, working }: { items: Item[]; working: boolean }) {
       }}
     >
       <div className="messages">
-        {items.map((item) => <Message key={item.id} item={item} />)}
-        {working && <div className="working" role="status">Working</div>}
+        {rows.flatMap(renderRow)}
+        {approvals.map((item) => <Approval key={item.id} item={item} />)}
+        {working && !approvals.length && <div className="working" role="status">Working</div>}
       </div>
     </div>
   )
