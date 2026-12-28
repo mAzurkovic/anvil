@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="design/logo/banner.svg" alt="Anvil: an ADE for modern engineering" width="100%">
+  <img src="design/logo/banner.svg" alt="Anvil: the ADE for modern engineering" width="100%">
 </p>
 
 <p align="center">
