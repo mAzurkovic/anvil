@@ -1,6 +1,6 @@
 interface TextItem {
   id: string
-  kind: 'user' | 'text' | 'notice'
+  kind: 'user' | 'text' | 'notice' | 'info'
   text: string
 }
 

@@ -16,6 +16,11 @@ export interface SavedSession {
   resumeId: string | null
 }
 
+export interface SavedItem {
+  sessionId: string
+  item: Item
+}
+
 export function openStorage(file: string) {
   const database = new DatabaseSync(file)
   database.exec(`
@@ -46,6 +51,10 @@ export function openStorage(file: string) {
     return database.prepare(`SELECT * FROM ${table} ORDER BY position`).all() as Row[]
   }
 
+  function saveItem(sessionId: string, item: Item) {
+    upsertItem.run(sessionId, item.id, JSON.stringify(item))
+  }
+
   return {
     load() {
       return {
@@ -60,7 +69,8 @@ export function openStorage(file: string) {
     saveState(
       workspaces: Iterable<SavedWorkspace>,
       sessions: Iterable<SavedSession>,
-      front: SavedWorkspace
+      front: SavedWorkspace,
+      items?: SavedItem[]
     ) {
       database.exec('BEGIN IMMEDIATE')
       try {
@@ -72,15 +82,17 @@ export function openStorage(file: string) {
         for (const { id, workspaceId, title, folder, resumeId } of sessions) {
           insertSession.run(id, workspaceId, title, folder, resumeId)
         }
+        if (items) {
+          database.exec('DELETE FROM item')
+          for (const { sessionId, item } of items) saveItem(sessionId, item)
+        }
         database.exec('DELETE FROM item WHERE sessionId NOT IN (SELECT id FROM session); COMMIT')
       } catch (error) {
         if (database.isTransaction) database.exec('ROLLBACK')
         throw error
       }
     },
-    saveItem(sessionId: string, item: Item) {
-      upsertItem.run(sessionId, item.id, JSON.stringify(item))
-    },
+    saveItem,
     deleteItem(sessionId: string, itemId: string) {
       removeItem.run(sessionId, itemId)
     },

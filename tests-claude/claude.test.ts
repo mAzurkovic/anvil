@@ -1,15 +1,8 @@
-import { _electron, expect, test as base } from '@playwright/test'
+import { _electron } from '@playwright/test'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-
-const test = base.extend<{ dataFolder: string }>({
-  dataFolder: async ({}, use) => {
-    const folder = await mkdtemp(join(tmpdir(), 'anvil-data-'))
-    await use(folder)
-    await rm(folder, { recursive: true, maxRetries: 5 })
-  }
-})
+import { expect, test } from '../tests/anvil'
 
 async function startConversation(
   dataFolder: string,

@@ -127,7 +127,8 @@ function openSavedData() {
       })
     }
     for (const { sessionId, item } of saved.items) {
-      const session = sessions.get(sessionId)!
+      const session = sessions.get(sessionId)
+      if (!session) continue
       session.items.set(item.id, item)
       session.state = 'ready'
     }
@@ -177,7 +178,13 @@ app.whenReady().then(() => {
     for (const session of sessions.values()) {
       if (session.state !== 'working') continue
       closeOpenItems(session)
-      setItem(session, { id: randomUUID(), kind: 'notice', text: 'Anvil quit before Claude finished.' })
+      setItem(session, { id: randomUUID(), kind: 'info', text: 'Anvil quit before Claude finished.' })
+    }
+    if (saveError) {
+      const items = [...sessions.values()].flatMap(({ id, items }) =>
+        [...items.values()].map((item) => ({ sessionId: id, item }))
+      )
+      save(() => storage.saveState(workspaces.values(), sessions.values(), front, items))
     }
     storage.close()
   })
@@ -342,7 +349,7 @@ app.whenReady().then(() => {
     session.question = null
     if (!start) return changed()
     session.resumeId = null
-    setItem(session, { id: randomUUID(), kind: 'notice', text: 'A new conversation started.' })
+    setItem(session, { id: randomUUID(), kind: 'info', text: 'A new conversation started.' })
     send(sessionId, text)
   })
 
