@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 async function startConversation(folder: string, prompt: string, env: Record<string, string> = {}) {
   const anvil = await _electron.launch({
-    args: ['.'],
+    args: ['-r', join(__dirname, '../tests/hidden.cjs'), '.'],
     env: { ...(process.env as Record<string, string>), ...env }
   })
   await anvil.evaluate(({ dialog }, folder) => {
