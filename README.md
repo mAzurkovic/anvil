@@ -27,9 +27,9 @@ npm install
 npm run dev       # opens Anvil
 npm test          # tests the real app in hidden windows, with fixed replies in place of Claude Code
 npm run package   # builds dist/Anvil.zip, and publishes nothing
-npm run test:app  # builds the Mac app and tests it, with one visible window
+npm run test:app  # builds the Mac app and tests it. One test runs only on GitHub, because it takes the focus
 ```
 
 `npm run test:claude` sends one short prompt to the real Claude Code. It also tests Stop with no network connection. It needs a Claude Code sign-in and uses your Claude usage.
 
-A push of a version tag, such as `v0.1.0`, runs `npm test` on GitHub and then publishes a release.
+A push of a version tag, such as `v0.1.0`, runs `npm test` and the tests of the Mac app on GitHub, and then publishes a release.

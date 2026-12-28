@@ -79,6 +79,7 @@ test('has the name and version of Anvil, a valid signature and no Claude Code', 
   expect(await anvil.evaluate(({ app }) => [app.name, app.getVersion()])).toEqual(['Anvil', version])
   expect(await anvil.evaluate(({ Menu }) => Menu.getApplicationMenu()!.items[0].label)).toBe('Anvil')
   await run('codesign', ['--verify', '--deep', '--strict', app])
+  expect((await run('plutil', ['-p', join(app, 'Contents/Info.plist')])).stdout).not.toContain('LSBackgroundOnly')
   const files = await readdir(app, { recursive: true })
   expect(files.filter((file) => file.endsWith('/claude') || file.includes('claude-agent-sdk'))).toEqual([])
 })
@@ -186,6 +187,7 @@ test('starts next to a development copy', async ({ anvil, home }) => {
 })
 
 test.describe('in a visible window', () => {
+  test.skip(!process.env.CI, 'It takes the focus from the user, so it runs only on GitHub.')
   test.use({ profile: 'echo start >> "$HOME/shells"\n', visible: true })
 
   test('a second start shows the open window and keeps the turn', async ({ anvil, page, claude, folder, home }) => {
