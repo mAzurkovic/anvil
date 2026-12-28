@@ -273,6 +273,42 @@ test('opens web links in the browser and never in the window', async ({ anvil, p
   expect(pages).toEqual([{ url: 'anvil://app/index.html', answer: 'web Build' }])
 })
 
+test('opens a web link in the browser for each type of click and downloads nothing', async ({ anvil, page, claude, folder }) => {
+  const opened = await recordOpenedLinks(anvil)
+  await anvil.evaluate(({ session }) => {
+    const loaded: string[] = []
+    Object.assign(globalThis, { loaded })
+    session.defaultSession.on('will-download', (event, item) => {
+      event.preventDefault()
+      loaded.push(`download ${item.getURL()}`)
+    })
+    session.defaultSession.webRequest.onBeforeRequest(
+      { urls: ['http://*/*', 'https://*/*'] },
+      ({ url }, reply) => {
+        loaded.push(url)
+        reply({ cancel: true })
+      }
+    )
+  })
+  await startConversation(anvil, page, claude, folder)
+  claude.answer('[web](https://example.com/a)')
+  const link = answer(page).getByRole('link')
+  const clicks = [
+    () => link.click(),
+    () => link.click({ modifiers: ['Alt'] }),
+    () => link.click({ modifiers: ['Meta'] }),
+    () => link.click({ modifiers: ['Shift'] }),
+    () => link.click({ button: 'middle' }),
+    () => link.press('Enter')
+  ]
+  for (const [index, click] of clicks.entries()) {
+    await click()
+    await expect.poll(opened).toEqual(Array(index + 1).fill('https://example.com/a'))
+  }
+  expect(await anvil.evaluate(() => (globalThis as unknown as { loaded: string[] }).loaded)).toEqual([])
+  expect(anvil.windows()).toHaveLength(1)
+})
+
 test('follows new text unless the user scrolls up', async ({ anvil, page, claude, folder }) => {
   await startConversation(anvil, page, claude, folder)
   const chat = page.locator('.chat')

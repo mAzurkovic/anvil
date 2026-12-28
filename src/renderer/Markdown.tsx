@@ -9,7 +9,14 @@ const InsideLink = createContext(false)
 function Link({ href, children }: ComponentProps<'a'>) {
   if (!href || !/^https?:\/\//i.test(href)) return children
   return (
-    <a href={href} target="_blank">
+    <a
+      href={href}
+      target="_blank"
+      onClick={(event) => {
+        event.preventDefault()
+        window.open(href)
+      }}
+    >
       <InsideLink value={true}>{children}</InsideLink>
     </a>
   )
