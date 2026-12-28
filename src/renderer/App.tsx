@@ -1,38 +1,47 @@
 import {
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
-  type KeyboardEvent
+  type KeyboardEvent,
+  type RefObject
 } from 'react'
 import { Action } from './Action'
 import { Approval } from './Approval'
 import { Markdown } from './Markdown'
+import { Tabs } from './Tabs'
 
 const REPLY_TIMEOUT_MS = 5000
 const END_TOLERANCE_PX = 2
+const noItems: Item[] = []
+
+async function load() {
+  const state = await window.anvil.getState()
+  if (
+    state.type !== 'state' ||
+    !Array.isArray(state.workspaces) ||
+    !Array.isArray(state.sessions)
+  ) {
+    throw new Error('The reply is not a state')
+  }
+  const items = await Promise.all(
+    state.sessions.map(async ({ id }) => [id, await window.anvil.loadItems(id)] as const)
+  )
+  return { state, items }
+}
 
 async function connect() {
   try {
     const timeout = new Promise<never>((_, reject) =>
       setTimeout(() => reject(new Error('No reply in 5 seconds')), REPLY_TIMEOUT_MS)
     )
-    const [reply, items] = await Promise.race([
-      Promise.all([window.anvil.getState(), window.anvil.loadItems()]),
-      timeout
-    ])
-    if (
-      reply.type === 'state' &&
-      Array.isArray(reply.workspaces) &&
-      Array.isArray(reply.sessions)
-    ) {
-      return { session: reply.sessions[0], items }
-    }
+    return await Promise.race([load(), timeout])
   } catch (error) {
     console.error(error)
+    return null
   }
-  return null
 }
 
 function mergeItems(older: Item[], newer: Item[]) {
@@ -79,7 +88,11 @@ function Message({ item }: { item: TextItem }) {
   return <div className="answer"><Markdown text={item.text} /></div>
 }
 
-function Chat({ items, working }: { items: Item[]; working: boolean }) {
+function Chat({ sessionId, items, working }: {
+  sessionId: string
+  items: Item[]
+  working: boolean
+}) {
   const chat = useRef<HTMLDivElement>(null)
   const following = useRef(true)
   const lastTop = useRef(0)
@@ -163,14 +176,17 @@ function Chat({ items, working }: { items: Item[]; working: boolean }) {
     >
       <div className="messages">
         {rows.flatMap(renderRow)}
-        {approvals.map((item) => <Approval key={item.id} item={item} />)}
+        {approvals.map((item) => <Approval key={item.id} sessionId={sessionId} item={item} />)}
         {working && !approvals.length && <div className="working" role="status">Working</div>}
       </div>
     </div>
   )
 }
 
-function PromptBox({ session }: { session: Session }) {
+function PromptBox({ session, promptRef }: {
+  session: Session
+  promptRef?: RefObject<HTMLTextAreaElement | null>
+}) {
   const [text, setText] = useState('')
   const empty = text.trim() === ''
   const canSend = session.folder !== null && !empty
@@ -178,7 +194,7 @@ function PromptBox({ session }: { session: Session }) {
 
   function send() {
     if (!canSend) return
-    window.anvil.send(text)
+    window.anvil.send(session.id, text)
     setText('')
   }
 
@@ -192,6 +208,7 @@ function PromptBox({ session }: { session: Session }) {
     <div className="prompt-area">
       <div className="prompt-box">
         <textarea
+          ref={promptRef}
           aria-label="Message"
           rows={3}
           placeholder={session.state === 'new' ? 'Describe a task or ask a question' : 'Reply'}
@@ -204,7 +221,7 @@ function PromptBox({ session }: { session: Session }) {
           className={canStop ? 'stop' : undefined}
           aria-label={canStop ? 'Stop' : 'Send'}
           disabled={!canSend && !canStop}
-          onClick={canStop ? ({ detail }) => detail < 2 && window.anvil.stop() : send}
+          onClick={canStop ? ({ detail }) => detail < 2 && window.anvil.stop(session.id) : send}
         >
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
             {canStop ? (
@@ -219,7 +236,7 @@ function PromptBox({ session }: { session: Session }) {
         <button
           type="button"
           className={session.folder ? 'folder path' : 'folder'}
-          onClick={() => window.anvil.selectFolder()}
+          onClick={() => window.anvil.selectFolder(session.id)}
         >
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16">
             <path d="M2 13V3.5h4.5L8 5.5h6V13z" />
@@ -233,34 +250,109 @@ function PromptBox({ session }: { session: Session }) {
   )
 }
 
-export function App() {
-  const [failed, setFailed] = useState(false)
-  const [session, setSession] = useState<Session>()
-  const [items, setItems] = useState<Item[]>([])
-
-  useEffect(() => {
-    window.anvil.onEvent((event) => {
-      if (event.type === 'state') setSession(event.sessions[0])
-      else setItems((current) => mergeItems(current, [event.item]))
-    })
-    connect().then((loaded) => {
-      if (!loaded) return setFailed(true)
-      setSession((current) => current ?? loaded.session)
-      setItems((current) => mergeItems(loaded.items, current))
-    })
-  }, [])
-
-  if (failed) return <p role="status">Anvil cannot connect to the app process.</p>
-  if (!session) return <p role="status" />
-
+const SessionView = memo(function SessionView({ session, items, front, frontPrompt }: {
+  session: Session
+  items: Item[]
+  front: boolean
+  frontPrompt: RefObject<HTMLTextAreaElement | null>
+}) {
   return (
-    <main className={session.state === 'new' ? 'first-screen' : undefined}>
+    <div className={session.state === 'new' ? 'session first-screen' : 'session'} hidden={!front}>
       {session.state === 'new' ? (
         <h1>What should we work on?</h1>
       ) : (
-        <Chat items={items} working={session.state === 'working'} />
+        <Chat sessionId={session.id} items={items} working={session.state === 'working'} />
       )}
-      <PromptBox session={session} />
+      <PromptBox session={session} promptRef={front ? frontPrompt : undefined} />
+    </div>
+  )
+})
+
+export function App() {
+  const [failed, setFailed] = useState(false)
+  const [state, setState] = useState<StateEvent>()
+  const [items, setItems] = useState<ReadonlyMap<string, Item[]>>(new Map())
+  const frontPrompt = useRef<HTMLTextAreaElement>(null)
+  const lastFront = useRef<string>(undefined)
+
+  function focusPrompt() {
+    frontPrompt.current?.focus()
+  }
+
+  useEffect(() => {
+    window.anvil.onEvent((event) => {
+      if (event.type === 'state') {
+        const open = new Set(event.sessions.map(({ id }) => id))
+        setState(event)
+        setItems((current) => new Map([...current].filter(([id]) => open.has(id))))
+      } else {
+        const { sessionId, item } = event
+        setItems((current) =>
+          new Map(current).set(sessionId, mergeItems(current.get(sessionId) ?? [], [item]))
+        )
+      }
+    })
+    connect().then((loaded) => {
+      if (!loaded) return setFailed(true)
+      setState((current) => current ?? loaded.state)
+      setItems((current) => {
+        const merged = new Map(current)
+        for (const [id, older] of loaded.items) {
+          merged.set(id, mergeItems(older, current.get(id) ?? []))
+        }
+        return merged
+      })
+    })
+  }, [])
+
+  useEffect(() => {
+    if (lastFront.current) focusPrompt()
+    lastFront.current = state?.front
+  }, [state?.front])
+
+  useEffect(() => {
+    if (!state) return
+    const { sessions, front } = state
+
+    function onKeyDown(event: globalThis.KeyboardEvent) {
+      if (!event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+      const key = event.key.toLowerCase()
+      const position = /^Digit([1-9])$/.exec(event.code)?.[1]
+      if (key !== 't' && key !== 'w' && !position) return
+      event.preventDefault()
+      if (position) {
+        const session = sessions[Number(position) - 1]
+        if (!session) return
+        window.anvil.showSession(session.id)
+      } else if (key === 't') {
+        window.anvil.createSession()
+      } else if (!event.repeat) {
+        window.anvil.closeSession(front)
+      }
+      focusPrompt()
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [state])
+
+  if (failed) return <p role="status">Anvil cannot connect to the app process.</p>
+  if (!state) return <p role="status" />
+
+  return (
+    <main>
+      <Tabs sessions={state.sessions} front={state.front} onClick={focusPrompt} />
+      <div className="sessions">
+        {state.sessions.map((session) => (
+          <SessionView
+            key={session.id}
+            session={session}
+            items={items.get(session.id) ?? noItems}
+            front={session.id === state.front}
+            frontPrompt={frontPrompt}
+          />
+        ))}
+      </div>
     </main>
   )
 }

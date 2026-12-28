@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, shell } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -9,19 +9,45 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'anvil', privileges: { standard: true, secure: true } }
 ])
 
-const items = new Map<string, Item>()
-let folder: string | null = null
-let state: Session['state'] = 'new'
-let agent: ReturnType<typeof start> | null = null
-let resumeId: string | undefined
+interface OpenSession extends Session {
+  items: Map<string, Item>
+  agent: ReturnType<typeof start> | null
+  resumeId?: string
+}
 
-function shortFolder() {
+const sessions = new Map<string, OpenSession>()
+let front: string = addSession(null)
+
+function addSession(folder: string | null) {
+  const id = randomUUID()
+  sessions.set(id, {
+    id,
+    title: 'New session',
+    folder,
+    state: 'new',
+    items: new Map(),
+    agent: null
+  })
+  return id
+}
+
+function shortFolder(folder: string | null) {
   const home = homedir()
   return folder && `${folder}/`.startsWith(`${home}/`) ? `~${folder.slice(home.length)}` : folder
 }
 
 function stateEvent(): StateEvent {
-  return { type: 'state', workspaces: [], sessions: [{ folder: shortFolder(), state }] }
+  return {
+    type: 'state',
+    workspaces: [],
+    sessions: [...sessions.values()].map(({ id, title, folder, state }) => ({
+      id,
+      title,
+      folder: shortFolder(folder),
+      state
+    })),
+    front
+  }
 }
 
 app.whenReady().then(() => {
@@ -29,6 +55,15 @@ app.whenReady().then(() => {
     const file = join(__dirname, '../renderer', new URL(request.url).pathname)
     return net.fetch(pathToFileURL(file).href)
   })
+
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      { role: 'appMenu' },
+      { role: 'editMenu' },
+      { role: 'viewMenu' },
+      { role: 'windowMenu' }
+    ])
+  )
 
   const window = new BrowserWindow({
     width: 1440,
@@ -40,50 +75,82 @@ app.whenReady().then(() => {
     if (!window.isDestroyed()) window.webContents.send('event', event)
   }
 
-  function setState(next: Session['state']) {
-    state = next
+  function setItem(session: OpenSession, item: Item) {
+    session.items.set(item.id, item)
+    emit({ type: 'item', sessionId: session.id, item })
+  }
+
+  function bringToFront(sessionId: string) {
+    front = sessionId
     emit(stateEvent())
   }
 
-  function setItem(item: Item) {
-    items.set(item.id, item)
-    emit({ type: 'item', item })
-  }
-
-  function onAgentEvent(event: AgentEvent) {
-    if (event.type === 'started') resumeId = event.resumeId
-    else if (event.type === 'item') setItem(event.item)
+  function onAgentEvent(session: OpenSession, event: AgentEvent) {
+    if (!sessions.has(session.id)) return
+    if (event.type === 'started') session.resumeId = event.resumeId
+    else if (event.type === 'item') setItem(session, event.item)
     else if (event.type === 'closed' || !event.more) {
-      if (event.type === 'closed') agent = null
-      setState('ready')
+      if (event.type === 'closed') session.agent = null
+      session.state = 'ready'
+      emit(stateEvent())
     }
   }
 
   ipcMain.handle('state', stateEvent)
 
-  ipcMain.handle('folder.select', async () => {
+  ipcMain.handle('session.create', () => {
+    const unsent = [...sessions.values()].find(({ state }) => state === 'new')
+    bringToFront(unsent?.id ?? addSession(sessions.get(front)!.folder))
+  })
+
+  ipcMain.handle('session.seen', (_, sessionId: string) => {
+    if (sessions.has(sessionId)) bringToFront(sessionId)
+  })
+
+  ipcMain.handle('session.close', (_, sessionId: string) => {
+    const session = sessions.get(sessionId)
+    if (!session) return
+    const ids = [...sessions.keys()]
+    const index = ids.indexOf(sessionId)
+    sessions.delete(sessionId)
+    if (front === sessionId) {
+      front = ids[index + 1] ?? ids[index - 1] ?? addSession(session.folder)
+    }
+    emit(stateEvent())
+    session.agent?.close()
+  })
+
+  ipcMain.handle('folder.select', async (_, sessionId: string) => {
     const { filePaths } = await dialog.showOpenDialog(window, { properties: ['openDirectory'] })
-    if (filePaths.length && state === 'new') {
-      folder = filePaths[0]
+    const session = sessions.get(sessionId)
+    if (filePaths.length && session?.state === 'new') {
+      session.folder = filePaths[0]
       emit(stateEvent())
     }
   })
 
-  ipcMain.handle('session.load', () => [...items.values()])
+  ipcMain.handle('session.load', (_, sessionId: string) => [
+    ...(sessions.get(sessionId)?.items.values() ?? [])
+  ])
 
-  ipcMain.handle('session.send', (_, text: string) => {
-    if (!text.trim() || !folder) return
-    setItem({ id: randomUUID(), kind: 'user', text })
-    setState('working')
-    agent ??= start({ folder, resumeId }, onAgentEvent)
-    agent.send(text)
+  ipcMain.handle('session.send', (_, sessionId: string, text: string) => {
+    const session = sessions.get(sessionId)
+    if (!session?.folder || !text.trim()) return
+    if (session.state === 'new') session.title = text.trim().split(/\s+/).slice(0, 5).join(' ')
+    session.state = 'working'
+    setItem(session, { id: randomUUID(), kind: 'user', text })
+    emit(stateEvent())
+    session.agent ??= start({ folder: session.folder, resumeId: session.resumeId }, (event) =>
+      onAgentEvent(session, event)
+    )
+    session.agent.send(text)
   })
 
-  ipcMain.handle('session.answer', (_, itemId: string, allow: boolean) =>
-    agent?.answer(itemId, allow)
+  ipcMain.handle('session.answer', (_, sessionId: string, itemId: string, allow: boolean) =>
+    sessions.get(sessionId)?.agent?.answer(itemId, allow)
   )
 
-  ipcMain.handle('session.stop', () => agent?.stop())
+  ipcMain.handle('session.stop', (_, sessionId: string) => sessions.get(sessionId)?.agent?.stop())
 
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url)) shell.openExternal(url)

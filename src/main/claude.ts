@@ -13,7 +13,7 @@ import { createApproval } from './approvals'
 
 export type AgentEvent =
   | { type: 'started'; resumeId: string }
-  | ItemEvent
+  | { type: 'item'; item: Item }
   | { type: 'turnEnd'; more: boolean }
   | { type: 'closed' }
 
@@ -179,6 +179,9 @@ export function start(
     },
     stop() {
       messages?.interrupt().catch(console.error)
+    },
+    close() {
+      messages?.close()
     }
   }
 }
