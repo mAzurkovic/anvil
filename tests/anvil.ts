@@ -1,0 +1,150 @@
+import { _electron, expect, test as base, type ElectronApplication, type Page } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+import { once } from 'node:events'
+import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { createServer, type AddressInfo, type Socket } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createInterface } from 'node:readline'
+
+export { expect }
+
+export class FakeClaude {
+  starts: { pid: number; args: string[]; cwd: string }[] = []
+  prompts: { pid: number; text: string }[] = []
+  private socket?: Socket
+
+  connect(socket: Socket) {
+    this.socket = socket
+    socket.on('error', () => {})
+    createInterface({ input: socket }).on('line', (line) => {
+      const message = JSON.parse(line)
+      if (message.pid) this.starts.push(message)
+      else if (message.type === 'control_request') this.reply(message.request_id)
+      else if (message.type === 'user') {
+        this.prompts.push({ pid: this.starts.at(-1)!.pid, text: message.message.content })
+      }
+    })
+  }
+
+  private reply(request_id: string) {
+    const response = { subtype: 'success', request_id, response: { commands: [], models: [] } }
+    this.write({ type: 'control_response', response })
+  }
+
+  private write(message: object) {
+    this.socket!.write(JSON.stringify(message) + '\n')
+  }
+
+  send(message: object) {
+    this.write({ uuid: randomUUID(), session_id: 'conversation-1', parent_tool_use_id: null, ...message })
+  }
+
+  begin() {
+    this.send({ type: 'system', subtype: 'init' })
+  }
+
+  openText() {
+    const content_block = { type: 'text', text: '' }
+    this.send({ type: 'stream_event', event: { type: 'content_block_start', index: 0, content_block } })
+  }
+
+  addText(text: string) {
+    const delta = { type: 'text_delta', text }
+    this.send({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta } })
+  }
+
+  completeText(text: string, error?: string) {
+    this.send({
+      type: 'assistant',
+      error,
+      message: { role: 'assistant', content: [{ type: 'text', text }] }
+    })
+  }
+
+  end() {
+    this.send({ type: 'result', subtype: 'success', is_error: false, result: '' })
+  }
+
+  answer(text: string) {
+    this.completeText(text)
+    this.end()
+  }
+
+  fail(result: string) {
+    this.send({ type: 'result', subtype: 'success', is_error: true, result })
+  }
+
+  exit(code: number, stderr = '') {
+    this.write({ exit: code, stderr })
+  }
+
+  close() {
+    this.socket?.destroy()
+  }
+}
+
+export const test = base.extend<{
+  claude: FakeClaude
+  claudePort: number
+  folder: string
+  anvil: ElectronApplication
+  page: Page
+}>({
+  claude: async ({}, use) => {
+    await use(new FakeClaude())
+  },
+  claudePort: async ({ claude }, use) => {
+    const server = createServer((socket) => claude.connect(socket)).listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    await use((server.address() as AddressInfo).port)
+    claude.close()
+    server.close()
+  },
+  folder: async ({}, use) => {
+    const folder = await realpath(await mkdtemp(join(tmpdir(), 'anvil-')))
+    await use(folder)
+    await rm(folder, { recursive: true })
+  },
+  anvil: async ({ claudePort }, use) => {
+    const anvil = await _electron.launch({
+      args: ['.'],
+      env: {
+        ...(process.env as Record<string, string>),
+        ANVIL_CLAUDE_PATH: join(__dirname, 'fake-claude.mjs'),
+        FAKE_CLAUDE_PORT: String(claudePort)
+      }
+    })
+    await use(anvil)
+    await anvil.close()
+  },
+  page: async ({ anvil }, use) => {
+    await use(await anvil.firstWindow())
+  }
+})
+
+export async function chooseInFolderWindow(anvil: ElectronApplication, filePaths: string[]) {
+  await anvil.evaluate(({ dialog }, filePaths) => {
+    dialog.showOpenDialog = async () => ({ canceled: !filePaths.length, filePaths })
+  }, filePaths)
+}
+
+export async function sendPrompt(page: Page, claude: FakeClaude, text: string) {
+  const count = claude.prompts.length
+  await page.getByLabel('Message').fill(text)
+  await page.getByLabel('Message').press('Enter')
+  await expect.poll(() => claude.prompts.length).toBe(count + 1)
+}
+
+export async function startConversation(
+  anvil: ElectronApplication,
+  page: Page,
+  claude: FakeClaude,
+  folder: string
+) {
+  await chooseInFolderWindow(anvil, [folder])
+  await page.getByRole('button', { name: 'Select a folder' }).click()
+  await expect(page.getByRole('button', { name: folder })).toBeVisible()
+  await sendPrompt(page, claude, 'Hello')
+  claude.begin()
+}
