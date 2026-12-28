@@ -38,7 +38,9 @@ async function narrowWindow(anvil: ElectronApplication, page: Page) {
 async function startNext(page: Page, claudes: FakeClaude[], text: string) {
   const claude = new FakeClaude(`conversation-${claudes.length + 1}`)
   claudes.push(claude)
+  const count = await titles(page).count()
   await addButton(page).click()
+  await expect(titles(page)).toHaveCount(count + 1)
   await expect(frontTab(page)).toHaveText('New session')
   await sendPrompt(page, claude, text)
   claude.begin()
@@ -476,6 +478,7 @@ test('a reload during work keeps the tabs, their chats and the front tab', async
   await addButton(page).click()
   await selectFolder(anvil, page, folder, '/code/api')
   await tabs(page).nth(1).click()
+  await expect(frontTab(page)).toHaveText('Second')
   await message(page).fill('Unsent')
   claude.openText()
   claude.addText('Before')

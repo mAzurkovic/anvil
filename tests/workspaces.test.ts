@@ -64,7 +64,9 @@ async function startIn(
 async function startNext(page: Page, claudes: FakeClaude[], text: string) {
   const claude = new FakeClaude(`conversation-${claudes.length + 1}`)
   claudes.push(claude)
+  const count = await titles(page).count()
   await page.keyboard.press('Meta+t')
+  await expect(titles(page)).toHaveCount(count + 1)
   await expect(frontTab(page)).toHaveText('New session')
   await sendPrompt(page, claude, text)
   claude.begin()

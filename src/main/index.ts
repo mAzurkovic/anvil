@@ -1,9 +1,23 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, shell } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { homedir } from 'node:os'
+import { homedir, userInfo } from 'node:os'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { start, type AgentEvent } from './claude'
+import { readTerminal } from './terminal'
+
+if (app.isPackaged && !app.requestSingleInstanceLock()) app.exit()
+
+const terminal = app.isPackaged
+  ? app.whenReady().then(() =>
+      readTerminal({
+        shell: userInfo().shell!,
+        home: homedir(),
+        locale: app.getSystemLocale(),
+        env: process.env
+      })
+    )
+  : undefined
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'anvil', privileges: { standard: true, secure: true } }
@@ -118,6 +132,17 @@ app.whenReady().then(() => {
     webPreferences: { preload: join(__dirname, '../preload/index.js') }
   })
 
+  function showWindow() {
+    if (window.isDestroyed()) return
+    app.show()
+    window.restore()
+    window.show()
+    app.focus({ steal: true })
+  }
+
+  app.on('second-instance', showWindow)
+  app.on('activate', showWindow)
+
   function emit(event: StateEvent | ItemEvent) {
     if (!window.isDestroyed()) window.webContents.send('event', event)
   }
@@ -219,8 +244,9 @@ app.whenReady().then(() => {
     session.state = 'working'
     setItem(session, { id: randomUUID(), kind: 'user', text })
     emit(stateEvent())
-    session.agent ??= start({ folder: session.folder, resumeId: session.resumeId }, (event) =>
-      onAgentEvent(session, event)
+    session.agent ??= start(
+      { folder: session.folder, resumeId: session.resumeId, terminal },
+      (event) => onAgentEvent(session, event)
     )
     session.agent.send(text)
   })
