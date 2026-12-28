@@ -463,6 +463,7 @@ test('a command for an unknown session or workspace changes nothing', async ({ p
     await anvil.stop('unknown')
     await anvil.renameWorkspace('unknown', 'Name')
     await anvil.closeWorkspace('unknown')
+    await anvil.createSession('unknown')
     return [before, await anvil.loadItems('unknown'), await anvil.getState()] as const
   })
   expect(after).toEqual(before)

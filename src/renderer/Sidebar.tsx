@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { AddButton, CloseSession } from './Tabs'
+import { AddButton, CloseSession, PlusIcon } from './Tabs'
 
 export function Sidebar({ state, focusPrompt }: { state: StateEvent; focusPrompt: () => void }) {
   const list = useRef<HTMLElement>(null)
@@ -147,6 +147,17 @@ function WorkspaceGroup({ workspace, sessions, front, focusPrompt }: {
               {id === front && <CloseSession id={id} title={title} />}
             </div>
           ))}
+          {sessions.every(({ state }) => state !== 'new') && (
+            <button
+              type="button"
+              className="new-session"
+              aria-label={`New session in ${name}`}
+              onClick={({ detail }) => detail < 2 && window.anvil.createSession(id)}
+            >
+              <PlusIcon size={12} />
+              New session
+            </button>
+          )}
         </div>
       )}
     </div>
