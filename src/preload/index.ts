@@ -2,6 +2,9 @@ import { contextBridge, ipcRenderer } from 'electron'
 
 const api: AnvilApi = {
   getState: () => ipcRenderer.invoke('state'),
+  createWorkspace: () => ipcRenderer.invoke('workspace.create'),
+  renameWorkspace: (workspaceId, name) => ipcRenderer.invoke('workspace.update', workspaceId, name),
+  closeWorkspace: (workspaceId) => ipcRenderer.invoke('workspace.close', workspaceId),
   createSession: () => ipcRenderer.invoke('session.create'),
   showSession: (sessionId) => ipcRenderer.invoke('session.seen', sessionId),
   closeSession: (sessionId) => ipcRenderer.invoke('session.close', sessionId),
