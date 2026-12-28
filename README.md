@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="design/logo/banner.svg" alt="Anvil: many Claude Code sessions, one app" width="100%">
+  <img src="design/logo/banner.svg" alt="Anvil: Agentic Development Environment (ADE)" width="100%">
 </p>
 
 <p align="center">
