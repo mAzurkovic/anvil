@@ -11,6 +11,7 @@ type Environment = Record<string, string | undefined>
 interface Account {
   shell: string
   home: string
+  locale: string
   env: Environment
 }
 
@@ -20,19 +21,19 @@ export interface Terminal {
   failure?: string
 }
 
-function terminalLanguage() {
-  const language = `${Intl.DateTimeFormat().resolvedOptions().locale.replaceAll('-', '_')}.UTF-8`
+function terminalLanguage(locale: string) {
+  const language = `${locale.replaceAll('-', '_')}.UTF-8`
   return existsSync(join('/usr/share/locale', language)) ? language : 'en_US.UTF-8'
 }
 
-function readEnvironment({ shell, home, env }: Account) {
+function readEnvironment({ shell, home, locale, env }: Account) {
   return new Promise<Environment>((resolve, reject) => {
     const mark = randomUUID()
     const child = spawn(shell, ['-ic', `echo ${mark}; /usr/bin/env -0; echo ${mark}`], {
       argv0: `-${basename(shell)}`,
       cwd: home,
       detached: true,
-      env: { LANG: terminalLanguage(), ...env, TERM: 'xterm-256color' },
+      env: { LANG: terminalLanguage(locale), ...env, TERM: 'xterm-256color' },
       stdio: ['ignore', 'pipe', 'ignore']
     })
     let output = ''

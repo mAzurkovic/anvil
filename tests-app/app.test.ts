@@ -4,7 +4,7 @@ import { access, chmod, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFi
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
-import { expect, selectFolder, sendPrompt, startConversation, test as base } from '../tests/anvil'
+import { expect, isRunning, selectFolder, sendPrompt, startConversation, test as base } from '../tests/anvil'
 
 const run = promisify(execFile)
 const app = resolve(__dirname, '../dist/Anvil.app')
@@ -49,14 +49,6 @@ const test = base.extend<{ home: string; profile: string; claudeFolder: string |
     await expect.poll(() => isRunning(pid)).toBe(false)
   }
 })
-
-function isRunning(pid: number) {
-  try {
-    return process.kill(pid, 0)
-  } catch {
-    return false
-  }
-}
 
 const openAgain = (home: string, file = app) =>
   run('open', ['-n', '-W', file, '--args', `--user-data-dir=${home}/data`])
@@ -171,7 +163,7 @@ test.describe('when the shell stops', () => {
 })
 
 test.describe('without Claude Code', () => {
-  test.use({ claudeFolder: null })
+  test.use({ profile: 'PATH=/usr/bin:/bin\n', claudeFolder: null })
 
   test('tells the user to install it', async ({ anvil, page, folder }) => {
     await selectFolder(anvil, page, folder)

@@ -3,6 +3,7 @@ import { chmod, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } fro
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { readTerminal } from '../src/main/terminal'
+import { isRunning } from './anvil'
 
 const basicPath = '/usr/bin:/bin:/usr/sbin:/sbin'
 const shells = [
@@ -19,7 +20,7 @@ const test = base.extend<{ home: string }>({
 })
 
 const read = (home: string, shell: string) =>
-  readTerminal({ shell, home, env: { HOME: home, PATH: basicPath, FROM_MAC: 'yes' } })
+  readTerminal({ shell, home, locale: 'de-DE', env: { HOME: home, PATH: basicPath, FROM_MAC: 'yes' } })
 
 async function addProgram(file: string, mode = 0o755) {
   await mkdir(dirname(file), { recursive: true })
@@ -37,11 +38,11 @@ for (const { shell, loginFile } of shells) {
         FROM_MAC: 'yes',
         TEXT: 'a=b\n\nc é',
         EMPTY: '',
+        LANG: 'de_DE.UTF-8',
         TERM: 'xterm-256color',
         PWD: home
       })
       expect(env.PATH!.split(':')).toContain('/tools')
-      expect(env.LANG).toMatch(/^\w+\.UTF-8$/)
     })
 
     test('ignores other output, error text and a background process', async ({ home }) => {
@@ -58,7 +59,7 @@ for (const { shell, loginFile } of shells) {
     })
 
     test('does not take an alias or a function for Claude Code', async ({ home }) => {
-      await writeFile(join(home, loginFile), 'alias claude=/bin/ls\nclaude() { /bin/ls; }\n')
+      await writeFile(join(home, loginFile), 'export PATH=/usr/bin:/bin\nalias claude=/bin/ls\nclaude() { /bin/ls; }\n')
       expect((await read(home, shell)).claude).toBeUndefined()
     })
   })
@@ -94,19 +95,13 @@ test('ends a shell that does not finish in 10 seconds', async ({ home }) => {
     'Anvil could not read the environment of your terminal. The shell did not finish in 10 seconds. Tools such as npm can be missing.'
   )
   const pid = Number(await readFile(join(home, 'shell'), 'utf8'))
-  await expect.poll(() => {
-    try {
-      return process.kill(pid, 0)
-    } catch {
-      return false
-    }
-  }).toBe(false)
+  await expect.poll(() => isRunning(pid)).toBe(false)
 })
 
 test('finds the first Claude Code program in PATH, then the one in the home folder', async ({ home }) => {
   await writeFile(
     join(home, '.zprofile'),
-    'export PATH="$HOME/folder:$HOME/text:$HOME/link:$HOME/second:$PATH"\n'
+    'export PATH="$HOME/folder:$HOME/text:$HOME/link:$HOME/second:/usr/bin:/bin"\n'
   )
   await mkdir(join(home, 'folder/claude'), { recursive: true })
   await addProgram(join(home, 'text/claude'), 0o644)
