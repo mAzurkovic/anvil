@@ -384,7 +384,7 @@ test.describe('formatted text', () => {
     const code = (await block.locator('code').boundingBox())!
     const above = code.y - outer.y
     // macOS shows a permanent scrollbar under the code when the Mac has no trackpad.
-    const scrollbar = await block.locator('pre').evaluate((element) => element.offsetHeight - element.clientHeight - 2)
+    const scrollbar = await block.locator('pre').evaluate((element: HTMLElement) => element.offsetHeight - element.clientHeight - 2)
     const below = outer.y + outer.height - code.y - code.height - scrollbar
     expect(Math.abs(above - below)).toBeLessThanOrEqual(2)
 
