@@ -176,7 +176,7 @@ export const test = base.extend<{
   },
   anvil: async ({ claudePort }, use) => {
     const anvil = await _electron.launch({
-      args: ['.'],
+      args: ['-r', join(__dirname, 'hidden.cjs'), '.'],
       env: {
         ...(process.env as Record<string, string>),
         ANVIL_CLAUDE_PATH: join(__dirname, 'fake-claude.mjs'),
