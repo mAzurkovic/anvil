@@ -149,7 +149,7 @@ test.describe('while the shell is slow', () => {
     await selectFolder(anvil, page, folder)
     await typeAndSend(page, 'First')
     await expect(page.getByRole('status')).toHaveText('Working')
-    await page.getByRole('button', { name: 'Close' }).click()
+    await page.locator('.tabs').getByRole('button', { name: 'Close First' }).click()
     await expect(page.getByRole('status')).toHaveCount(0)
     await typeAndSend(page, 'Second')
     await writeFile(join(home, 'ready'), '')
