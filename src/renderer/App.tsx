@@ -204,7 +204,7 @@ function PromptBox({ session }: { session: Session }) {
           className={canStop ? 'stop' : undefined}
           aria-label={canStop ? 'Stop' : 'Send'}
           disabled={!canSend && !canStop}
-          onClick={canStop ? () => window.anvil.stop() : send}
+          onClick={canStop ? ({ detail }) => detail < 2 && window.anvil.stop() : send}
         >
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
             {canStop ? (
