@@ -37,14 +37,15 @@ Anvil is an Agentic Development Environment (ADE): a window around Claude Code. 
 
 ## Quick start
 
-You need a Mac, [Node.js](https://nodejs.org), and [Claude Code](https://code.claude.com/docs/en/setup) with a sign-in.
+You need a Mac with Apple silicon, macOS 13 or later, and [Claude Code](https://code.claude.com/docs/en/setup) with a sign-in.
 
 ```sh
-git clone https://github.com/mAzurkovic/anvil.git
-cd anvil
-npm install
-npm run dev
+curl -fsSL https://raw.githubusercontent.com/mAzurkovic/anvil/main/install.sh | sh
 ```
+
+The command puts Anvil in `/Applications`. Run it again to install a newer version.
+
+Anvil reads the environment of your terminal when it starts. After a change to your shell files, quit Anvil and open it again.
 
 | Shortcut | Action |
 |---|---|
@@ -52,12 +53,30 @@ npm run dev
 | `Command-1` to `Command-9` | Go to a tab |
 | `Command-W` | Close the tab and stop its session |
 
+### If macOS blocks Anvil
+
+Anvil is not signed with an Apple developer account. macOS can block a copy that you downloaded with a browser.
+
+1. Try to open Anvil, then close the message.
+2. Open System Settings, then Privacy & Security.
+3. Select "Open Anyway" next to the message about Anvil, then confirm.
+
 ## Development
 
+You also need [Node.js](https://nodejs.org).
+
 ```sh
+git clone https://github.com/mAzurkovic/anvil.git
+cd anvil
+npm install
+npm run dev           # opens Anvil
 npm run typecheck
 npm test              # tests the real app in hidden windows, with fixed replies in place of Claude Code
+npm run package       # builds dist/Anvil.zip, and publishes nothing
+npm run test:app      # builds the Mac app and tests it. Two tests run only on GitHub, because they show a window
 npm run test:claude   # sends one short prompt to the real Claude Code, and uses your Claude usage
 ```
+
+A push of a version tag, such as `v0.1.0`, runs `npm test` and the tests of the Mac app on GitHub, and then publishes a release.
 
 `docs/design/index.html` is the design document. Open it in a browser. The [issues](https://github.com/mAzurkovic/anvil/issues) list the next tasks.
