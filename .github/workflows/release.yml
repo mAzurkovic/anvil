@@ -1,0 +1,21 @@
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm version --no-git-tag-version --allow-same-version "${GITHUB_REF_NAME#v}"
+      - run: npm ci
+      - run: npm test
+      - run: npm run package
+      - run: gh release create "$GITHUB_REF_NAME" dist/Anvil.zip --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
