@@ -158,7 +158,7 @@ function Chat({ sessionId, items, working }: {
   useLayoutEffect(follow, [items, working])
   useLayoutEffect(() => { following.current = atEnd() }, [openActions, openGroups])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const observer = new ResizeObserver(follow)
     observer.observe(chat.current!)
     return () => observer.disconnect()
