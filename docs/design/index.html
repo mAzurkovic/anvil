@@ -112,7 +112,6 @@ pre i{font-style:normal}.k{color:light-dark(#0451a5,#9cdcfe)}.s{color:light-dark
     <i class="k">"title"</i>: <i class="s">"Edit login.ts?"</i>,
     <i class="k">"changes"</i>: [
       {
-        <i class="k">"path"</i>: <i class="s">"login.ts"</i>,
         <i class="k">"lines"</i>: [
           <i class="s">"- if (user)"</i>,
           <i class="s">"+ if (user?.active)"</i>
@@ -135,12 +134,12 @@ pre i{font-style:normal}.k{color:light-dark(#0451a5,#9cdcfe)}.s{color:light-dark
   | { <i class="k">kind</i>: <i class="s">'user'</i>, <i class="k">text</i>: <i class="b">string</i> }
   | { <i class="k">kind</i>: <i class="s">'text'</i>, <i class="k">text</i>: <i class="b">string</i> }                    <i class="c">// from the agent, in Markdown</i>
   | { <i class="k">kind</i>: <i class="s">'tool'</i>, <i class="k">name</i>: <i class="b">string</i>, <i class="k">summary</i>: <i class="b">string</i>, <i class="k">state</i>: <i class="s">'running'</i> | <i class="s">'done'</i> | <i class="s">'failed'</i>,
-      <i class="k">changes</i>?: Change[], <i class="k">output</i>?: <i class="b">string</i> }
+      <i class="k">lines</i>?: <i class="b">number</i>, <i class="k">changes</i>?: Change[], <i class="k">output</i>?: <i class="b">string</i> }    <i class="c">// lines: how many lines a read returned</i>
   | { <i class="k">kind</i>: <i class="s">'approval'</i>, <i class="k">title</i>: <i class="b">string</i>, <i class="k">detail</i>: <i class="b">string</i>, <i class="k">changes</i>?: Change[],
       <i class="k">answer</i>: <i class="s">'allow'</i> | <i class="s">'deny'</i> | <i class="s">'closed'</i> | <i class="b">null</i> }
   | { <i class="k">kind</i>: <i class="s">'notice'</i>, <i class="k">text</i>: <i class="b">string</i> }                  <i class="c">// from Anvil, for example an error</i>
 )
-<i class="b">interface</i> Change { <i class="k">path</i>: <i class="b">string</i>, <i class="k">lines</i>: <i class="b">string</i>[] }    <i class="c">// each line starts with +, - or a space</i></code></pre>
+<i class="b">interface</i> Change { <i class="k">lines</i>: <i class="b">string</i>[] }    <i class="c">// each line starts with +, - or a space</i></code></pre>
 
 <h4>Session states</h4>
 <div class="scroll" tabindex="0"><table class=""><thead><tr><th>State</th><th>Starts when</th><th>Sidebar</th><th>Inbox and alert</th></tr></thead><tbody>
