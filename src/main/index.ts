@@ -107,7 +107,7 @@ app.whenReady().then(() => {
     if (sessions.has(sessionId)) bringToFront(sessionId)
   })
 
-  ipcMain.handle('session.close', (_, sessionId: string) => {
+  ipcMain.handle('session.close', (_, sessionId: string = front) => {
     const session = sessions.get(sessionId)
     if (!session) return
     const ids = [...sessions.keys()]
