@@ -9,13 +9,24 @@ interface ToolItem {
   kind: 'tool'
   name: string
   summary: string
-  state: 'running' | 'done' | 'failed'
+  state: 'running' | 'done' | 'failed' | 'denied'
   lines?: number
   changes?: Change[]
   output?: string
 }
 
-type Item = TextItem | ToolItem
+interface ApprovalItem {
+  id: string
+  kind: 'approval'
+  actionId: string
+  title: string
+  detail: string
+  changes?: Change[]
+  reason?: string
+  answer: 'allow' | 'deny' | 'closed' | null
+}
+
+type Item = TextItem | ToolItem | ApprovalItem
 
 interface Change {
   lines: string[]
@@ -42,6 +53,7 @@ interface AnvilApi {
   selectFolder(): Promise<void>
   loadItems(): Promise<Item[]>
   send(text: string): Promise<void>
+  answer(itemId: string, allow: boolean): Promise<void>
   onEvent(listener: (event: StateEvent | ItemEvent) => void): void
 }
 

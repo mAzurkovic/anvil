@@ -79,6 +79,10 @@ app.whenReady().then(() => {
     agent.send(text)
   })
 
+  ipcMain.handle('session.answer', (_, itemId: string, allow: boolean) =>
+    agent?.answer(itemId, allow)
+  )
+
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url)) shell.openExternal(url)
     return { action: 'deny' }

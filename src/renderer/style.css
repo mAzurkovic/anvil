@@ -113,8 +113,21 @@ h1 {
   }
 }
 
-.action {
+.action,
+.action-box,
+.group {
   font-size: 13px;
+}
+
+.grouped {
+  margin-left: 20px;
+}
+
+.group {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
 }
 
 .action-line {
@@ -123,8 +136,33 @@ h1 {
   gap: 4px 12px;
 }
 
+.action-line:has(.command) {
+  flex-wrap: nowrap;
+}
+
+.action-line:has(.command) > :not(.command) {
+  flex: none;
+}
+
 summary.action-line {
   cursor: pointer;
+}
+
+summary.action-line::before,
+.group::before {
+  content: '';
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin: 6px 2px 0 0;
+  border: solid #5b6570;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+
+details[open] > summary::before,
+.group[aria-expanded='true']::before {
+  transform: rotate(45deg);
 }
 
 .action-name {
@@ -136,6 +174,14 @@ summary.action-line {
   color: #4a535d;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+.command:not(.full) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  word-break: break-all;
 }
 
 .action-result {
@@ -170,6 +216,42 @@ summary.action-line {
 
 .removed {
   color: #b42318;
+}
+
+.approval {
+  padding: 16px 18px;
+  border: 1px solid #b4bcc4;
+  border-radius: 10px;
+}
+
+.approval-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.approval-reason {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+
+.approval-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.approval-buttons button {
+  padding: 7px 16px;
+  border: 1px solid #b4bcc4;
+  border-radius: 8px;
+  background: #fff;
+  font-weight: 600;
+}
+
+.approval-buttons .allow {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #fff;
 }
 
 .answer {
@@ -229,6 +311,8 @@ summary.action-line {
 
 code,
 .action,
+.action-box,
+.group,
 .path {
   font-family: 'IBM Plex Mono', monospace;
 }

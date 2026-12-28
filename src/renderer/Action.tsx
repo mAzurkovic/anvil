@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useLayoutEffect, useRef, useState } from 'react'
 
 const lineClasses: Record<string, string> = { '+': 'added', '-': 'removed' }
 
@@ -7,7 +7,11 @@ function result({ state, lines }: ToolItem) {
   return lines === 1 ? '1 line' : `${lines} lines`
 }
 
-function ChangeBox({ changes }: { changes: Change[] }) {
+export function TextBox({ text }: { text: string }) {
+  return <div className="action-box"><pre>{text}</pre></div>
+}
+
+export function ChangeBox({ changes }: { changes: Change[] }) {
   return (
     <div className="action-box">
       {changes.map(({ lines }, index) => (
@@ -21,29 +25,71 @@ function ChangeBox({ changes }: { changes: Change[] }) {
   )
 }
 
-export const Action = memo(function Action({ item }: { item: ToolItem }) {
+function Command({ text, full, onMeasure }: {
+  text: string
+  full: boolean
+  onMeasure: (shortened: boolean) => void
+}) {
+  const command = useRef<HTMLSpanElement>(null)
+
+  useLayoutEffect(() => {
+    if (full) return
+    const { current } = command
+    const observer = new ResizeObserver(() =>
+      onMeasure(current!.scrollHeight > current!.clientHeight)
+    )
+    observer.observe(current!)
+    return () => observer.disconnect()
+  }, [full, onMeasure])
+
+  return (
+    <span ref={command} className={`action-summary command${full ? ' full' : ''}`}>{text}</span>
+  )
+}
+
+export const Action = memo(function Action({ item, open, grouped, onToggle }: {
+  item: ToolItem
+  open: boolean
+  grouped: boolean
+  onToggle: (id: string, grouped: boolean) => void
+}) {
+  const [shortened, setShortened] = useState(false)
+  const changes = item.changes?.length ? <ChangeBox changes={item.changes} /> : null
+  const output = item.output && !changes ? <TextBox text={item.output} /> : null
+  const hiddenOutput = item.state === 'done' ? output : null
+  const canOpen = shortened || hiddenOutput !== null
+
   const line = (
     <>
       <span className="action-name">{item.name}</span>
-      {item.summary && <span className="action-summary">{item.summary}</span>}
+      {item.name === 'Bash' ? (
+        <Command text={item.summary} full={open && canOpen} onMeasure={setShortened} />
+      ) : (
+        item.summary && <span className="action-summary">{item.summary}</span>
+      )}
       <span className="action-result">{result(item)}</span>
     </>
   )
-  const output = item.output && <div className="action-box"><pre>{item.output}</pre></div>
-  const changes = item.changes?.length ? <ChangeBox changes={item.changes} /> : null
 
-  if (item.state === 'done' && output && !changes) {
-    return (
-      <details className="action">
-        <summary className="action-line">{line}</summary>
-        {output}
-      </details>
-    )
-  }
   return (
-    <div className="action">
-      <div className="action-line">{line}</div>
-      {changes ?? output}
+    <div className={grouped ? 'action grouped' : 'action'}>
+      {canOpen ? (
+        <details open={open}>
+          <summary
+            className="action-line"
+            onClick={(event) => {
+              event.preventDefault()
+              onToggle(item.id, grouped)
+            }}
+          >
+            {line}
+          </summary>
+          {hiddenOutput}
+        </details>
+      ) : (
+        <div className="action-line">{line}</div>
+      )}
+      {changes ?? (hiddenOutput ? null : output)}
     </div>
   )
 })
