@@ -303,6 +303,31 @@ code {
   overflow-wrap: anywhere;
 }
 
+button.folder {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 7px;
+  text-align: left;
+}
+
+button.folder:hover,
+button.folder:focus-visible {
+  background: #f4f4f5;
+}
+
+button.folder:active {
+  background: #e3e6e9;
+}
+
+.folder svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
 div.folder {
   color: #5b6570;
 }
