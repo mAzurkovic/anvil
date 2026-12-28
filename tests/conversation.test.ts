@@ -199,6 +199,39 @@ test.describe('formatted text', () => {
     await expect.poll(() => anvil.evaluate(({ clipboard }) => clipboard.readText())).toBe(code)
   })
 
+  test('shows the Copy button on top of the code on hover and on keyboard focus', async ({ anvil, page, claude, folder }) => {
+    await startConversation(anvil, page, claude, folder)
+    claude.answer(`\`\`\`\n${'long '.repeat(100)}\n\`\`\``)
+    const block = answer(page).locator('.code-block')
+    const copy = block.getByRole('button', { name: 'Copy' })
+    await expect(copy).toHaveCSS('opacity', '0')
+    const outer = (await block.boundingBox())!
+    const code = (await block.locator('code').boundingBox())!
+    const above = code.y - outer.y
+    const below = outer.y + outer.height - code.y - code.height
+    expect(Math.abs(above - below)).toBeLessThanOrEqual(2)
+
+    await block.hover()
+    await expect(copy).toHaveCSS('opacity', '1')
+    await expect(copy).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+    const corner = (await copy.boundingBox())!
+    expect(corner.y).toBeGreaterThan(outer.y)
+    expect(corner.y + corner.height).toBeLessThan(outer.y + outer.height)
+    expect(outer.x + outer.width - corner.x - corner.width).toBeLessThan(10)
+    await block.locator('pre').evaluate((element) => element.scrollTo(200, 0))
+    expect(await block.locator('pre').evaluate((element) => element.scrollLeft)).toBe(200)
+    expect(await copy.boundingBox()).toEqual(corner)
+
+    await page.mouse.move(0, 0)
+    await expect(copy).toHaveCSS('opacity', '0')
+    await message(page).focus()
+    for (let step = 0; step < 5 && !(await copy.evaluate((button) => button === document.activeElement)); step++) {
+      await page.keyboard.press('Shift+Tab')
+    }
+    await expect(copy).toBeFocused()
+    await expect(copy).toHaveCSS('opacity', '1')
+  })
+
   test('shows other links and images as plain text, and web images as links', async ({ anvil, page, claude, folder }) => {
     const requests: string[] = []
     page.on('request', (request) => {
