@@ -179,14 +179,12 @@ test.describe('turn', () => {
   })
 })
 
-test('gives Claude only the read and search tools, in the selected folder', async ({ anvil, page, claude, folder }) => {
+test('blocks only the question cards and sets no permission mode, in the selected folder', async ({ anvil, page, claude, folder }) => {
   await startConversation(anvil, page, claude, folder)
   const { args, cwd } = claude.starts[0]
   expect(cwd).toBe(folder)
-  expect(args).toEqual(
-    expect.arrayContaining(['--tools=Read,Grep,Glob', '--disallowedTools=mcp__*', '--permission-mode=dontAsk'])
-  )
-  expect(args.join(' ')).not.toMatch(/--(model|setting-sources|allowedTools|resume)/)
+  expect(args).toContain('--disallowedTools=AskUserQuestion')
+  expect(args.join(' ')).not.toMatch(/--(tools|permission-mode|model|setting-sources|allowedTools|resume)\b/)
 })
 
 test.describe('formatted text', () => {

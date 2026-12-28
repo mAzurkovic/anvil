@@ -12,6 +12,7 @@ export { expect }
 export class FakeClaude {
   starts: { pid: number; args: string[]; cwd: string }[] = []
   prompts: { pid: number; text: string }[] = []
+  answers: { id: string; behavior: string; message?: string }[] = []
   private socket?: Socket
 
   connect(socket: Socket) {
@@ -21,6 +22,10 @@ export class FakeClaude {
       const message = JSON.parse(line)
       if (message.pid) this.starts.push(message)
       else if (message.type === 'control_request') this.reply(message.request_id)
+      else if (message.type === 'control_response') {
+        const { request_id, response } = message.response
+        this.answers.push({ id: request_id, behavior: response.behavior, message: response.message })
+      }
       else if (message.type === 'user') {
         this.prompts.push({ pid: this.starts.at(-1)!.pid, text: message.message.content })
       }
@@ -67,6 +72,20 @@ export class FakeClaude {
       type: 'assistant',
       message: { role: 'assistant', content: [{ type: 'tool_use', id, name, input }] }
     })
+  }
+
+  requestApproval(id: string, tool_name: string, input: object, decision_reason?: string) {
+    const request = { subtype: 'can_use_tool', tool_name, input, tool_use_id: id, decision_reason }
+    this.write({ type: 'control_request', request_id: id, request })
+  }
+
+  askToRun(id: string, name: string, input: object, reason?: string) {
+    this.startAction(id, name, input)
+    this.requestApproval(id, name, input, reason)
+  }
+
+  withdrawApproval(id: string) {
+    this.write({ type: 'control_cancel_request', request_id: id })
   }
 
   completeAction(id: string, content: string | object[], tool_use_result?: unknown) {
