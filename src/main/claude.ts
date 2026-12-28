@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto'
 import { PassThrough } from 'node:stream'
 import { completeAction, startAction } from './actions'
 import { createApproval } from './approvals'
+import type { Terminal } from './terminal'
 
 export type AgentEvent =
   | { type: 'started'; resumeId: string }
@@ -24,12 +25,17 @@ const responses: Record<'allow' | 'deny' | 'closed', PermissionResult> = {
 }
 
 export function start(
-  { folder, resumeId }: { folder: string; resumeId?: string },
+  {
+    folder,
+    resumeId,
+    terminal
+  }: { folder: string; resumeId?: string; terminal?: Promise<Terminal> },
   onEvent: (event: AgentEvent) => void
 ) {
   const prompts = new PassThrough({ objectMode: true })
   const unanswered = new Set<string>()
   let messages: Query | undefined
+  let stopped = false
   let signedOut = false
   let openText: TextItem | null = null
   let root: string | undefined
@@ -140,6 +146,17 @@ export function start(
   async function run() {
     let reason = 'Claude Code stopped.'
     try {
+      const found = await terminal
+      if (stopped) return
+      if (found?.failure) {
+        showNotice(found.failure)
+        found.failure = undefined
+      }
+      if (found && !found.claude) {
+        throw new Error(
+          'Anvil cannot find Claude Code. Install it, then quit Anvil and open it again.'
+        )
+      }
       messages = query({
         prompt: prompts,
         options: {
@@ -149,7 +166,8 @@ export function start(
           canUseTool,
           includePartialMessages: true,
           systemPrompt: { type: 'preset', preset: 'claude_code' },
-          pathToClaudeCodeExecutable: process.env.ANVIL_CLAUDE_PATH
+          env: found?.env,
+          pathToClaudeCodeExecutable: found ? found.claude : process.env.ANVIL_CLAUDE_PATH
         }
       })
       for await (const message of messages) handle(message)
@@ -178,9 +196,15 @@ export function start(
       settle(itemId, allow ? 'allow' : 'deny')
     },
     stop() {
-      messages?.interrupt().catch(console.error)
+      if (messages) {
+        messages.interrupt().catch(console.error)
+      } else {
+        stopped = true
+        onEvent({ type: 'closed' })
+      }
     },
     close() {
+      stopped = true
       messages?.close()
     }
   }
