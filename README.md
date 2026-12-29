@@ -73,6 +73,7 @@ npm install
 npm run dev           # opens Anvil
 npm run typecheck
 npm test              # tests the real app in hidden windows, with fixed replies in place of Claude Code
+npm run test:slow     # runs the same tests with a delay of the screen, as on a slow machine
 npm run package       # builds dist/Anvil.zip, and publishes nothing
 npm run test:app      # builds the Mac app and tests it. Two tests run only on GitHub, because they show a window
 npm run test:claude   # sends one short prompt to the real Claude Code, and uses your Claude usage

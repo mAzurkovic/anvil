@@ -491,6 +491,8 @@ test('a command for an unknown session or workspace changes nothing', async ({ p
     await anvil.answer('unknown', 'a', true)
     await anvil.stop('unknown')
     await anvil.renameWorkspace('unknown', 'Name')
+    await anvil.setWorkspaceColor('unknown', '#1f6fb2')
+    await anvil.renameSession('unknown', 'Name')
     await anvil.closeWorkspace('unknown')
     await anvil.createSession('unknown')
     return [before, await anvil.loadItems('unknown'), await anvil.getState()] as const

@@ -237,7 +237,7 @@ test('a workspace shows its most important state, also when it is collapsed', as
   await expectWorkspaces(page, ['Ready', 'Working'])
 
   await page.getByRole('button', { name: `Options for ${basename(folder)}` }).first().click()
-  await page.getByRole('button', { name: 'Rename' }).filter({ visible: true }).click()
+  await page.getByRole('button', { name: 'Rename', exact: true }).filter({ visible: true }).click()
   await expect(page.getByRole('textbox', { name: 'Workspace name' })).toBeFocused()
   await expectWorkspaces(page, ['Ready', 'Working'])
 })
@@ -290,6 +290,22 @@ test('a reload keeps all states', async ({ page, claude, claudes, second }) => {
   await expectStates(page, ['Ready', 'Needs your answer', 'Working'])
   await page.reload()
   await expectStates(page, ['Ready', 'Needs your answer', 'Working'])
+})
+
+test('shows the state of a session while the user changes its name', async ({ page, second }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const left = (selector: string) =>
+    page.locator('.sidebar-sessions').locator(selector).last().evaluate((element) => element.getBoundingClientRect().left)
+  const dot = await left('.state')
+  const name = await left('.sidebar-text')
+  await page.getByRole('button', { name: 'Rename Second' }).click()
+  await expect(page.getByRole('textbox', { name: 'Session name' })).toBeFocused()
+  await expect(page.locator('.sidebar-row:has(input)').getByRole('img', { name: 'Working' })).toBeVisible()
+  expect(await left('.state')).toBe(dot)
+  expect(await left('input')).toBe(name - 5)
+  second.answer('Hi')
+  await expect(page.locator('.sidebar-row:has(input)').getByRole('img')).toHaveCount(0)
+  expect(await left('input')).toBe(name - 5)
 })
 
 test('has the look of the design, aligned names, a tooltip and no motion when macOS reduces it', async ({ page, claude, claudes, second }) => {

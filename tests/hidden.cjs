@@ -15,3 +15,12 @@ app.on('browser-window-created', (_, window) => {
   window.setOpacity(0)
   window.setIgnoreMouseEvents(true)
 })
+
+// Each update of the screen can arrive late, as on a slow machine.
+const delay = Number(process.env.SCREEN_DELAY_MS)
+if (delay) {
+  app.on('web-contents-created', (_, contents) => {
+    const send = contents.send.bind(contents)
+    contents.send = (...args) => setTimeout(() => contents.isDestroyed() || send(...args), delay)
+  })
+}

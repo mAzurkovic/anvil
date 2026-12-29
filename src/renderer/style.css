@@ -157,6 +157,14 @@ main {
   outline: 0;
 }
 
+.sidebar .sidebar-sessions input {
+  margin: 4px 0 4px 23px;
+}
+
+.sidebar .sidebar-sessions .state + input {
+  margin-left: 3px;
+}
+
 .menu {
   position-area: bottom span-left;
   position-try-fallbacks: flip-block;
@@ -180,6 +188,23 @@ main {
 .menu button:hover,
 .menu button:focus-visible {
   background: #f4f4f5;
+}
+
+.colors {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 10px;
+}
+
+.menu .colors button {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 5px;
+}
+
+.menu .colors [aria-pressed='true'] {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #2b2e34;
 }
 
 .workspace {
@@ -247,6 +272,7 @@ main {
 }
 
 .close,
+.rename,
 .add,
 .options {
   flex: none;
@@ -270,6 +296,7 @@ main {
   stroke: currentColor;
   stroke-width: 1.5;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .sessions {

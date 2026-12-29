@@ -12,7 +12,7 @@ import {
 import { Action } from './Action'
 import { Approval } from './Approval'
 import { Markdown } from './Markdown'
-import { Sidebar } from './Sidebar'
+import { isRenaming, Sidebar } from './Sidebar'
 import { Tabs } from './Tabs'
 
 const REPLY_TIMEOUT_MS = 5000
@@ -344,7 +344,7 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    if (lastFront.current) focusPrompt()
+    if (lastFront.current && !isRenaming()) focusPrompt()
     lastFront.current = state?.front
   }, [state?.front])
 
