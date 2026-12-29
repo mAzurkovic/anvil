@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
 import { colors } from '../colors'
-import { StateDot } from './StateDot'
+import { showsDot, StateDot } from './StateDot'
 import { CloseSession, IconButton, SidebarButton } from './Tabs'
 
 export function isRenaming() {
@@ -14,57 +14,104 @@ export function Sidebar({ state, open, onHide, focusPrompt }: {
   focusPrompt: () => void
 }) {
   const list = useRef<HTMLElement>(null)
-  const firstClick = useRef<Node>(null)
+  const firstClick = useRef<Element>(null)
 
   useEffect(() => {
     list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [state.front, open])
 
+  function onClickCapture(event: MouseEvent) {
+    if (event.detail < 2) {
+      firstClick.current = event.target as Element
+    } else if (firstClick.current?.closest('.inbox-row')) {
+      event.preventDefault()
+      event.stopPropagation()
+      focusPrompt()
+    }
+  }
+
   return (
-    <nav
-      className="sidebar"
-      hidden={!open}
-      ref={list}
-      aria-label="Workspaces"
-      onClickCapture={({ detail, target }) => {
-        if (detail < 2) firstClick.current = target as Node
-      }}
-    >
-      <div className="sidebar-title">
-        <SidebarButton label="Hide sidebar" arrow="M11 6L9 8l2 2" onClick={onHide} />
-        <span className="sidebar-text">Workspaces</span>
-        <IconButton
-          className="add"
-          label="New workspace"
-          onClick={() => {
-            window.anvil.createWorkspace()
-            focusPrompt()
-          }}
-        >
-          <path d="M14 7V5.5a1 1 0 0 0-1-1H8L6.5 3H3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h5M12 9.5v5M9.5 12h5" />
-        </IconButton>
-        <IconButton
-          className="compose"
-          label="New session"
-          onClick={() => {
-            window.anvil.createSession()
-            focusPrompt()
-          }}
-        >
-          <path d="M8 2.5H4A1.5 1.5 0 0 0 2.5 4v8A1.5 1.5 0 0 0 4 13.5h8a1.5 1.5 0 0 0 1.5-1.5V8M6 10l.5-2.2 5.6-5.6a1.2 1.2 0 0 1 1.7 1.7L8.2 9.5z" />
-        </IconButton>
+    <div className="sidebar" hidden={!open} onClickCapture={onClickCapture}>
+      <nav className="workspaces" ref={list} aria-label="Workspaces">
+        <div className="sidebar-title">
+          <SidebarButton label="Hide sidebar" arrow="M11 6L9 8l2 2" onClick={onHide} />
+          <span className="sidebar-text">Workspaces</span>
+          <IconButton
+            className="add"
+            label="New workspace"
+            onClick={() => {
+              window.anvil.createWorkspace()
+              focusPrompt()
+            }}
+          >
+            <path d="M14 7V5.5a1 1 0 0 0-1-1H8L6.5 3H3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h5M12 9.5v5M9.5 12h5" />
+          </IconButton>
+          <IconButton
+            className="compose"
+            label="New session"
+            onClick={() => {
+              window.anvil.createSession()
+              focusPrompt()
+            }}
+          >
+            <path d="M8 2.5H4A1.5 1.5 0 0 0 2.5 4v8A1.5 1.5 0 0 0 4 13.5h8a1.5 1.5 0 0 0 1.5-1.5V8M6 10l.5-2.2 5.6-5.6a1.2 1.2 0 0 1 1.7 1.7L8.2 9.5z" />
+          </IconButton>
+        </div>
+        {state.workspaces.map((workspace) => (
+          <WorkspaceGroup
+            key={workspace.id}
+            workspace={workspace}
+            sessions={state.sessions.filter(({ workspaceId }) => workspaceId === workspace.id)}
+            front={state.front}
+            firstClick={firstClick}
+            focusPrompt={focusPrompt}
+          />
+        ))}
+      </nav>
+      <Inbox state={state} focusPrompt={focusPrompt} />
+    </div>
+  )
+}
+
+function Inbox({ state, focusPrompt }: { state: StateEvent; focusPrompt: () => void }) {
+  const rows = (['needs', 'ready'] as const).flatMap((wanted) =>
+    state.workspaces.flatMap((workspace) =>
+      state.sessions
+        .filter((session) => session.workspaceId === workspace.id && showsDot(session, wanted))
+        .map((session) => ({ session, workspace }))
+    )
+  )
+
+  return (
+    <div className="inbox">
+      <div className="inbox-title">
+        Inbox
+        {rows.length > 0 && <span className="inbox-count">{rows.length}</span>}
       </div>
-      {state.workspaces.map((workspace) => (
-        <WorkspaceGroup
-          key={workspace.id}
-          workspace={workspace}
-          sessions={state.sessions.filter(({ workspaceId }) => workspaceId === workspace.id)}
-          front={state.front}
-          firstClick={firstClick}
-          focusPrompt={focusPrompt}
-        />
-      ))}
-    </nav>
+      {rows.length > 0 ? (
+        <ul aria-label="Inbox">
+          {rows.map(({ session, workspace }) => (
+            <li key={session.id}>
+              <button
+                type="button"
+                className="inbox-row"
+                title={session.title}
+                onClick={() => {
+                  window.anvil.showSession(session.id)
+                  focusPrompt()
+                }}
+              >
+                <StateDot sessions={[session]} />
+                <span className="sidebar-text">{session.title}</span>
+                <span className="inbox-workspace">{workspace.name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="inbox-empty">Nothing is waiting for you</div>
+      )}
+    </div>
   )
 }
 

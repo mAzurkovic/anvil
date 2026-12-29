@@ -29,12 +29,82 @@ main {
 
 .sidebar {
   grid-row: 2;
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
   width: 296px;
-  padding: 14px 10px;
   border-right: 1px solid #e4e4e7;
   background: #f8f9f9;
+}
+
+.sidebar[hidden] {
+  display: none;
+}
+
+.workspaces {
+  flex: 1;
+  padding: 14px 10px;
   overflow-y: auto;
+}
+
+.inbox {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-height: 50%;
+  padding: 10px;
+  border-top: 1px solid #e4e4e7;
+}
+
+.inbox-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  height: 26px;
+  padding: 0 8px;
+  font-weight: 600;
+}
+
+.inbox-count {
+  color: #2563eb;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.inbox ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.inbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 10px;
+  text-align: left;
+}
+
+.inbox-workspace {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  color: #5b6570;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inbox-empty {
+  padding: 0 8px;
+  line-height: 32px;
+  color: #5b6570;
 }
 
 .sidebar-title,
@@ -639,6 +709,8 @@ details[open] > summary::before,
 
 code,
 .count,
+.inbox-count,
+.inbox-workspace,
 .action,
 .action-box,
 .group,

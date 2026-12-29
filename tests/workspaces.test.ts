@@ -79,7 +79,7 @@ test('starts with one workspace, and its first prompt gives it the name of the f
   await expect(names(page)).toHaveText(['New workspace'])
   await expect(sessionNames(page)).toHaveText(['New session'])
   await expect(page.getByRole('button', { name: 'Select a folder' })).toBeVisible()
-  expect((await sidebar(page).boundingBox())!.width).toBe(296)
+  expect((await page.locator('.sidebar').boundingBox())!.width).toBe(296)
   await chooseInFolderWindow(anvil, [folder])
   await page.getByRole('button', { name: 'Select a folder' }).click()
   await expect(page.getByRole('button', { name: folder })).toBeVisible()
@@ -531,7 +531,7 @@ test('the menu closes with Escape and with a click outside', async ({ page }) =>
 })
 
 test('the menu opens above a button at the bottom edge, so a double click closes no workspace', async ({ anvil, page, claudes, folder }) => {
-  await page.setViewportSize({ width: 1000, height: 250 })
+  await page.setViewportSize({ width: 1000, height: 300 })
   for (const name of ['a', 'b']) await startIn(anvil, page, claudes, join(folder, name), name)
   await addWorkspace(page).click()
   await expect(names(page)).toHaveText(['a', 'b', 'New workspace'])
@@ -600,7 +600,7 @@ test.describe('close', () => {
       for (const name of hidden) await arrow(page, name).click()
       await sessionNames(page).first().click()
       await expect(frontTab(page)).toHaveText('Hello')
-      await page.locator('.sidebar').evaluate((sidebar) => sidebar.scrollTo(0, 0))
+      await sidebar(page).evaluate((element) => element.scrollTo(0, 0))
       await page.getByRole('button', { name: 'Options for b', exact: true }).click()
       const { x, y, width, height } = (await page
         .getByRole('button', { name: 'Close', exact: true })
