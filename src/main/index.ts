@@ -334,7 +334,8 @@ app.whenReady().then(() => {
   function reportModel(session: OpenSession, model: string) {
     const switched = session.reportedModel !== null && session.reportedModel !== model
     session.reportedModel = model
-    if (session.model && switched) session.model = listedModel(session)?.value ?? model
+    const listed = listedModel(session)?.value
+    if (session.model && (switched || listed)) session.model = listed ?? model
   }
 
   function reportMode(session: OpenSession, mode: string) {

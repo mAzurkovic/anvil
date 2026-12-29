@@ -203,6 +203,27 @@ test('each session keeps its own options after a restart', async ({
   expect(startedWith(claude.starts[2].args)).toEqual(['sonnet', 'high', 'plan'])
 })
 
+test('a model typed in the chat after a selection stays after a restart', async ({
+  launch, claude, folder
+}) => {
+  let anvil = await launch()
+  let page = await anvil.firstWindow()
+  await startConversation(anvil, page, claude, folder)
+  await selectModel(page, 'Sonnet 5.6')
+  await expectOptions(page, 'Sonnet 5.6, Default effort', 'Ask')
+  claude.answer('Hi')
+  await sendPrompt(page, claude, '/model opus')
+  claude.begin('claude-opus-5-6')
+  await expectOptions(page, 'Opus 5.6, Default effort', 'Ask')
+  await anvil.close()
+
+  anvil = await launch()
+  page = await anvil.firstWindow()
+  await expectOptions(page, 'Opus 5.6, Default effort', 'Ask')
+  await sendPrompt(page, claude, 'Again')
+  expect(startedWith(claude.starts[1].args)).toEqual(['opus', undefined, undefined])
+})
+
 test('a session saved before the options shows default until the next prompt', async ({
   launch, claude, folder, dataFolder
 }) => {
