@@ -390,6 +390,10 @@ h1 {
   background: #1f8a5b padding-box;
 }
 
+.ready-dot {
+  animation: pulse 2s ease-in-out;
+}
+
 .needs-dot {
   background-color: #2563eb;
   animation: blink 1.2s ease-in-out infinite;
@@ -404,6 +408,12 @@ h1 {
 @keyframes blink {
   50% {
     opacity: 0.15;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    transform: scale(1.8);
   }
 }
 

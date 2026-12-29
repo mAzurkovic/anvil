@@ -303,7 +303,8 @@ test('has the look of the design, aligned names, a tooltip and no motion when ma
     rows(page).getByRole('img', { name })
   )
   await expect(ready).toHaveCSS('background-color', 'rgb(31, 138, 91)')
-  await expect(ready).toHaveCSS('animation-name', 'none')
+  await expect(ready).toHaveCSS('animation-name', 'pulse')
+  await expect(ready).toHaveCSS('animation-iteration-count', '1')
   await expect(needs).toHaveCSS('background-color', 'rgb(37, 99, 235)')
   await expect(needs).toHaveCSS('animation-name', 'blink')
   await expect(working).toHaveCSS('border-top-color', 'rgb(37, 99, 235)')
@@ -322,6 +323,7 @@ test('has the look of the design, aligned names, a tooltip and no motion when ma
   expect(gaps).toEqual([27, 27, 27, 10])
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(ready).toHaveCSS('animation-name', 'none')
   await expect(needs).toHaveCSS('animation-name', 'none')
   await expect(working).toHaveCSS('animation-name', 'none')
   await expect(needs).toBeVisible()
