@@ -96,8 +96,8 @@ function Inbox({ state, focusPrompt }: { state: StateEvent; focusPrompt: () => v
                 type="button"
                 className="inbox-row"
                 title={session.title}
-                onClick={() => {
-                  window.anvil.showSession(session.id)
+                onClick={({ detail }) => {
+                  if (detail < 2) window.anvil.showSession(session.id)
                   focusPrompt()
                 }}
               >

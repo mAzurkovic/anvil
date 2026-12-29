@@ -1,7 +1,6 @@
-import type { ElectronApplication, Page } from '@playwright/test'
-import { mkdir } from 'node:fs/promises'
+import type { Page } from '@playwright/test'
 import { basename, join } from 'node:path'
-import { chooseInFolderWindow, expect, FakeClaude, sendPrompt, startConversation, test } from './anvil'
+import { expect, FakeClaude, startConversation, startIn, startNext, test } from './anvil'
 
 const inbox = (page: Page) => page.getByRole('list', { name: 'Inbox' })
 const entries = (page: Page) => inbox(page).getByRole('button')
@@ -28,30 +27,6 @@ async function expectInbox(page: Page, expected: string[]) {
   if (expected.length) await expect(count(page)).toHaveText(String(expected.length))
   else await expect(count(page)).toHaveCount(0)
   await expect(empty(page)).toBeVisible({ visible: !expected.length })
-}
-
-async function startNext(page: Page, claudes: FakeClaude[], text: string) {
-  const claude = new FakeClaude(`conversation-${claudes.length + 1}`)
-  claudes.push(claude)
-  await page.keyboard.press('Meta+t')
-  await expect(front(page)).toHaveText('New session')
-  await sendPrompt(page, claude, text)
-  claude.begin()
-  return claude
-}
-
-async function startIn(anvil: ElectronApplication, page: Page, claudes: FakeClaude[], folder: string, text: string) {
-  await mkdir(folder)
-  await page.getByRole('button', { name: 'New workspace', exact: true }).first().click()
-  await expect(titles(page)).toHaveText(['New session'])
-  await chooseInFolderWindow(anvil, [folder])
-  await page.locator('button.folder').filter({ visible: true }).click()
-  await expect(page.getByRole('button', { name: folder })).toBeVisible()
-  const claude = new FakeClaude(`conversation-${claudes.length + 1}`)
-  claudes.push(claude)
-  await sendPrompt(page, claude, text)
-  claude.begin()
-  return claude
 }
 
 function askToRun(claude: FakeClaude) {
@@ -153,6 +128,32 @@ test.describe('sessions in two workspaces', () => {
     await page.waitForTimeout(200)
     await expect(front(page)).toHaveText('Second')
     await expect(entries(page)).toHaveCount(2)
+    await expect(message(page)).toBeFocused()
+  })
+
+  test('do not open with the second click of a double click on "Close" in a menu', async ({ page }) => {
+    await workspaces(page).getByText('Hello').click()
+    await expect(front(page)).toHaveText('Hello')
+    second.answer('Hi')
+    await expectInbox(page, [`Ready | Second | ${home}`])
+    await page.getByRole('button', { name: 'Options for api' }).click()
+    const close = page.locator('.menu:popover-open').getByRole('button', { name: 'Close' })
+    const { y: top } = (await close.boundingBox())!
+    await page.setViewportSize({ width: 1000, height: Math.round(top) + 40 })
+    const { x, y, width, height } = (await close.boundingBox())!
+    const point = { x: x + width / 2, y: y + height / 2 }
+    await page.mouse.click(point.x, point.y)
+    await expect(arrows(page)).toHaveCount(1)
+    const under = await page.evaluate(
+      ({ x, y }) => document.elementFromPoint(x, y)?.closest('.inbox-row')?.getAttribute('title'),
+      point
+    )
+    expect(under).toBe('Second')
+    await page.mouse.down({ clickCount: 2 })
+    await page.mouse.up({ clickCount: 2 })
+    await page.waitForTimeout(200)
+    await expect(front(page)).toHaveText('Hello')
+    await expect(entries(page)).toHaveCount(1)
     await expect(message(page)).toBeFocused()
   })
 

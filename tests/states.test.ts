@@ -8,6 +8,7 @@ import {
   isRunning,
   sendPrompt,
   startConversation,
+  startNext,
   test as base
 } from './anvil'
 
@@ -40,16 +41,6 @@ async function expectStates(page: Page, states: (string | null)[]) {
 
 async function expectWorkspaces(page: Page, states: (string | null)[]) {
   await expect.poll(() => statesOf(workspaceRows(page))).toEqual(states)
-}
-
-async function startNext(page: Page, claudes: FakeClaude[], text: string) {
-  const claude = new FakeClaude(`conversation-${claudes.length + 1}`)
-  claudes.push(claude)
-  await page.keyboard.press('Meta+t')
-  await expect(front(page)).toHaveText('New session')
-  await sendPrompt(page, claude, text)
-  claude.begin()
-  return claude
 }
 
 async function open(page: Page, title: string) {

@@ -1,13 +1,15 @@
 import { _electron, expect, test as base, type ElectronApplication, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { createServer, type AddressInfo, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 
 export { expect }
+
+const frontTitle = (page: Page) => page.locator('.tab-name[aria-current="true"] .tab-title')
 
 export const hiddenArgs = ['-r', join(__dirname, 'hidden.cjs'), '.']
 
@@ -244,7 +246,7 @@ export async function sendPrompt(page: Page, claude: FakeClaude, text: string) {
   await message.fill(text)
   await message.press('Enter')
   await expect.poll(() => claude.prompts.length).toBe(count + 1)
-  await expect(page.locator('.tab-name[aria-current="true"] .tab-title')).not.toHaveText('New session')
+  await expect(frontTitle(page)).not.toHaveText('New session')
 }
 
 export async function startConversation(
@@ -256,4 +258,34 @@ export async function startConversation(
   await selectFolder(anvil, page, folder)
   await sendPrompt(page, claude, 'Hello')
   claude.begin()
+}
+
+export async function startNext(page: Page, claudes: FakeClaude[], text: string) {
+  const claude = new FakeClaude(`conversation-${claudes.length + 1}`)
+  claudes.push(claude)
+  await page.keyboard.press('Meta+t')
+  await expect(frontTitle(page)).toHaveText('New session')
+  await sendPrompt(page, claude, text)
+  claude.begin()
+  return claude
+}
+
+export async function startIn(
+  anvil: ElectronApplication,
+  page: Page,
+  claudes: FakeClaude[],
+  folder: string,
+  text: string
+) {
+  await mkdir(folder, { recursive: true })
+  await page.locator('.sidebar .add').click()
+  await expect(page.locator('.tab-title')).toHaveText(['New session'])
+  const claude = new FakeClaude(`conversation-${claudes.length + 1}`)
+  claudes.push(claude)
+  await chooseInFolderWindow(anvil, [folder])
+  await page.locator('button.folder').filter({ visible: true }).click()
+  await expect(page.getByRole('button', { name: folder })).toBeVisible()
+  await sendPrompt(page, claude, text)
+  claude.begin()
+  return claude
 }
