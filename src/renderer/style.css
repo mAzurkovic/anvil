@@ -1127,8 +1127,94 @@ code {
   stroke-linejoin: round;
 }
 
-.folder {
+.below-prompt {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
   margin-top: 6px;
+}
+
+.session-options {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  color: #5b6570;
+  font-size: 12px;
+}
+
+.session-options label {
+  display: flex;
+  align-items: center;
+}
+
+.session-options select {
+  field-sizing: content;
+  border: 0;
+  border-radius: 7px;
+  padding: 6px 2px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.session-options button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.session-options > button {
+  border-radius: 7px;
+  padding: 6px;
+}
+
+.session-options > button:hover,
+.session-options > button:focus-visible,
+.session-options select:hover,
+.session-options select:focus-visible {
+  background: #f4f4f5;
+}
+
+.session-options b {
+  color: #2b2e34;
+  font-weight: 500;
+}
+
+.session-options svg {
+  margin-left: 6px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+
+.session-options .menu {
+  width: 230px;
+}
+
+.session-options .above {
+  position-area: top span-left;
+}
+
+.session-options .menu button {
+  display: flex;
+  justify-content: space-between;
+}
+
+.session-options .menu [aria-pressed='true']::after {
+  content: '✓' / '';
+  color: #2563eb;
+}
+
+.session-options .effort {
+  justify-content: space-between;
+  margin-top: 4px;
+  border-top: 1px solid #e3e6e9;
+  padding: 4px 6px 0 10px;
+}
+
+.folder {
   padding: 6px;
   border: 0;
   background: transparent;

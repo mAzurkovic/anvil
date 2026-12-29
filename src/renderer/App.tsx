@@ -13,6 +13,7 @@ import {
 import { Action } from './Action'
 import { Approval } from './Approval'
 import { Markdown } from './Markdown'
+import { Options } from './Options'
 import { Resizer, useSidebarWidth } from './Resizer'
 import { Search } from './Search'
 import { isRenaming, Sidebar } from './Sidebar'
@@ -194,8 +195,9 @@ function Chat({ sessionId, items, working }: {
   )
 }
 
-function PromptBox({ session, promptRef }: {
+function PromptBox({ session, models, promptRef }: {
   session: Session
+  models: Model[]
   promptRef?: RefObject<HTMLTextAreaElement | null>
 }) {
   const [text, setText] = useState('')
@@ -292,26 +294,37 @@ function PromptBox({ session, promptRef }: {
           </svg>
         </button>
       </div>
-      {session.state === 'new' ? (
-        <button
-          type="button"
-          className={session.folder ? 'folder path' : 'folder'}
-          onClick={() => window.anvil.selectFolder(session.id)}
-        >
-          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16">
-            <path d="M2 13V3.5h4.5L8 5.5h6V13z" />
-          </svg>
-          {session.folder ?? 'Select a folder'}
-        </button>
-      ) : (
-        <div className="folder path">{session.folder}</div>
-      )}
+      <div className="below-prompt">
+        {session.state === 'new' ? (
+          <button
+            type="button"
+            className={session.folder ? 'folder path' : 'folder'}
+            onClick={() => window.anvil.selectFolder(session.id)}
+          >
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16">
+              <path d="M2 13V3.5h4.5L8 5.5h6V13z" />
+            </svg>
+            {session.folder ?? 'Select a folder'}
+          </button>
+        ) : (
+          <div className="folder path">{session.folder}</div>
+        )}
+        <Options session={session} models={models} />
+      </div>
     </div>
   )
 }
 
-const SessionView = memo(function SessionView({ session, items, front, pointed, frontPrompt }: {
+const SessionView = memo(function SessionView({
+  session,
+  models,
+  items,
+  front,
+  pointed,
+  frontPrompt
+}: {
   session: Session
+  models: Model[]
   items: Item[]
   front: boolean
   pointed: boolean
@@ -329,7 +342,7 @@ const SessionView = memo(function SessionView({ session, items, front, pointed, 
           <Chat sessionId={session.id} items={items} working={session.state === 'working'} />
         )
       )}
-      <PromptBox session={session} promptRef={front ? frontPrompt : undefined} />
+      <PromptBox session={session} models={models} promptRef={front ? frontPrompt : undefined} />
     </div>
   )
 })
@@ -466,6 +479,7 @@ export function App() {
             <SessionView
               key={session.id}
               session={session}
+              models={state.models}
               items={items.get(session.id) ?? noItems}
               front={session.id === state.front}
               pointed={session.id === pointedId}

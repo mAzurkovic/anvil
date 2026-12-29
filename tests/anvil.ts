@@ -13,11 +13,39 @@ const frontTitle = (page: Page) => page.locator('.tab-name[aria-current="true"] 
 
 export const hiddenArgs = ['-r', join(__dirname, 'hidden.cjs'), '.']
 
+const levels = ['low', 'medium', 'high']
+
+export const offeredModels = [
+  {
+    value: 'default',
+    resolvedModel: 'claude-opus-5-6',
+    displayName: 'Default (recommended)',
+    supportedEffortLevels: [...levels, 'max'],
+    supportsAutoMode: true
+  },
+  {
+    value: 'opus',
+    resolvedModel: 'claude-opus-5-6',
+    displayName: 'Opus 5.6',
+    supportedEffortLevels: [...levels, 'max'],
+    supportsAutoMode: true
+  },
+  {
+    value: 'sonnet',
+    resolvedModel: 'claude-sonnet-5-6',
+    displayName: 'Sonnet 5.6',
+    supportedEffortLevels: levels
+  },
+  { value: 'haiku', resolvedModel: 'claude-haiku-5-5', displayName: 'Haiku 5.5' }
+]
+
 export class FakeClaude {
   starts: { pid: number; args: string[]; cwd: string; variables: string[] }[] = []
   prompts: { pid: number; text: string }[] = []
   answers: { id: string; behavior: string; message?: string }[] = []
   promptsBeforeStop: number[] = []
+  changes: object[] = []
+  refusal?: string
   initialize?: { promptSuggestions?: boolean }
   private unread: string[] = []
   private socket?: Socket
@@ -35,7 +63,11 @@ export class FakeClaude {
       } else if (message.type === 'control_request') {
         if (message.request.subtype === 'initialize') this.initialize = message.request
         if (message.request.subtype === 'interrupt') this.promptsBeforeStop.push(this.prompts.length)
-        this.reply(message.request_id)
+        const { subtype, model, mode, settings } = message.request
+        if (subtype === 'set_model') this.changes.push({ model })
+        if (subtype === 'set_permission_mode') this.changes.push({ mode })
+        if (subtype === 'apply_flag_settings') this.changes.push(settings)
+        this.reply(message.request_id, subtype !== 'initialize' ? this.refusal : undefined)
       } else if (message.type === 'control_response') {
         const { request_id, response } = message.response
         this.answers.push({ id: request_id, behavior: response.behavior, message: response.message })
@@ -46,8 +78,8 @@ export class FakeClaude {
     })
   }
 
-  private reply(request_id: string) {
-    const response = { subtype: 'success', request_id, response: { commands: [], models: [] } }
+  private reply(request_id: string, error?: string) {
+    const response = error ? { subtype: 'error', request_id, error } : { subtype: 'success', request_id, response: { commands: [], models: [] } }
     this.write({ type: 'control_response', response })
   }
 
@@ -59,8 +91,13 @@ export class FakeClaude {
     this.write({ uuid: randomUUID(), session_id: this.conversation, parent_tool_use_id: null, ...message })
   }
 
-  begin() {
-    this.send({ type: 'system', subtype: 'init', cwd: this.starts.at(-1)!.cwd })
+  begin(model = 'claude-opus-5-6', permissionMode = 'default') {
+    const { cwd } = this.starts.at(-1)!
+    this.send({ type: 'system', subtype: 'init', cwd, model, permissionMode })
+  }
+
+  changeMode(permissionMode: string) {
+    this.send({ type: 'system', subtype: 'status', status: null, permissionMode })
   }
 
   openText() {
@@ -173,6 +210,7 @@ export const test = base.extend<{
   claudes: FakeClaude[]
   claude: FakeClaude
   claudePort: number
+  models: object[] | null
   folder: string
   dataFolder: string
   launch: () => Promise<ElectronApplication>
@@ -192,6 +230,7 @@ export const test = base.extend<{
     for (const claude of claudes) claude.close()
     server.close()
   },
+  models: [offeredModels, { option: true }],
   folder: async ({}, use) => {
     const folder = await realpath(await mkdtemp(join(tmpdir(), 'anvil-')))
     await use(folder)
@@ -202,7 +241,7 @@ export const test = base.extend<{
     await use(folder)
     await rm(folder, { recursive: true, maxRetries: 5 })
   },
-  launch: async ({ claudePort, dataFolder }, use) => {
+  launch: async ({ claudePort, dataFolder, models }, use) => {
     const launched: ElectronApplication[] = []
     await use(async () => {
       const anvil = await _electron.launch({
@@ -210,7 +249,8 @@ export const test = base.extend<{
         env: {
           ...(process.env as Record<string, string>),
           ANVIL_CLAUDE_PATH: join(__dirname, 'fake-claude.mjs'),
-          FAKE_CLAUDE_PORT: String(claudePort)
+          FAKE_CLAUDE_PORT: String(claudePort),
+          FAKE_CLAUDE_MODELS: JSON.stringify(models)
         }
       })
       launched.push(anvil)

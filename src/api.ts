@@ -39,6 +39,23 @@ interface Workspace {
   front: string
 }
 
+interface Model {
+  value: string
+  name: string
+}
+
+interface Options {
+  model: string | null
+  effort: string | null
+  mode: string | null
+}
+
+interface ShownOptions extends Options {
+  modelName: string | null
+  efforts: string[] | null
+  auto: boolean
+}
+
 interface Session {
   id: string
   workspaceId: string
@@ -49,12 +66,14 @@ interface Session {
   updatedAt: number | null
   question: string | null
   suggestion: string | null
+  options: ShownOptions
 }
 
 interface StateEvent {
   type: 'state'
   workspaces: Workspace[]
   sessions: Session[]
+  models: Model[]
   front: string
   saveError: string | null
 }
@@ -84,6 +103,7 @@ interface AnvilApi {
   showSession(sessionId: string): Promise<void>
   closeSession(sessionId?: string): Promise<void>
   selectFolder(sessionId: string): Promise<void>
+  setOptions(sessionId: string, patch: Partial<Options>): Promise<void>
   loadItems(sessionId: string): Promise<Item[]>
   send(sessionId: string, text: string): Promise<void>
   answer(sessionId: string, itemId: string, allow: boolean): Promise<void>

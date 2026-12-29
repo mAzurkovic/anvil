@@ -1,6 +1,8 @@
 import {
   query,
   type CanUseTool,
+  type EffortLevel,
+  type PermissionMode,
   type PermissionResult,
   type Query,
   type SDKMessage,
@@ -13,7 +15,8 @@ import { createApproval } from './approvals'
 import type { Terminal } from './terminal'
 
 export type AgentEvent =
-  | { type: 'started'; resumeId: string }
+  | { type: 'started'; resumeId: string; model: string; mode: string }
+  | { type: 'mode'; mode: string }
   | { type: 'item'; item: Item }
   | { type: 'turnEnd'; more: boolean }
   | { type: 'suggestion'; text: string }
@@ -27,12 +30,39 @@ const responses: Record<'allow' | 'deny' | 'closed', PermissionResult> = {
   closed: { behavior: 'deny', message: 'The request closed before the user answered.' }
 }
 
+export async function loadModels(cwd: string, terminal?: Promise<Terminal>) {
+  const found = await terminal
+  if (found && !found.claude) return []
+  const messages = query({
+    prompt: new PassThrough({ objectMode: true }),
+    options: {
+      cwd,
+      persistSession: false,
+      strictMcpConfig: true,
+      settings: { disableAllHooks: true },
+      env: found?.env,
+      pathToClaudeCodeExecutable: found ? found.claude : process.env.ANVIL_CLAUDE_PATH
+    }
+  })
+  try {
+    return await messages.supportedModels()
+  } finally {
+    messages.close()
+  }
+}
+
 export function start(
   {
     folder,
     resumeId,
+    options,
     terminal
-  }: { folder: string; resumeId: string | null; terminal?: Promise<Terminal> },
+  }: {
+    folder: string
+    resumeId: string | null
+    options: Options
+    terminal?: Promise<Terminal>
+  },
   onEvent: (event: AgentEvent) => void
 ) {
   const prompts = new PassThrough({ objectMode: true })
@@ -111,7 +141,14 @@ export function start(
   function handle(message: SDKMessage) {
     if (message.type === 'system' && message.subtype === 'init') {
       root ??= message.cwd
-      onEvent({ type: 'started', resumeId: message.session_id })
+      onEvent({
+        type: 'started',
+        resumeId: message.session_id,
+        model: message.model,
+        mode: message.permissionMode
+      })
+    } else if (message.type === 'system' && message.subtype === 'status') {
+      if (message.permissionMode) onEvent({ type: 'mode', mode: message.permissionMode })
     } else if (
       message.type === 'system' &&
       message.subtype === 'informational' &&
@@ -177,6 +214,9 @@ export function start(
         options: {
           cwd: folder,
           resume: resumeId ?? undefined,
+          model: options.model ?? undefined,
+          effort: (options.effort as EffortLevel | null) ?? undefined,
+          permissionMode: (options.mode as PermissionMode | null) ?? undefined,
           disallowedTools: ['AskUserQuestion'],
           canUseTool,
           includePartialMessages: true,
@@ -214,6 +254,16 @@ export function start(
     },
     answer(itemId: string, allow: boolean) {
       settle(itemId, allow ? 'allow' : 'deny')
+    },
+    async change({ model, effort, mode }: Partial<Options>): Promise<Partial<Options>> {
+      if (!messages) return {}
+      if (model !== undefined) await messages.setModel(model ?? undefined)
+      if (effort !== undefined) {
+        await messages.applyFlagSettings({ effortLevel: effort as EffortLevel | null })
+      }
+      if (!mode) return {}
+      const inEffect = await messages.setPermissionMode(mode as PermissionMode)
+      return { mode: inEffect?.mode ?? mode }
     },
     stop() {
       if (messages) {
