@@ -581,6 +581,7 @@ test.describe('close', () => {
       for (const name of hidden) await arrow(page, name).click()
       await sessionNames(page).first().click()
       await expect(frontTab(page)).toHaveText('Hello')
+      await page.locator('.sidebar').evaluate((sidebar) => sidebar.scrollTo(0, 0))
       await page.getByRole('button', { name: 'Options for b', exact: true }).click()
       const { x, y, width, height } = (await page
         .getByRole('button', { name: 'Close', exact: true })
