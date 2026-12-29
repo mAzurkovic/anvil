@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
   type RefObject
 } from 'react'
 import { Action } from './Action'
@@ -91,6 +92,7 @@ function groupTitle(actions: ToolItem[]) {
 function Message({ item }: { item: TextItem }) {
   if (item.kind === 'user') return <div className="prompt">{item.text}</div>
   if (item.kind === 'notice') return <div className="notice" role="alert">{item.text}</div>
+  if (item.kind === 'info') return <div className="info">{item.text}</div>
   return <div className="answer"><Markdown text={item.text} /></div>
 }
 
@@ -195,7 +197,8 @@ function PromptBox({ session, promptRef }: {
 }) {
   const [text, setText] = useState('')
   const empty = text.trim() === ''
-  const canSend = session.folder !== null && !empty
+  const { question } = session
+  const canSend = session.folder !== null && question === null && !empty
   const canStop = session.state === 'working' && empty
 
   function send() {
@@ -210,15 +213,35 @@ function PromptBox({ session, promptRef }: {
     send()
   }
 
+  function answer(event: MouseEvent, start: boolean) {
+    if (event.detail > 1) return
+    if (!start) setText(empty ? question! : `${question}\n\n${text}`)
+    window.anvil.answerQuestion(session.id, start)
+    promptRef?.current?.focus()
+  }
+
   return (
     <div className="prompt-area">
+      {question !== null && (
+        <section className="approval question" aria-label="Start a new conversation?">
+          Claude Code cannot continue this conversation. A new conversation does not remember the
+          earlier messages.
+          <div className="approval-buttons">
+            <button type="button" className="allow" onClick={(event) => answer(event, true)}>
+              Start new conversation
+            </button>
+            <button type="button" onClick={(event) => answer(event, false)}>Cancel</button>
+          </div>
+        </section>
+      )}
       <div className="prompt-box">
         <textarea
           ref={promptRef}
           aria-label="Message"
           rows={3}
           placeholder={session.state === 'new' ? 'Describe a task or ask a question' : 'Reply'}
-          value={text}
+          value={question ?? text}
+          readOnly={question !== null}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKeyDown}
         />
@@ -262,12 +285,17 @@ const SessionView = memo(function SessionView({ session, items, front, frontProm
   front: boolean
   frontPrompt: RefObject<HTMLTextAreaElement | null>
 }) {
+  const shown = useRef(front)
+  if (front) shown.current = true
+
   return (
     <div className={session.state === 'new' ? 'session first-screen' : 'session'} hidden={!front}>
       {session.state === 'new' ? (
         <h1>What should we work on?</h1>
       ) : (
-        <Chat sessionId={session.id} items={items} working={session.state === 'working'} />
+        shown.current && (
+          <Chat sessionId={session.id} items={items} working={session.state === 'working'} />
+        )
       )}
       <PromptBox session={session} promptRef={front ? frontPrompt : undefined} />
     </div>
@@ -286,11 +314,15 @@ export function App() {
   }
 
   useEffect(() => {
+    const replaced = new Set<string>()
     window.anvil.onEvent((event) => {
       if (event.type === 'state') {
         const open = new Set(event.sessions.map(({ id }) => id))
         setState(event)
         setItems((current) => new Map([...current].filter(([id]) => open.has(id))))
+      } else if (event.type === 'items') {
+        replaced.add(event.sessionId)
+        setItems((current) => new Map(current).set(event.sessionId, event.items))
       } else {
         const { sessionId, item } = event
         setItems((current) =>
@@ -304,7 +336,7 @@ export function App() {
       setItems((current) => {
         const merged = new Map(current)
         for (const [id, older] of loaded.items) {
-          merged.set(id, mergeItems(older, current.get(id) ?? []))
+          if (!replaced.has(id)) merged.set(id, mergeItems(older, current.get(id) ?? []))
         }
         return merged
       })
@@ -347,6 +379,11 @@ export function App() {
 
   return (
     <main>
+      {state.saveError && (
+        <div className="notice save-error" role="alert">
+          Anvil cannot save your chats: {state.saveError}. New messages can be lost when Anvil quits.
+        </div>
+      )}
       <Sidebar state={state} focusPrompt={focusPrompt} />
       <div className="workspace">
         <Tabs sessions={frontSessions(state)} front={state.front} onClick={focusPrompt} />

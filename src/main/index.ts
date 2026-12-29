@@ -4,6 +4,7 @@ import { homedir, userInfo } from 'node:os'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { start, type AgentEvent } from './claude'
+import { openStorage, type SavedSession, type SavedWorkspace } from './storage'
 import { readTerminal } from './terminal'
 
 if (app.isPackaged && !app.requestSingleInstanceLock()) app.exit()
@@ -23,31 +24,23 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'anvil', privileges: { standard: true, secure: true } }
 ])
 
-interface OpenWorkspace {
-  id: string
-  name: string | null
-  color: string
-  folder: string | null
-  front: string
-}
-
-interface OpenSession extends Session {
+interface OpenSession extends Session, SavedSession {
   items: Map<string, Item>
   agent: ReturnType<typeof start> | null
-  resumeId?: string
 }
 
 const colors = ['#0f7a74', '#4a57c4', '#a03a7e', '#6a761b', '#1f6fb2']
-const workspaces = new Map<string, OpenWorkspace>()
+const workspaces = new Map<string, SavedWorkspace>()
 const sessions = new Map<string, OpenSession>()
-let front: OpenWorkspace = addWorkspace(null)
+let front: SavedWorkspace
+let saveError: string | null = null
 
 function addWorkspace(folder: string | null) {
   const id = randomUUID()
   const uses = (color: string) =>
     [...workspaces.values()].filter((workspace) => workspace.color === color).length
   const [color] = colors.toSorted((a, b) => uses(a) - uses(b))
-  const workspace: OpenWorkspace = {
+  const workspace: SavedWorkspace = {
     id,
     name: null,
     color,
@@ -66,13 +59,15 @@ function addSession(workspaceId: string, folder: string | null) {
     title: 'New session',
     folder,
     state: 'new',
+    question: null,
+    resumeId: null,
     items: new Map(),
     agent: null
   })
   return id
 }
 
-function sessionsOf(workspace: OpenWorkspace) {
+function sessionsOf(workspace: SavedWorkspace) {
   return [...sessions.values()].filter(({ workspaceId }) => workspaceId === workspace.id)
 }
 
@@ -81,7 +76,7 @@ function neighbor<T>(list: T[], item: T): T | undefined {
   return list[index + 1] ?? list[index - 1]
 }
 
-function nameOf({ name, folder }: OpenWorkspace) {
+function nameOf({ name, folder }: SavedWorkspace) {
   if (name) return name
   return folder ? basename(folder) || folder : 'New workspace'
 }
@@ -100,18 +95,54 @@ function stateEvent(): StateEvent {
       color: workspace.color,
       front: workspace.front
     })),
-    sessions: [...sessions.values()].map(({ id, workspaceId, title, folder, state }) => ({
+    sessions: [...sessions.values()].map(({ id, workspaceId, title, folder, state, question }) => ({
       id,
       workspaceId,
       title,
       folder: shortFolder(folder),
-      state
+      state,
+      question
     })),
-    front: front.front
+    front: front.front,
+    saveError
+  }
+}
+
+function openSavedData() {
+  const file = join(app.getPath('userData'), app.isPackaged ? 'anvil.db' : 'anvil-dev.db')
+  try {
+    const storage = openStorage(file)
+    const saved = storage.load()
+    for (const { inFront, ...workspace } of saved.workspaces) {
+      workspaces.set(workspace.id, workspace)
+      if (inFront) front = workspace
+    }
+    for (const session of saved.sessions) {
+      sessions.set(session.id, {
+        ...session,
+        state: 'new',
+        question: null,
+        items: new Map(),
+        agent: null
+      })
+    }
+    for (const { sessionId, item } of saved.items) {
+      const session = sessions.get(sessionId)
+      if (!session) continue
+      session.items.set(item.id, item)
+      session.state = 'ready'
+    }
+    front ??= addWorkspace(null)
+    return storage
+  } catch (error) {
+    dialog.showErrorBox('Anvil cannot read its saved data', `${(error as Error).message}\n\n${file}`)
   }
 }
 
 app.whenReady().then(() => {
+  const storage = openSavedData()
+  if (!storage) return app.exit()
+
   protocol.handle('anvil', (request) => {
     const file = join(__dirname, '../renderer', new URL(request.url).pathname)
     return net.fetch(pathToFileURL(file).href)
@@ -143,34 +174,91 @@ app.whenReady().then(() => {
   app.on('second-instance', showWindow)
   app.on('activate', showWindow)
 
-  function emit(event: StateEvent | ItemEvent) {
+  app.on('will-quit', () => {
+    for (const session of sessions.values()) {
+      if (session.state !== 'working') continue
+      closeOpenItems(session)
+      setItem(session, { id: randomUUID(), kind: 'info', text: 'Anvil quit before Claude finished.' })
+    }
+    if (saveError) {
+      const items = [...sessions.values()].flatMap(({ id, items }) =>
+        [...items.values()].map((item) => ({ sessionId: id, item }))
+      )
+      save(() => storage.saveState(workspaces.values(), sessions.values(), front, items))
+    }
+    storage.close()
+  })
+
+  function emit(event: AnvilEvent) {
     if (!window.isDestroyed()) window.webContents.send('event', event)
+  }
+
+  function save(write: () => void) {
+    try {
+      write()
+    } catch (error) {
+      console.error(error)
+      if (saveError) return
+      saveError = (error as Error).message
+      emit(stateEvent())
+    }
+  }
+
+  function changed() {
+    save(() => storage!.saveState(workspaces.values(), sessions.values(), front))
+    emit(stateEvent())
   }
 
   function setItem(session: OpenSession, item: Item) {
     session.items.set(item.id, item)
+    save(() => storage!.saveItem(session.id, item))
     emit({ type: 'item', sessionId: session.id, item })
   }
 
-  function closeWorkspace(workspace: OpenWorkspace) {
+  function closeWorkspace(workspace: SavedWorkspace) {
     const closed = sessionsOf(workspace)
     const { folder } = sessions.get(workspace.front)!
     const next = neighbor([...workspaces.values()], workspace)
     workspaces.delete(workspace.id)
     for (const { id } of closed) sessions.delete(id)
     if (front === workspace) front = next ?? addWorkspace(folder)
-    emit(stateEvent())
+    changed()
     for (const { agent } of closed) agent?.close()
+  }
+
+  function askForNewConversation(session: OpenSession, promptIds: string[]) {
+    const prompts = promptIds.map((id) => session.items.get(id) as TextItem)
+    for (const { id } of prompts) {
+      session.items.delete(id)
+      save(() => storage!.deleteItem(session.id, id))
+    }
+    session.question = prompts.map(({ text }) => text).join('\n\n')
+    emit({ type: 'items', sessionId: session.id, items: [...session.items.values()] })
+  }
+
+  function closeOpenItems(session: OpenSession) {
+    for (const item of session.items.values()) {
+      if (item.kind === 'tool' && item.state === 'running') {
+        setItem(session, { ...item, state: 'failed' })
+      } else if (item.kind === 'approval' && item.answer === null) {
+        setItem(session, { ...item, answer: 'closed' })
+      }
+    }
   }
 
   function onAgentEvent(session: OpenSession, event: AgentEvent) {
     if (!sessions.has(session.id)) return
-    if (event.type === 'started') session.resumeId = event.resumeId
-    else if (event.type === 'item') setItem(session, event.item)
+    if (event.type === 'started') {
+      session.resumeId = event.resumeId
+      changed()
+    } else if (event.type === 'item') setItem(session, event.item)
     else if (event.type === 'closed' || !event.more) {
-      if (event.type === 'closed') session.agent = null
+      if (event.type === 'closed') {
+        session.agent = null
+        if (event.takenBack) askForNewConversation(session, event.takenBack)
+      }
       session.state = 'ready'
-      emit(stateEvent())
+      changed()
     }
   }
 
@@ -178,7 +266,7 @@ app.whenReady().then(() => {
 
   ipcMain.handle('workspace.create', () => {
     front = [...workspaces.values()].find(({ folder }) => !folder) ?? addWorkspace(null)
-    emit(stateEvent())
+    changed()
   })
 
   ipcMain.handle('workspace.update', (_, workspaceId: string, name: string) => {
@@ -186,7 +274,7 @@ app.whenReady().then(() => {
     const newName = name.trim()
     if (!workspace || !newName || newName === nameOf(workspace)) return
     workspace.name = newName
-    emit(stateEvent())
+    changed()
   })
 
   ipcMain.handle('workspace.close', (_, workspaceId: string) => {
@@ -200,7 +288,7 @@ app.whenReady().then(() => {
     front = workspace
     const unsent = sessionsOf(front).find(({ state }) => state === 'new')
     front.front = unsent?.id ?? addSession(front.id, front.folder)
-    emit(stateEvent())
+    changed()
   })
 
   ipcMain.handle('session.seen', (_, sessionId: string) => {
@@ -208,7 +296,7 @@ app.whenReady().then(() => {
     if (!session) return
     front = workspaces.get(session.workspaceId)!
     front.front = sessionId
-    emit(stateEvent())
+    changed()
   })
 
   ipcMain.handle('session.close', (_, sessionId: string = front.front) => {
@@ -219,7 +307,7 @@ app.whenReady().then(() => {
     if (!next) return closeWorkspace(workspace)
     sessions.delete(sessionId)
     if (workspace.front === sessionId) workspace.front = next.id
-    emit(stateEvent())
+    changed()
     session.agent?.close()
   })
 
@@ -228,7 +316,7 @@ app.whenReady().then(() => {
     const session = sessions.get(sessionId)
     if (filePaths.length && session?.state === 'new') {
       session.folder = filePaths[0]
-      emit(stateEvent())
+      changed()
     }
   })
 
@@ -236,19 +324,33 @@ app.whenReady().then(() => {
     ...(sessions.get(sessionId)?.items.values() ?? [])
   ])
 
-  ipcMain.handle('session.send', (_, sessionId: string, text: string) => {
+  function send(sessionId: string, text: string) {
     const session = sessions.get(sessionId)
-    if (!session?.folder || !text.trim()) return
+    if (!session?.folder || session.question !== null || !text.trim()) return
     if (session.state === 'new') session.title = text.trim().split(/\s+/).slice(0, 5).join(' ')
     workspaces.get(session.workspaceId)!.folder ??= session.folder
     session.state = 'working'
-    setItem(session, { id: randomUUID(), kind: 'user', text })
-    emit(stateEvent())
+    const id = randomUUID()
+    setItem(session, { id, kind: 'user', text })
+    changed()
     session.agent ??= start(
       { folder: session.folder, resumeId: session.resumeId, terminal },
       (event) => onAgentEvent(session, event)
     )
-    session.agent.send(text)
+    session.agent.send(id, text)
+  }
+
+  ipcMain.handle('session.send', (_, sessionId: string, text: string) => send(sessionId, text))
+
+  ipcMain.handle('session.answerQuestion', (_, sessionId: string, start: boolean) => {
+    const session = sessions.get(sessionId)
+    if (!session || session.question === null) return
+    const text = session.question
+    session.question = null
+    if (!start) return changed()
+    session.resumeId = null
+    setItem(session, { id: randomUUID(), kind: 'info', text: 'A new conversation started.' })
+    send(sessionId, text)
   })
 
   ipcMain.handle('session.answer', (_, sessionId: string, itemId: string, allow: boolean) =>

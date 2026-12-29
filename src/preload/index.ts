@@ -13,6 +13,8 @@ const api: AnvilApi = {
   send: (sessionId, text) => ipcRenderer.invoke('session.send', sessionId, text),
   answer: (sessionId, itemId, allow) =>
     ipcRenderer.invoke('session.answer', sessionId, itemId, allow),
+  answerQuestion: (sessionId, start) =>
+    ipcRenderer.invoke('session.answerQuestion', sessionId, start),
   stop: (sessionId) => ipcRenderer.invoke('session.stop', sessionId),
   onEvent: (listener) => {
     ipcRenderer.on('event', (_, event) => listener(event))

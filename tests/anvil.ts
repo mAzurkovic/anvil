@@ -9,6 +9,8 @@ import { createInterface } from 'node:readline'
 
 export { expect }
 
+export const hiddenArgs = ['-r', join(__dirname, 'hidden.cjs'), '.']
+
 export class FakeClaude {
   starts: { pid: number; args: string[]; cwd: string; variables: string[] }[] = []
   prompts: { pid: number; text: string }[] = []
@@ -133,6 +135,11 @@ export class FakeClaude {
     this.endTurn({ subtype: 'error_during_execution', is_error: true, errors })
   }
 
+  failToContinue(error: string) {
+    this.send({ type: 'result', subtype: 'error_during_execution', is_error: true, errors: [error] })
+    this.exit(1)
+  }
+
   endStopped(readCount?: number) {
     this.endTurn(
       {
@@ -159,6 +166,8 @@ export const test = base.extend<{
   claude: FakeClaude
   claudePort: number
   folder: string
+  dataFolder: string
+  launch: () => Promise<ElectronApplication>
   anvil: ElectronApplication
   page: Page
 }>({
@@ -180,17 +189,29 @@ export const test = base.extend<{
     await use(folder)
     await rm(folder, { recursive: true })
   },
-  anvil: async ({ claudePort }, use) => {
-    const anvil = await _electron.launch({
-      args: ['-r', join(__dirname, 'hidden.cjs'), '.'],
-      env: {
-        ...(process.env as Record<string, string>),
-        ANVIL_CLAUDE_PATH: join(__dirname, 'fake-claude.mjs'),
-        FAKE_CLAUDE_PORT: String(claudePort)
-      }
+  dataFolder: async ({}, use) => {
+    const folder = await realpath(await mkdtemp(join(tmpdir(), 'anvil-data-')))
+    await use(folder)
+    await rm(folder, { recursive: true, maxRetries: 5 })
+  },
+  launch: async ({ claudePort, dataFolder }, use) => {
+    const launched: ElectronApplication[] = []
+    await use(async () => {
+      const anvil = await _electron.launch({
+        args: [...hiddenArgs, `--user-data-dir=${dataFolder}`],
+        env: {
+          ...(process.env as Record<string, string>),
+          ANVIL_CLAUDE_PATH: join(__dirname, 'fake-claude.mjs'),
+          FAKE_CLAUDE_PORT: String(claudePort)
+        }
+      })
+      launched.push(anvil)
+      return anvil
     })
-    await use(anvil)
-    await anvil.close()
+    for (const anvil of launched) await anvil.close()
+  },
+  anvil: async ({ launch }, use) => {
+    await use(await launch())
   },
   page: async ({ anvil }, use) => {
     await use(await anvil.firstWindow())

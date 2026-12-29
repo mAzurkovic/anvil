@@ -1,11 +1,17 @@
-import { _electron, expect, test } from '@playwright/test'
+import { _electron } from '@playwright/test'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { expect, test } from '../tests/anvil'
 
-async function startConversation(folder: string, prompt: string, env: Record<string, string> = {}) {
+async function startConversation(
+  dataFolder: string,
+  folder: string,
+  prompt: string,
+  env: Record<string, string> = {}
+) {
   const anvil = await _electron.launch({
-    args: ['-r', join(__dirname, '../tests/hidden.cjs'), '.'],
+    args: ['-r', join(__dirname, '../tests/hidden.cjs'), '.', `--user-data-dir=${dataFolder}`],
     env: { ...(process.env as Record<string, string>), ...env }
   })
   await anvil.evaluate(({ dialog }, folder) => {
@@ -18,10 +24,14 @@ async function startConversation(folder: string, prompt: string, env: Record<str
   return { anvil, page }
 }
 
-test('reads a file and answers with the real Claude Code', async () => {
+test('reads a file and answers with the real Claude Code', async ({ dataFolder }) => {
   const folder = await mkdtemp(join(tmpdir(), 'anvil-'))
   await writeFile(join(folder, 'note.txt'), 'ready')
-  const { anvil, page } = await startConversation(folder, 'Read note.txt and reply with only its text.')
+  const { anvil, page } = await startConversation(
+    dataFolder,
+    folder,
+    'Read note.txt and reply with only its text.'
+  )
   await expect(page.getByRole('status')).toHaveText('Working')
   await expect(page.getByRole('status')).toHaveCount(0, { timeout: 100_000 })
   await expect(page.getByRole('alert')).toHaveCount(0)
@@ -31,8 +41,8 @@ test('reads a file and answers with the real Claude Code', async () => {
   await rm(folder, { recursive: true })
 })
 
-test('stops the real Claude Code while it has no network connection', async () => {
-  const { anvil, page } = await startConversation(tmpdir(), 'Hello', {
+test('stops the real Claude Code while it has no network connection', async ({ dataFolder }) => {
+  const { anvil, page } = await startConversation(dataFolder, tmpdir(), 'Hello', {
     ANTHROPIC_API_KEY: 'none',
     ANTHROPIC_BASE_URL: 'http://127.0.0.1:1'
   })
