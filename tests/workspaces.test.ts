@@ -438,6 +438,12 @@ test.describe('name of a session', () => {
     await expect(sessionField(page)).toBeFocused()
   })
 
+  test('shows no field for the second click of a double click on the pencil', async ({ page }) => {
+    await pencil(page, 'New session').dispatchEvent('click', { detail: 2 })
+    await page.waitForTimeout(200)
+    await expect(sessionField(page)).toHaveCount(0)
+  })
+
   test('shows no field for a double click on the x', async ({ anvil, page, claude, claudes, folder }) => {
     await startConversation(anvil, page, claude, folder)
     await startNext(page, claudes, 'Second')

@@ -293,9 +293,9 @@ app.whenReady().then(() => {
     changed()
   })
 
-  ipcMain.handle('session.update', (_, sessionId: string, title: string) => {
+  ipcMain.handle('session.update', (_, sessionId: string, patch: { title: string }) => {
     const session = sessions.get(sessionId)
-    const newTitle = title.trim()
+    const newTitle = patch.title.trim()
     if (!session || !newTitle) return
     session.title = newTitle
     changed()
