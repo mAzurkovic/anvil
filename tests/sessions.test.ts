@@ -303,6 +303,35 @@ test.describe('change of tab', () => {
     await startNext(page, claudes, name)
     await expect(closeButton(page, name)).toBeInViewport({ ratio: 0.9 })
   })
+
+  test('keeps the whole tab in view when its state makes it wider', async ({ anvil, page, claudes }) => {
+    await narrowWindow(anvil, page)
+    for (let number = 2; number <= 5; number++) await startNext(page, claudes, `Session ${number}`)
+    const last = claudes.at(-1)!
+    last.answer('Hi')
+    await expect(page.getByRole('status')).toHaveCount(0)
+    await page.keyboard.press('Meta+1')
+    await expect(tabs(page).first()).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Meta+5')
+    await expect(closeButton(page, 'Session 5')).toBeInViewport({ ratio: 0.9 })
+    await sendPrompt(page, last, 'Next')
+    await expect(page.getByRole('status')).toHaveText('Working')
+    await expect(closeButton(page, 'Session 5')).toBeInViewport({ ratio: 0.9 })
+  })
+
+  test('keeps the scroll position of the tabs when an approval opens and closes', async ({ anvil, page, claudes }) => {
+    await narrowWindow(anvil, page)
+    for (let number = 2; number <= 6; number++) await startNext(page, claudes, `Session ${number}`)
+    await expect(closeButton(page, 'Session 6')).toBeInViewport({ ratio: 0.9 })
+    const tabBar = page.locator('.tabs')
+    await tabBar.evaluate((element) => element.scrollTo(0, 0))
+    claudes.at(-1)!.askToRun('ask', 'Bash', { command: 'ls' })
+    await expect(tabs(page).last().getByRole('img', { name: 'Needs your answer' })).toHaveCount(1)
+    expect(await tabBar.evaluate((element) => element.scrollLeft)).toBe(0)
+    await visible(page, '.approval').getByRole('button', { name: 'Allow' }).click()
+    await expect(tabs(page).last().getByRole('img', { name: 'Working' })).toHaveCount(1)
+    expect(await tabBar.evaluate((element) => element.scrollLeft)).toBe(0)
+  })
 })
 
 test.describe('close', () => {

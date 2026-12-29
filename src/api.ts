@@ -44,7 +44,8 @@ interface Session {
   workspaceId: string
   title: string
   folder: string | null
-  state: 'new' | 'working' | 'ready'
+  state: 'new' | 'working' | 'needs' | 'ready'
+  unread: boolean
   question: string | null
 }
 

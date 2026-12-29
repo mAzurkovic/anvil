@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { colors } from '../colors'
+import { StateDot } from './StateDot'
 import { AddButton, CloseSession, PlusIcon } from './Tabs'
 
 export function isRenaming() {
@@ -74,12 +75,13 @@ function NameField({ label, name, current, focusPrompt, onSave }: {
   )
 }
 
-function SessionRow({ session: { id, title }, current, firstClick, focusPrompt }: {
+function SessionRow({ session, current, firstClick, focusPrompt }: {
   session: Session
   current: boolean
   firstClick: RefObject<Node | null>
   focusPrompt: () => void
 }) {
+  const { id, title } = session
   const [renaming, setRenaming] = useState(false)
 
   return (
@@ -90,16 +92,19 @@ function SessionRow({ session: { id, title }, current, firstClick, focusPrompt }
       }}
     >
       {renaming ? (
-        <NameField
-          label="Session name"
-          name={title}
-          current={current}
-          focusPrompt={focusPrompt}
-          onSave={(name) => {
-            window.anvil.renameSession(id, name)
-            setRenaming(false)
-          }}
-        />
+        <>
+          <StateDot sessions={[session]} />
+          <NameField
+            label="Session name"
+            name={title}
+            current={current}
+            focusPrompt={focusPrompt}
+            onSave={(name) => {
+              window.anvil.renameSession(id, name)
+              setRenaming(false)
+            }}
+          />
+        </>
       ) : (
         <>
           <button
@@ -109,6 +114,7 @@ function SessionRow({ session: { id, title }, current, firstClick, focusPrompt }
             title={title}
             onClick={({ detail }) => detail < 2 && window.anvil.showSession(id)}
           >
+            <StateDot sessions={[session]} />
             <span className="sidebar-text">{title}</span>
           </button>
           {current && (
@@ -145,7 +151,12 @@ function WorkspaceGroup({ workspace, sessions, front, firstClick, focusPrompt }:
   const [renaming, setRenaming] = useState(false)
   const square = <span className="color" style={{ background: color }} />
   const current = !open && workspace.front === front
-  const count = !open && <span className="count">{sessions.length}</span>
+  const summary = (
+    <>
+      {!open && <span className="count">{sessions.length}</span>}
+      <StateDot sessions={sessions} />
+    </>
+  )
 
   return (
     <div>
@@ -174,7 +185,7 @@ function WorkspaceGroup({ workspace, sessions, front, firstClick, focusPrompt }:
                 setRenaming(false)
               }}
             />
-            {count}
+            {summary}
           </>
         ) : (
           <button
@@ -189,7 +200,7 @@ function WorkspaceGroup({ workspace, sessions, front, firstClick, focusPrompt }:
           >
             {square}
             <span className="sidebar-text">{name}</span>
-            {count}
+            {summary}
           </button>
         )}
         <button

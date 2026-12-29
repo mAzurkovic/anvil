@@ -33,6 +33,7 @@ test('shows the first screen after the state event arrives', async ({ page }) =>
         title: 'New session',
         folder: null,
         state: 'new',
+        unread: false,
         question: null
       }
     ],

@@ -199,7 +199,7 @@ function PromptBox({ session, promptRef }: {
   const empty = text.trim() === ''
   const { question } = session
   const canSend = session.folder !== null && question === null && !empty
-  const canStop = session.state === 'working' && empty
+  const canStop = ['working', 'needs'].includes(session.state) && question === null && empty
 
   function send() {
     if (!canSend) return
