@@ -159,7 +159,13 @@ function Inbox({ state, onPoint, focusPrompt }: {
           ))}
         </ul>
       ) : (
-        <div className="inbox-empty">Nothing is waiting for you</div>
+        <div className="inbox-empty">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16">
+            <circle cx="8" cy="8" r="6" />
+            <path d="M5.5 8.2l1.8 1.8 3.4-3.8" />
+          </svg>
+          Nothing is waiting for you
+        </div>
       )}
     </div>
   )

@@ -159,9 +159,13 @@ main {
 }
 
 .inbox-empty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
   padding: 0 8px;
-  line-height: 32px;
-  color: #5b6570;
+  color: #6d737c;
+  font-size: 12px;
 }
 
 .sidebar-title,
