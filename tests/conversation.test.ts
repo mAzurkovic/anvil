@@ -371,9 +371,13 @@ test.describe('formatted text', () => {
     await expect(blocks.nth(3).locator('.hljs-keyword')).toHaveText('FROM')
     const pre = blocks.first().locator('pre')
     expect(await pre.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
-    await anvil.evaluate(({ clipboard }) => clipboard.clear())
+    const copied: string[] = []
+    await page.exposeFunction('keepCopied', (text: string) => copied.push(text))
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = (window as unknown as { keepCopied: Clipboard['writeText'] }).keepCopied
+    })
     await blocks.first().getByRole('button', { name: 'Copy' }).click()
-    await expect.poll(() => anvil.evaluate(({ clipboard }) => clipboard.readText())).toBe(code)
+    await expect.poll(() => copied).toEqual([code])
   })
 
   test('shows the Copy button on top of the code on hover and on keyboard focus', async ({ anvil, page, claude, folder }) => {
