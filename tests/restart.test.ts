@@ -138,6 +138,7 @@ test('keeps each kind of item, closes the outputs and shows the end of the chat'
   await page.getByRole('button', { name: 'Allow' }).click()
   await expect.poll(() => claude.answers.length).toBe(1)
   claude.completeAction('edit', 'ok', { type: 'create', content: 'one\n', structuredPatch: [] })
+  await expect(page.getByRole('button', { name: 'Allow' })).toHaveCount(0)
   claude.askToRun('denied', 'Bash', { command: 'rm a.txt' })
   await page.getByRole('button', { name: 'Deny' }).click()
   await expect.poll(() => claude.answers.length).toBe(2)
