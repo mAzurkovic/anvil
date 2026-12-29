@@ -52,7 +52,7 @@ export function Search({ state: { workspaces, sessions }, onClose }: {
     if (event.nativeEvent.isComposing || !['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) return
     event.preventDefault()
     if (!selected) return
-    if (event.key === 'Enter') return open(selected.sessionId)
+    if (event.key === 'Enter') return event.repeat || open(selected.sessionId)
     const next = results[results.indexOf(selected) + (event.key === 'ArrowDown' ? 1 : -1)]
     if (next) setSelectedId(next.id)
   }

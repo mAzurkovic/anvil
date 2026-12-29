@@ -211,7 +211,7 @@ function PromptBox({ session, promptRef }: {
   function onKeyDown(event: KeyboardEvent) {
     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
     event.preventDefault()
-    send()
+    if (!event.repeat) send()
   }
 
   function answer(event: MouseEvent, start: boolean) {
@@ -311,6 +311,7 @@ export function App() {
   const [items, setItems] = useState<ReadonlyMap<string, Item[]>>(new Map())
   const frontPrompt = useRef<HTMLTextAreaElement>(null)
   const lastFront = useRef<string>(undefined)
+  const searchClosed = useRef(false)
 
   function focusPrompt() {
     frontPrompt.current?.focus()
@@ -319,6 +320,16 @@ export function App() {
   function toggleSidebar() {
     setSidebarOpen(!sidebarOpen)
     focusPrompt()
+  }
+
+  function closeSearch() {
+    searchClosed.current = true
+    setSearching(false)
+  }
+
+  function ignoreSecondClick(event: MouseEvent) {
+    if (event.detail < 2) searchClosed.current = false
+    else if (searchClosed.current) event.stopPropagation()
   }
 
   useEffect(() => {
@@ -392,7 +403,7 @@ export function App() {
   if (!state) return <p role="status" />
 
   return (
-    <main>
+    <main onClickCapture={ignoreSecondClick} onDoubleClickCapture={ignoreSecondClick}>
       {state.saveError && (
         <div className="notice save-error" role="alert">
           Anvil cannot save your chats: {state.saveError}. New messages can be lost when Anvil quits.
@@ -425,7 +436,7 @@ export function App() {
           ))}
         </div>
       </div>
-      {searching && <Search state={state} onClose={() => setSearching(false)} />}
+      {searching && <Search state={state} onClose={closeSearch} />}
     </main>
   )
 }

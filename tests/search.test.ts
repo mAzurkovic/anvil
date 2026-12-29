@@ -79,6 +79,15 @@ test.describe('open and close', () => {
     await expect(field(page)).toHaveAttribute('placeholder', 'Search sessions and workspaces')
   })
 
+  test('a held Enter on the button opens search and no result', async ({ page }) => {
+    await page.getByRole('button', { name: 'Search ⌘K' }).focus()
+    await page.keyboard.down('Enter')
+    await expect(field(page)).toBeFocused()
+    await page.keyboard.down('Enter')
+    await page.waitForTimeout(300)
+    await expect(search(page)).toBeVisible()
+  })
+
   test('Command-K opens search when the sidebar is hidden', async ({ page }) => {
     await page.getByRole('button', { name: 'Hide sidebar' }).click()
     await openSearch(page)
@@ -222,6 +231,33 @@ test.describe('with sessions in two workspaces', () => {
     await expect(frontTab(page)).toHaveText('Rotate refresh tokens')
     await expect(message(page)).toBeFocused()
   })
+
+  test('a held Enter opens a session and does not send its unsent text', async ({ page, claudes }) => {
+    await message(page).fill('Unsent')
+    await openSearch(page)
+    await page.keyboard.type('rotate')
+    await page.keyboard.down('Enter')
+    await expect(message(page)).toBeFocused()
+    await page.keyboard.down('Enter')
+    await page.waitForTimeout(300)
+    await expect(message(page)).toHaveValue('Unsent')
+    expect(claudes.at(-1)!.prompts).toHaveLength(1)
+  })
+
+  for (const name of ['New session', 'Send']) {
+    test(`a double click outside, above "${name}", only closes search`, async ({ page, claudes }) => {
+      await message(page).fill('Unsent')
+      const box = (await page.getByRole('button', { name, exact: true }).first().boundingBox())!
+      await openSearch(page)
+      await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2)
+      await expect(search(page)).toHaveCount(0)
+      await page.waitForTimeout(300)
+      await expect(tabs(page)).toHaveText(['Hello', 'Rotate refresh tokens'])
+      await expect(frontTab(page)).toHaveText('Rotate refresh tokens')
+      await expect(message(page)).toHaveValue('Unsent')
+      expect(claudes.at(-1)!.prompts).toHaveLength(1)
+    })
+  }
 
   test('the other shortcuts do nothing while search is open', async ({ page }) => {
     await openSearch(page)
