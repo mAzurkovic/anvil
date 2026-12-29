@@ -12,6 +12,7 @@ import {
 import { Action } from './Action'
 import { Approval } from './Approval'
 import { Markdown } from './Markdown'
+import { Search } from './Search'
 import { isRenaming, Sidebar } from './Sidebar'
 import { Tabs } from './Tabs'
 
@@ -305,6 +306,7 @@ const SessionView = memo(function SessionView({ session, items, front, frontProm
 export function App() {
   const [failed, setFailed] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [searching, setSearching] = useState(false)
   const [state, setState] = useState<StateEvent>()
   const [items, setItems] = useState<ReadonlyMap<string, Item[]>>(new Map())
   const frontPrompt = useRef<HTMLTextAreaElement>(null)
@@ -355,6 +357,10 @@ export function App() {
   }, [state?.front])
 
   useEffect(() => {
+    if (!searching) focusPrompt()
+  }, [searching])
+
+  useEffect(() => {
     if (!state) return
     const sessions = frontSessions(state)
 
@@ -362,8 +368,10 @@ export function App() {
       if (!event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
       const key = event.key.toLowerCase()
       const position = /^Digit([1-9])$/.exec(event.code)?.[1]
-      if (key !== 't' && key !== 'w' && !position) return
+      if (!['k', 't', 'w'].includes(key) && !position) return
       event.preventDefault()
+      if (key === 'k' && !event.repeat) setSearching(!searching)
+      if (key === 'k' || searching) return
       if (position) {
         const session = sessions[Number(position) - 1]
         if (!session) return
@@ -378,7 +386,7 @@ export function App() {
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [state])
+  }, [state, searching])
 
   if (failed) return <p role="status">Anvil cannot connect to the app process.</p>
   if (!state) return <p role="status" />
@@ -394,6 +402,7 @@ export function App() {
         state={state}
         open={sidebarOpen}
         onHide={toggleSidebar}
+        onSearch={() => setSearching(true)}
         focusPrompt={focusPrompt}
       />
       <div className="workspace">
@@ -416,6 +425,7 @@ export function App() {
           ))}
         </div>
       </div>
+      {searching && <Search state={state} onClose={() => setSearching(false)} />}
     </main>
   )
 }
