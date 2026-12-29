@@ -6,12 +6,13 @@ if (!app.commandLine.getSwitchValue('user-data-dir')) {
 }
 
 // Loaded before Anvil, so the tests do not disturb the user. The app never takes the focus.
-app.setActivationPolicy('prohibited')
+app.setActivationPolicy?.('prohibited')
 
 dialog.showErrorBox = (title, content) => console.error(`${title}\n${content}`)
 
 // macOS can still draw the window, so it is transparent and lets clicks through.
-app.on('browser-window-created', (_, window) => {
+// Linux draws a transparent window only about once a second, and its tests run without a screen.
+if (process.platform === 'darwin') app.on('browser-window-created', (_, window) => {
   window.setOpacity(0)
   window.setIgnoreMouseEvents(true)
 })

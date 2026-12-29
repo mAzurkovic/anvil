@@ -8,14 +8,30 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   test:
-    # Anvil is a Mac app, and its tests open real windows.
-    runs-on: macos-26
+    # GitHub often has no free Mac, so mac.yml has the tests that need one.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { delay: 0, shard: 1/2 }
+          - { delay: 0, shard: 2/2 }
+          - { delay: 700, shard: 1/4 }
+          - { delay: 700, shard: 2/4 }
+          - { delay: 700, shard: 3/4 }
+          - { delay: 700, shard: 4/4 }
+    env:
+      ELECTRON_DISABLE_SANDBOX: 1
+      SCREEN_DELAY_MS: ${{ matrix.delay }}
     steps:
       - uses: actions/checkout@v7
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
-      - run: npm run test:slow
-      - run: npm run test:app
+      - run: xvfb-run -a npm test -- --workers=4 --shard=${{ matrix.shard }}

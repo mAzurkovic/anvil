@@ -1,3 +1,9 @@
 import { defineConfig } from '@playwright/test'
 
-export default defineConfig({ testDir: 'tests' })
+const macOnly = ['install.test.ts', 'terminal.test.ts']
+
+export default defineConfig({
+  testDir: 'tests',
+  testIgnore: process.platform === 'darwin' ? [] : macOnly,
+  fullyParallel: true
+})

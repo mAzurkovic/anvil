@@ -1,0 +1,32 @@
+name: Mac
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/mac.yml
+      - install.sh
+      - package*.json
+      - resources/**
+      - scripts/**
+      - src/main/terminal.ts
+      - tests-app/**
+      - tests/install.test.ts
+      - tests/terminal.test.ts
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:app
