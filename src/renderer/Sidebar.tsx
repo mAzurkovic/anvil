@@ -1,23 +1,29 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { colors } from '../colors'
 import { StateDot } from './StateDot'
-import { AddButton, CloseSession, PlusIcon } from './Tabs'
+import { CloseSession, IconButton, SidebarButton } from './Tabs'
 
 export function isRenaming() {
   return document.activeElement?.matches('.sidebar input')
 }
 
-export function Sidebar({ state, focusPrompt }: { state: StateEvent; focusPrompt: () => void }) {
+export function Sidebar({ state, open, onHide, focusPrompt }: {
+  state: StateEvent
+  open: boolean
+  onHide: () => void
+  focusPrompt: () => void
+}) {
   const list = useRef<HTMLElement>(null)
   const firstClick = useRef<Node>(null)
 
   useEffect(() => {
     list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
-  }, [state.front])
+  }, [state.front, open])
 
   return (
     <nav
       className="sidebar"
+      hidden={!open}
       ref={list}
       aria-label="Workspaces"
       onClickCapture={({ detail, target }) => {
@@ -25,14 +31,28 @@ export function Sidebar({ state, focusPrompt }: { state: StateEvent; focusPrompt
       }}
     >
       <div className="sidebar-title">
-        Workspaces
-        <AddButton
+        <SidebarButton label="Hide sidebar" arrow="M11 6L9 8l2 2" onClick={onHide} />
+        <span className="sidebar-text">Workspaces</span>
+        <IconButton
+          className="add"
           label="New workspace"
           onClick={() => {
             window.anvil.createWorkspace()
             focusPrompt()
           }}
-        />
+        >
+          <path d="M14 7V5.5a1 1 0 0 0-1-1H8L6.5 3H3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h5M12 9.5v5M9.5 12h5" />
+        </IconButton>
+        <IconButton
+          className="compose"
+          label="New session"
+          onClick={() => {
+            window.anvil.createSession()
+            focusPrompt()
+          }}
+        >
+          <path d="M8 2.5H4A1.5 1.5 0 0 0 2.5 4v8A1.5 1.5 0 0 0 4 13.5h8a1.5 1.5 0 0 0 1.5-1.5V8M6 10l.5-2.2 5.6-5.6a1.2 1.2 0 0 1 1.7 1.7L8.2 9.5z" />
+        </IconButton>
       </div>
       {state.workspaces.map((workspace) => (
         <WorkspaceGroup
@@ -219,6 +239,16 @@ function WorkspaceGroup({ workspace, sessions, front, firstClick, focusPrompt }:
           <button
             type="button"
             popoverTarget={`menu-${id}`}
+            onClick={() => {
+              window.anvil.createSession(id)
+              focusPrompt()
+            }}
+          >
+            New session
+          </button>
+          <button
+            type="button"
+            popoverTarget={`menu-${id}`}
             onClick={() => setRenaming(true)}
           >
             Rename
@@ -262,17 +292,6 @@ function WorkspaceGroup({ workspace, sessions, front, firstClick, focusPrompt }:
               focusPrompt={focusPrompt}
             />
           ))}
-          {sessions.every(({ state }) => state !== 'new') && (
-            <button
-              type="button"
-              className="new-session"
-              aria-label={`New session in ${name}`}
-              onClick={({ detail }) => detail < 2 && window.anvil.createSession(id)}
-            >
-              <PlusIcon size={12} />
-              New session
-            </button>
-          )}
         </div>
       )}
     </div>

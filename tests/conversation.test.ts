@@ -180,7 +180,7 @@ test.describe('stop', () => {
     const button = page.locator('.prompt-box button')
     await expect(button).toHaveAccessibleName('Stop')
     await expect(button).toBeEnabled()
-    await expect(button).toHaveCSS('background-color', 'rgb(43, 46, 52)')
+    await expect(button).toHaveCSS('background-color', 'rgb(235, 87, 87)')
     await expect(button.locator('rect')).toHaveCSS('fill', 'rgb(255, 255, 255)')
     const position = await button.boundingBox()
     await message(page).fill(' \n\n ')

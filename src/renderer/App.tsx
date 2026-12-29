@@ -254,7 +254,7 @@ function PromptBox({ session, promptRef }: {
         >
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
             {canStop ? (
-              <rect x="2.5" y="2.5" width="11" height="11" rx="2" />
+              <rect x="4" y="4" width="8" height="8" rx="1.5" />
             ) : (
               <path d="M8 13V3M4 7l4-4 4 4" />
             )}
@@ -304,6 +304,7 @@ const SessionView = memo(function SessionView({ session, items, front, frontProm
 
 export function App() {
   const [failed, setFailed] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(true)
   const [state, setState] = useState<StateEvent>()
   const [items, setItems] = useState<ReadonlyMap<string, Item[]>>(new Map())
   const frontPrompt = useRef<HTMLTextAreaElement>(null)
@@ -311,6 +312,11 @@ export function App() {
 
   function focusPrompt() {
     frontPrompt.current?.focus()
+  }
+
+  function toggleSidebar() {
+    setSidebarOpen(!sidebarOpen)
+    focusPrompt()
   }
 
   useEffect(() => {
@@ -384,9 +390,20 @@ export function App() {
           Anvil cannot save your chats: {state.saveError}. New messages can be lost when Anvil quits.
         </div>
       )}
-      <Sidebar state={state} focusPrompt={focusPrompt} />
+      <Sidebar
+        state={state}
+        open={sidebarOpen}
+        onHide={toggleSidebar}
+        focusPrompt={focusPrompt}
+      />
       <div className="workspace">
-        <Tabs sessions={frontSessions(state)} front={state.front} onClick={focusPrompt} />
+        <Tabs
+          sessions={frontSessions(state)}
+          front={state.front}
+          sidebarOpen={sidebarOpen}
+          onShowSidebar={toggleSidebar}
+          onClick={focusPrompt}
+        />
         <div className="sessions">
           {state.sessions.map((session) => (
             <SessionView
