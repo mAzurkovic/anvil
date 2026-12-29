@@ -200,6 +200,9 @@ app.whenReady().then(() => {
   const storage = openSavedData()
   if (!storage) return app.exit()
 
+  // The packaged app has its icon in the bundle. Without this, `npm run dev` shows the Electron icon.
+  if (!app.isPackaged) app.dock?.setIcon(join(__dirname, '../../resources/icon.png'))
+
   protocol.handle('anvil', (request) => {
     const file = join(__dirname, '../renderer', new URL(request.url).pathname)
     return net.fetch(pathToFileURL(file).href)
