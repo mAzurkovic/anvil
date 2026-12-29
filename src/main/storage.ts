@@ -8,7 +8,7 @@ export interface SavedWorkspace {
   front: string
 }
 
-export interface SavedSession {
+export interface SavedSession extends Options {
   id: string
   workspaceId: string
   title: string
@@ -16,6 +16,8 @@ export interface SavedSession {
   resumeId: string | null
   unread: boolean
   updatedAt: number | null
+  reportedModel: string | null
+  reportedMode: string | null
 }
 
 export interface SavedItem {
@@ -38,15 +40,20 @@ export function openStorage(file: string) {
     );
   `)
   const hasColumn = database.prepare("SELECT 1 FROM pragma_table_info('session') WHERE name = ?")
-  for (const column of ['unread', 'updatedAt']) {
+  const addedColumns = [
+    'unread', 'updatedAt', 'model', 'effort', 'mode', 'reportedModel', 'reportedMode'
+  ]
+  for (const column of addedColumns) {
     if (!hasColumn.get(column)) database.exec(`ALTER TABLE session ADD COLUMN ${column}`)
   }
   const insertWorkspace = database.prepare(
     'INSERT INTO workspace(id, name, color, folder, front, inFront) VALUES (?, ?, ?, ?, ?, ?)'
   )
   const insertSession = database.prepare(
-    `INSERT INTO session(id, workspaceId, title, folder, resumeId, unread, updatedAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO session(
+       id, workspaceId, title, folder, resumeId, unread, updatedAt,
+       model, effort, mode, reportedModel, reportedMode
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
   const upsertItem = database.prepare(
     `INSERT INTO item(sessionId, id, data) VALUES (?, ?, ?)
@@ -89,8 +96,21 @@ export function openStorage(file: string) {
           const { id, name, color, folder, front: frontSession } = workspace
           insertWorkspace.run(id, name, color, folder, frontSession, Number(workspace === front))
         }
-        for (const { id, workspaceId, title, folder, resumeId, unread, updatedAt } of sessions) {
-          insertSession.run(id, workspaceId, title, folder, resumeId, Number(unread), updatedAt)
+        for (const session of sessions) {
+          insertSession.run(
+            session.id,
+            session.workspaceId,
+            session.title,
+            session.folder,
+            session.resumeId,
+            Number(session.unread),
+            session.updatedAt,
+            session.model,
+            session.effort,
+            session.mode,
+            session.reportedModel,
+            session.reportedMode
+          )
         }
         if (items) {
           database.exec('DELETE FROM item')

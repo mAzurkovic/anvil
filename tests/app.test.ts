@@ -36,9 +36,11 @@ test('shows the first screen after the state event arrives', async ({ page }) =>
         unread: false,
         question: null,
         suggestion: null,
-        updatedAt: null
+        updatedAt: null,
+        options: expect.any(Object)
       }
     ],
+    models: expect.any(Array),
     front: expect.any(String),
     saveError: null
   })

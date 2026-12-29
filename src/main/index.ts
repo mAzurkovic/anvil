@@ -1,10 +1,11 @@
+import type { ModelInfo } from '@anthropic-ai/claude-agent-sdk'
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, shell } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { homedir, userInfo } from 'node:os'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { colors } from '../colors'
-import { start, type AgentEvent } from './claude'
+import { loadModels, start, type AgentEvent } from './claude'
 import { openStorage, type SavedSession, type SavedWorkspace } from './storage'
 import { readTerminal } from './terminal'
 
@@ -25,7 +26,7 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'anvil', privileges: { standard: true, secure: true } }
 ])
 
-interface OpenSession extends Session, SavedSession {
+interface OpenSession extends Omit<Session, 'options'>, SavedSession {
   state: 'new' | 'working' | 'ready'
   items: Map<string, Item>
   agent: ReturnType<typeof start> | null
@@ -36,6 +37,7 @@ const workspaces = new Map<string, SavedWorkspace>()
 const sessions = new Map<string, OpenSession>()
 let front: SavedWorkspace
 let saveError: string | null = null
+let models: ModelInfo[] = []
 
 function addWorkspace(folder: string | null) {
   const id = randomUUID()
@@ -66,6 +68,11 @@ function addSession(workspaceId: string, folder: string | null) {
     resumeId: null,
     unread: false,
     updatedAt: null,
+    model: null,
+    effort: null,
+    mode: null,
+    reportedModel: null,
+    reportedMode: null,
     items: new Map(),
     agent: null
   })
@@ -96,6 +103,38 @@ function shortFolder(folder: string | null) {
   return folder && `${folder}/`.startsWith(`${home}/`) ? `~${folder.slice(home.length)}` : folder
 }
 
+function modelOf({ model, reportedModel }: SavedSession) {
+  const matches = models.filter(({ value, resolvedModel }) =>
+    reportedModel
+      ? [value, resolvedModel].includes(reportedModel)
+      : value === (model ?? 'default')
+  )
+  return (
+    matches.find(({ value }) => value === model) ??
+    matches.find(({ value }) => value !== 'default') ??
+    matches[0]
+  )
+}
+
+function listedModel(session: SavedSession) {
+  const info = modelOf(session)
+  return info?.value === 'default' ? undefined : info
+}
+
+function shownOptions(session: OpenSession): ShownOptions {
+  const { model, effort, mode, reportedModel, reportedMode } = session
+  const info = modelOf(session)
+  const listed = listedModel(session)
+  return {
+    model: listed?.value ?? model,
+    modelName: listed?.displayName ?? reportedModel ?? model,
+    effort,
+    efforts: info ? (info.supportedEffortLevels ?? null) : effort ? [effort] : [],
+    mode: reportedMode ?? mode,
+    auto: info?.supportsAutoMode ?? false
+  }
+}
+
 function stateEvent(): StateEvent {
   return {
     type: 'state',
@@ -114,8 +153,12 @@ function stateEvent(): StateEvent {
       unread: session.unread,
       updatedAt: session.updatedAt,
       question: session.question,
-      suggestion: session.suggestion
+      suggestion: session.suggestion,
+      options: shownOptions(session)
     })),
+    models: models
+      .filter(({ value }) => value !== 'default')
+      .map(({ value, displayName }) => ({ value, name: displayName })),
     front: front.front,
     saveError
   }
@@ -267,12 +310,50 @@ app.whenReady().then(() => {
     }
   }
 
+  async function setOptions(session: OpenSession, patch: Partial<Options>) {
+    try {
+      Object.assign(session, patch, await session.agent?.change(patch))
+    } catch (error) {
+      if (!sessions.has(session.id)) return
+      return setItem(session, { id: randomUUID(), kind: 'notice', text: (error as Error).message })
+    }
+    if (patch.model !== undefined) session.reportedModel = null
+    if (patch.mode !== undefined) session.reportedMode = null
+    changed()
+    await fitEffort(session)
+  }
+
+  async function fitEffort(session: OpenSession) {
+    const info = modelOf(session)
+    const levels: string[] = info?.supportedEffortLevels ?? []
+    if (info && session.effort && !levels.includes(session.effort)) {
+      await setOptions(session, { effort: null })
+    }
+  }
+
+  function reportModel(session: OpenSession, model: string) {
+    const switched = session.reportedModel !== null && session.reportedModel !== model
+    session.reportedModel = model
+    if (session.model && switched) session.model = listedModel(session)?.value ?? model
+  }
+
+  function reportMode(session: OpenSession, mode: string) {
+    session.reportedMode = mode
+    if (session.mode) session.mode = mode === 'bypassPermissions' ? null : mode
+  }
+
   function onAgentEvent(session: OpenSession, event: AgentEvent) {
     if (!sessions.has(session.id)) return
     if (event.type === 'started') {
       session.resumeId = event.resumeId
       session.state = 'working'
       session.suggestion = null
+      reportModel(session, event.model)
+      reportMode(session, event.mode)
+      changed()
+      fitEffort(session)
+    } else if (event.type === 'mode') {
+      reportMode(session, event.mode)
       changed()
     } else if (event.type === 'suggestion') {
       if (session.state !== 'ready') return
@@ -362,6 +443,11 @@ app.whenReady().then(() => {
     }
   })
 
+  ipcMain.handle('session.setOptions', (_, sessionId: string, patch: Partial<Options>) => {
+    const session = sessions.get(sessionId)
+    if (session) return setOptions(session, patch)
+  })
+
   ipcMain.handle('session.load', (_, sessionId: string) => [
     ...(sessions.get(sessionId)?.items.values() ?? [])
   ])
@@ -380,7 +466,7 @@ app.whenReady().then(() => {
     setItem(session, { id, kind: 'user', text })
     changed()
     session.agent ??= start(
-      { folder: session.folder, resumeId: session.resumeId, terminal },
+      { folder: session.folder, resumeId: session.resumeId, options: session, terminal },
       (event) => onAgentEvent(session, event)
     )
     session.agent.send(id, text)
@@ -413,6 +499,13 @@ app.whenReady().then(() => {
   window.webContents.on('will-navigate', (event) => {
     if (event.url !== window.webContents.getURL()) event.preventDefault()
   })
+
+  loadModels(app.getPath('userData'), terminal)
+    .then((loaded) => {
+      models = loaded
+      emit(stateEvent())
+    })
+    .catch(console.error)
 
   window.loadURL(process.env.ELECTRON_RENDERER_URL ?? 'anvil://app/index.html')
 })

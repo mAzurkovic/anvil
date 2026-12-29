@@ -13,6 +13,7 @@ const api: AnvilApi = {
   showSession: (sessionId) => ipcRenderer.invoke('session.seen', sessionId),
   closeSession: (sessionId) => ipcRenderer.invoke('session.close', sessionId),
   selectFolder: (sessionId) => ipcRenderer.invoke('folder.select', sessionId),
+  setOptions: (sessionId, patch) => ipcRenderer.invoke('session.setOptions', sessionId, patch),
   loadItems: (sessionId) => ipcRenderer.invoke('session.load', sessionId),
   send: (sessionId, text) => ipcRenderer.invoke('session.send', sessionId, text),
   answer: (sessionId, itemId, allow) =>

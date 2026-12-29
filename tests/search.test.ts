@@ -182,7 +182,7 @@ test.describe('with sessions in two workspaces', () => {
     await expect(selected(page)).toHaveText(first)
     await page.keyboard.press('ArrowDown')
     await expect(selected(page)).toHaveText(second)
-    const option = page.getByRole('option', { selected: true })
+    const option = page.getByRole('dialog').getByRole('option', { selected: true })
     await expect(field(page)).toHaveAttribute('aria-activedescendant', (await option.getAttribute('id'))!)
     await expect(option).toHaveCSS('background-color', 'rgb(244, 244, 245)')
     for (let press = 0; press < 6; press++) await page.keyboard.press('ArrowDown')
