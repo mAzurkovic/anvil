@@ -14,6 +14,7 @@ import {
   selectFolder,
   sendPrompt,
   startConversation,
+  startNext,
   test as base
 } from './anvil'
 
@@ -61,16 +62,6 @@ async function answerFirst(anvil: ElectronApplication, page: Page, claude: FakeC
   claude.answer('Hi')
   await expect(visible(page, '.answer')).toHaveText('Hi')
   await expect(working(page)).toHaveCount(0)
-}
-
-async function startNext(page: Page, claudes: FakeClaude[], text: string) {
-  const claude = new FakeClaude(`conversation-${claudes.length + 1}`)
-  claudes.push(claude)
-  await page.keyboard.press('Meta+t')
-  await expect(frontTab(page)).toHaveText('New session')
-  await sendPrompt(page, claude, text)
-  claude.begin()
-  return claude
 }
 
 async function sendAndLose(page: Page, claude: FakeClaude, text: string, error = lost) {

@@ -30,7 +30,7 @@
 | **Stop:** stop Claude at any time, then continue the chat | ✅ Available |
 | **Session states:** see which sessions work, need your answer or are ready | ✅ Available |
 | **Search:** find an open session or workspace by its name | ✅ Available |
-| **Inbox:** see which sessions wait for you | 🚧 Planned |
+| **Inbox:** see which sessions wait for you | ✅ Available |
 | **Workspaces:** group related sessions | 🚧 Planned |
 | **History:** continue your open sessions after a restart | ✅ Available |
 | **Codex:** use a different agent | 🚧 Planned, after the first version |
