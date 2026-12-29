@@ -18,6 +18,7 @@ export class FakeClaude {
   prompts: { pid: number; text: string }[] = []
   answers: { id: string; behavior: string; message?: string }[] = []
   promptsBeforeStop: number[] = []
+  initialize?: { promptSuggestions?: boolean }
   private unread: string[] = []
   private socket?: Socket
 
@@ -32,6 +33,7 @@ export class FakeClaude {
         this.starts.push(message)
         this.unread = []
       } else if (message.type === 'control_request') {
+        if (message.request.subtype === 'initialize') this.initialize = message.request
         if (message.request.subtype === 'interrupt') this.promptsBeforeStop.push(this.prompts.length)
         this.reply(message.request_id)
       } else if (message.type === 'control_response') {
@@ -127,6 +129,10 @@ export class FakeClaude {
   answer(text: string, readCount?: number) {
     this.completeText(text)
     this.end(readCount)
+  }
+
+  suggest(suggestion: string) {
+    this.send({ type: 'prompt_suggestion', suggestion })
   }
 
   fail(result: string) {

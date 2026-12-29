@@ -448,7 +448,7 @@ test('shows one message when it cannot save, and Claude continues', async ({ anv
     await expect(error).toHaveText(
       'Anvil cannot save your chats: database is locked. New messages can be lost when Anvil quits.'
     )
-    expect(await error.boundingBox()).toMatchObject({ y: 8 })
+    await expect(error).toBeInViewport({ ratio: 1 })
     claude.answer('Not saved')
     await expect(visible(page, '.answer')).toHaveText(['Hi', 'Not saved'])
   } finally {

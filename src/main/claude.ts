@@ -16,6 +16,7 @@ export type AgentEvent =
   | { type: 'started'; resumeId: string }
   | { type: 'item'; item: Item }
   | { type: 'turnEnd'; more: boolean }
+  | { type: 'suggestion'; text: string }
   | { type: 'closed'; takenBack?: string[] }
 
 const cannotContinue = /^(No conversation found with session ID|Failed to resume session)/
@@ -152,6 +153,8 @@ export function start(
       }
     } else if (message.type === 'result') {
       endTurn(message)
+    } else if (message.type === 'prompt_suggestion') {
+      onEvent({ type: 'suggestion', text: message.suggestion })
     }
   }
 
@@ -177,6 +180,7 @@ export function start(
           disallowedTools: ['AskUserQuestion'],
           canUseTool,
           includePartialMessages: true,
+          promptSuggestions: true,
           systemPrompt: { type: 'preset', preset: 'claude_code' },
           env: found?.env,
           pathToClaudeCodeExecutable: found ? found.claude : process.env.ANVIL_CLAUDE_PATH

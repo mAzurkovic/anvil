@@ -46,7 +46,9 @@ interface Session {
   folder: string | null
   state: 'new' | 'working' | 'needs' | 'ready'
   unread: boolean
+  updatedAt: number | null
   question: string | null
+  suggestion: string | null
 }
 
 interface StateEvent {

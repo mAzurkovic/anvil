@@ -1,21 +1,48 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  type RefObject
+} from 'react'
+import logo from '../../design/logo/logo.svg'
 import { colors } from '../colors'
 import { showsDot, StateDot } from './StateDot'
 import { CloseSession, IconButton, SidebarButton } from './Tabs'
+
+const MINUTE_MS = 60_000
+
+function age(time: number) {
+  const minutes = Math.floor((Date.now() - time) / MINUTE_MS)
+  if (minutes < 1) return 'now'
+  if (minutes < 60) return `${minutes}m`
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h`
+  return `${Math.floor(minutes / (24 * 60))}d`
+}
 
 export function isRenaming() {
   return document.activeElement?.matches('.sidebar input')
 }
 
-export function Sidebar({ state, open, onHide, onSearch, focusPrompt }: {
+export function Sidebar({ state, open, width, onHide, onSearch, onPoint, focusPrompt }: {
   state: StateEvent
   open: boolean
+  width: number
   onHide: () => void
   onSearch: () => void
+  onPoint: (sessionId: string) => void
   focusPrompt: () => void
 }) {
   const list = useRef<HTMLElement>(null)
   const firstClick = useRef<Element>(null)
+  const [, updateAges] = useState(0)
+
+  useEffect(() => {
+    const timer = setInterval(() => updateAges((count) => count + 1), MINUTE_MS / 2)
+    return () => clearInterval(timer)
+  }, [])
 
   useEffect(() => {
     list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
@@ -32,7 +59,26 @@ export function Sidebar({ state, open, onHide, onSearch, focusPrompt }: {
   }
 
   return (
-    <div className="sidebar" hidden={!open} onClickCapture={onClickCapture}>
+    <div
+      className="sidebar"
+      inert={!open}
+      style={{ width, '--width': `${width}px` } as CSSProperties}
+      onClickCapture={onClickCapture}
+    >
+      <div className="window-bar">
+        <SidebarButton label="Hide sidebar" arrow="M11 6L9 8l2 2" onClick={onHide} />
+        <img className="logo" src={logo} alt="Anvil" />
+        <IconButton
+          className="compose"
+          label="New session"
+          onClick={() => {
+            window.anvil.createSession()
+            focusPrompt()
+          }}
+        >
+          <path d="M8 2.5H4A1.5 1.5 0 0 0 2.5 4v8A1.5 1.5 0 0 0 4 13.5h8a1.5 1.5 0 0 0 1.5-1.5V8M6 10l.5-2.2 5.6-5.6a1.2 1.2 0 0 1 1.7 1.7L8.2 9.5z" />
+        </IconButton>
+      </div>
       <nav className="workspaces" ref={list} aria-label="Workspaces">
         <button type="button" className="open-search" onClick={onSearch}>
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
@@ -43,7 +89,6 @@ export function Sidebar({ state, open, onHide, onSearch, focusPrompt }: {
           <kbd>⌘K</kbd>
         </button>
         <div className="sidebar-title">
-          <SidebarButton label="Hide sidebar" arrow="M11 6L9 8l2 2" onClick={onHide} />
           <span className="sidebar-text">Workspaces</span>
           <IconButton
             className="add"
@@ -55,16 +100,6 @@ export function Sidebar({ state, open, onHide, onSearch, focusPrompt }: {
           >
             <path d="M14 7V5.5a1 1 0 0 0-1-1H8L6.5 3H3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h5M12 9.5v5M9.5 12h5" />
           </IconButton>
-          <IconButton
-            className="compose"
-            label="New session"
-            onClick={() => {
-              window.anvil.createSession()
-              focusPrompt()
-            }}
-          >
-            <path d="M8 2.5H4A1.5 1.5 0 0 0 2.5 4v8A1.5 1.5 0 0 0 4 13.5h8a1.5 1.5 0 0 0 1.5-1.5V8M6 10l.5-2.2 5.6-5.6a1.2 1.2 0 0 1 1.7 1.7L8.2 9.5z" />
-          </IconButton>
         </div>
         {state.workspaces.map((workspace) => (
           <WorkspaceGroup
@@ -73,16 +108,21 @@ export function Sidebar({ state, open, onHide, onSearch, focusPrompt }: {
             sessions={state.sessions.filter(({ workspaceId }) => workspaceId === workspace.id)}
             front={state.front}
             firstClick={firstClick}
+            onPoint={onPoint}
             focusPrompt={focusPrompt}
           />
         ))}
       </nav>
-      <Inbox state={state} focusPrompt={focusPrompt} />
+      <Inbox state={state} onPoint={onPoint} focusPrompt={focusPrompt} />
     </div>
   )
 }
 
-function Inbox({ state, focusPrompt }: { state: StateEvent; focusPrompt: () => void }) {
+function Inbox({ state, onPoint, focusPrompt }: {
+  state: StateEvent
+  onPoint: (sessionId: string) => void
+  focusPrompt: () => void
+}) {
   const rows = (['needs', 'ready'] as const).flatMap((wanted) =>
     state.workspaces.flatMap((workspace) =>
       state.sessions
@@ -105,6 +145,7 @@ function Inbox({ state, focusPrompt }: { state: StateEvent; focusPrompt: () => v
                 type="button"
                 className="inbox-row"
                 title={session.title}
+                onMouseEnter={() => onPoint(session.id)}
                 onClick={({ detail }) => {
                   if (detail < 2) window.anvil.showSession(session.id)
                   focusPrompt()
@@ -151,18 +192,20 @@ function NameField({ label, name, current, focusPrompt, onSave }: {
   )
 }
 
-function SessionRow({ session, current, firstClick, focusPrompt }: {
+function SessionRow({ session, current, firstClick, onPoint, focusPrompt }: {
   session: Session
   current: boolean
+  onPoint: (sessionId: string) => void
   firstClick: RefObject<Node | null>
   focusPrompt: () => void
 }) {
-  const { id, title } = session
+  const { id, title, updatedAt } = session
   const [renaming, setRenaming] = useState(false)
 
   return (
     <div
       className="sidebar-row"
+      onMouseEnter={() => onPoint(id)}
       onDoubleClick={({ currentTarget }) => {
         if (currentTarget.contains(firstClick.current)) setRenaming(true)
       }}
@@ -192,6 +235,7 @@ function SessionRow({ session, current, firstClick, focusPrompt }: {
           >
             <StateDot sessions={[session]} />
             <span className="sidebar-text">{title}</span>
+            {updatedAt && <span className="age" aria-hidden="true">{age(updatedAt)}</span>}
           </button>
           {current && (
             <>
@@ -215,8 +259,9 @@ function SessionRow({ session, current, firstClick, focusPrompt }: {
   )
 }
 
-function WorkspaceGroup({ workspace, sessions, front, firstClick, focusPrompt }: {
+function WorkspaceGroup({ workspace, sessions, front, firstClick, onPoint, focusPrompt }: {
   workspace: Workspace
+  onPoint: (sessionId: string) => void
   sessions: Session[]
   front: string
   firstClick: RefObject<Node | null>
@@ -225,7 +270,7 @@ function WorkspaceGroup({ workspace, sessions, front, firstClick, focusPrompt }:
   const { id, name, color } = workspace
   const [open, setOpen] = useState(true)
   const [renaming, setRenaming] = useState(false)
-  const square = <span className="color" style={{ background: color }} />
+  const line = <span className="color" style={{ background: color }} />
   const current = !open && workspace.front === front
   const summary = (
     <>
@@ -236,7 +281,7 @@ function WorkspaceGroup({ workspace, sessions, front, firstClick, focusPrompt }:
 
   return (
     <div>
-      <div className="sidebar-row">
+      <div className="sidebar-row workspace-row">
         <button
           type="button"
           className="arrow"
@@ -250,7 +295,7 @@ function WorkspaceGroup({ workspace, sessions, front, firstClick, focusPrompt }:
         </button>
         {renaming ? (
           <>
-            {square}
+            {line}
             <NameField
               label="Workspace name"
               name={name}
@@ -274,7 +319,7 @@ function WorkspaceGroup({ workspace, sessions, front, firstClick, focusPrompt }:
               focusPrompt()
             }}
           >
-            {square}
+            {line}
             <span className="sidebar-text">{name}</span>
             {summary}
           </button>
@@ -345,6 +390,7 @@ function WorkspaceGroup({ workspace, sessions, front, firstClick, focusPrompt }:
               session={session}
               current={session.id === front}
               firstClick={firstClick}
+              onPoint={onPoint}
               focusPrompt={focusPrompt}
             />
           ))}

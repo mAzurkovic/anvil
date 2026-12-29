@@ -19,31 +19,82 @@ button:enabled {
 main {
   height: 100vh;
   display: grid;
-  grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) auto / auto minmax(0, 1fr);
+}
+
+#root > p {
+  margin: 48px 20px;
+}
+
+/* The user moves the window with the top bars. */
+.window-bar,
+.tabs {
+  -webkit-app-region: drag;
+}
+
+.window-bar button,
+.tabs button,
+.resizer {
+  -webkit-app-region: no-drag;
+}
+
+.window-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  margin-bottom: 6px;
+  padding-right: 12px;
+}
+
+.window-bar,
+.beside-buttons {
+  /* The close, minimize and zoom buttons of macOS are there, but not in full screen. */
+  padding-left: max(8px, env(titlebar-area-x, 0px) - 8px);
+}
+
+.resizer {
+  grid-area: 1 / 2;
+  z-index: 2;
+  width: 7px;
+  margin-left: -4px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.resizer:hover,
+.resizer:active,
+.resizer:focus-visible {
+  outline: 0;
+  background: linear-gradient(90deg, transparent 2px, #b4bcc4 2px 4px, transparent 4px);
 }
 
 .save-error {
-  grid-column: 1 / -1;
+  grid-area: 2 / 1 / auto / -1;
   margin: 8px;
 }
 
 .sidebar {
-  grid-row: 2;
+  grid-area: 1 / 1;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  width: 296px;
   border-right: 1px solid #e4e4e7;
   background: #f8f9f9;
+  color: #6b727b;
+  transition: 0.16s ease-out;
+  transition-property: margin-left, visibility;
 }
 
-.sidebar[hidden] {
-  display: none;
+.sidebar[inert] {
+  margin-left: calc(-1 * var(--width));
+  visibility: hidden;
 }
 
 .workspaces {
   flex: 1;
-  padding: 14px 10px;
+  padding: 0 10px 14px;
   overflow-y: auto;
 }
 
@@ -64,7 +115,6 @@ main {
   flex: none;
   height: 26px;
   padding: 0 8px;
-  font-weight: 600;
 }
 
 .inbox-count {
@@ -88,7 +138,14 @@ main {
   width: 100%;
   min-height: 32px;
   padding: 0 10px;
+  border-radius: 8px;
+  color: #50555c;
   text-align: left;
+}
+
+.sidebar .inbox-row:hover {
+  background: #eeeff0;
+  color: #2b2e34;
 }
 
 .inbox-workspace {
@@ -114,18 +171,28 @@ main {
 }
 
 .sidebar-title {
-  padding: 0 2px 2px 0;
-  font-weight: 600;
+  padding: 0 2px 2px 8px;
+}
+
+.logo {
+  height: 14px;
+  margin: 0 auto;
 }
 
 .sidebar-row {
+  position: relative;
   padding-right: 2px;
   border-radius: 8px;
 }
 
+.sidebar-row:hover:not(:where(.workspace-row)) {
+  background: #eeeff0;
+  color: #2b2e34;
+}
+
 .sidebar-row:has([aria-current='true']) {
-  background: #fff;
-  box-shadow: inset 0 0 0 1px #e4e4e7;
+  background: #e4e5e7;
+  color: #2b2e34;
 }
 
 .sidebar-row > .sidebar-name {
@@ -135,13 +202,13 @@ main {
   align-items: center;
   gap: 10px;
   min-height: 36px;
-  padding: 0;
-  font-weight: 500;
+  padding: 0 0 0 2px;
   text-align: left;
 }
 
 .sidebar-sessions {
-  padding: 2px 0 6px 20px;
+  padding: 0 0 10px;
+  color: #50555c;
 }
 
 .sidebar-sessions .sidebar-row {
@@ -155,15 +222,12 @@ main {
 }
 
 .sidebar-sessions .state {
-  margin-left: -18px;
+  margin-right: 2px;
+  margin-left: -20px;
 }
 
 .sidebar-row > .state {
-  margin-left: 10px;
-}
-
-.sidebar-sessions .sidebar-name:not([aria-current='true']) {
-  font-weight: 400;
+  margin-left: 8px;
 }
 
 .sidebar-text {
@@ -188,16 +252,23 @@ main {
 
 .color {
   flex: none;
-  width: 12px;
-  height: 12px;
-  margin-left: 2px;
-  border-radius: 4px;
+  position: absolute;
+  left: 0;
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+}
+
+.age {
+  flex: none;
+  padding-right: 4px;
+  color: #6b7480;
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .count {
-  color: #5b6570;
   font-size: 12px;
-  font-weight: 400;
 }
 
 .sidebar input {
@@ -205,7 +276,7 @@ main {
   box-sizing: border-box;
   min-width: 0;
   height: 24px;
-  margin: 6px 0 6px 5px;
+  margin: 6px 0 6px -3px;
   padding: 0 4px;
   border: 1px solid #2563eb;
   border-radius: 5px;
@@ -227,13 +298,21 @@ main {
   width: 100%;
   height: 36px;
   margin-bottom: 14px;
-  padding: 0 10px;
+  padding: 0 8px 0 10px;
+  border: 1px solid #e0e1e4;
   border-radius: 8px;
-  background: #ebebed;
   text-align: left;
 }
 
+.sidebar .open-search:hover {
+  background: #eeeff0;
+  color: #2b2e34;
+}
+
 kbd {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #e9eaec;
   font-size: 11px;
 }
 
@@ -293,7 +372,7 @@ kbd {
 }
 
 .result-mark .color {
-  margin: 0;
+  position: static;
 }
 
 .result-text {
@@ -334,6 +413,33 @@ kbd {
   padding: 16px 18px;
 }
 
+/* The buttons of a row show only when the user points at it or uses the keyboard. */
+.sidebar-row > :is(.rename, .close, .options) {
+  opacity: 0;
+}
+
+.sidebar-row:is(:hover, :focus-within, :has(:popover-open)) > :is(.rename, .close, .options) {
+  opacity: 1;
+}
+
+.sidebar-row > .rename {
+  position: absolute;
+  right: 28px;
+}
+
+.sidebar-row > .close {
+  position: absolute;
+  right: 2px;
+}
+
+.sidebar-row:has(> .close):is(:hover, :focus-within) > .sidebar-name {
+  padding-right: 54px;
+}
+
+.sidebar-row:has(> .close):is(:hover, :focus-within) .age {
+  display: none;
+}
+
 .menu {
   position-area: bottom span-left;
   position-try-fallbacks: flip-block;
@@ -343,7 +449,7 @@ kbd {
   padding: 4px;
   border: 1px solid #d5d9dd;
   border-radius: 10px;
-  color: inherit;
+  color: #4a535d;
   box-shadow: 0 8px 24px rgb(22 25 29 / 12%);
 }
 
@@ -357,6 +463,7 @@ kbd {
 .menu button:hover,
 .menu button:focus-visible {
   background: #f4f4f5;
+  color: #2b2e34;
 }
 
 .colors {
@@ -377,7 +484,7 @@ kbd {
 }
 
 .workspace {
-  grid-area: 2 / 2;
+  grid-area: 1 / 2;
   display: flex;
   flex-direction: column;
 }
@@ -387,9 +494,13 @@ kbd {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 0 8px;
+  padding-right: 8px;
   border-bottom: 1px solid #e3e6e9;
   overflow-x: auto;
+}
+
+.tabs:not(.beside-buttons) {
+  padding-left: 8px;
 }
 
 .tab {
@@ -457,6 +568,11 @@ kbd {
 .options {
   width: 32px;
   height: 32px;
+}
+
+.sidebar :is(.add, .compose, .toggle-sidebar, .options, .rename, .close):hover {
+  background: rgb(0 0 0 / 7%);
+  color: #2b2e34;
 }
 
 .tabs svg,
@@ -552,10 +668,13 @@ h1 {
 }
 
 .working {
+  align-self: flex-start;
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #5b6570;
+  background: linear-gradient(100deg, #5b6570 25%, #a6adb5 50%, #5b6570 75%) 100% / 300% text;
+  color: transparent;
+  animation: glow 2.4s linear infinite;
 }
 
 .working::before {
@@ -587,12 +706,18 @@ h1 {
 }
 
 .ready-dot {
-  animation: pulse 2s ease-in-out;
+  animation: blink 0.6s ease-in-out 3;
 }
 
 .needs-dot {
   background-color: #2563eb;
   animation: blink 1.2s ease-in-out infinite;
+}
+
+@keyframes glow {
+  to {
+    background-position: 0;
+  }
 }
 
 @keyframes breathe {
@@ -608,13 +733,12 @@ h1 {
   }
 }
 
-@keyframes pulse {
-  50% {
-    transform: scale(1.8);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
+  .sidebar {
+    transition: none;
+  }
+
+  .working,
   .working::before,
   .state {
     animation: none;
@@ -921,6 +1045,46 @@ code {
 
 .prompt-box:focus-within {
   border-color: #cdd3d8;
+}
+
+.prompt-text {
+  position: relative;
+  display: grid;
+}
+
+.suggestion {
+  position: absolute;
+  inset: 0;
+  padding: 0 2px;
+  overflow: hidden;
+  font-size: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  pointer-events: none;
+}
+
+.suggestion-text {
+  visibility: hidden;
+}
+
+.prompt-box .suggestion-key {
+  display: inline-block;
+  width: auto;
+  height: 20px;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: #e8effd;
+  color: #2563eb;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+  vertical-align: 1px;
+  pointer-events: auto;
+}
+
+.prompt-box .suggestion-key:hover {
+  background: #d5e2fc;
 }
 
 .prompt-box textarea {

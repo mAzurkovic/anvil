@@ -15,6 +15,7 @@ export interface SavedSession {
   folder: string | null
   resumeId: string | null
   unread: boolean
+  updatedAt: number | null
 }
 
 export interface SavedItem {
@@ -36,14 +37,16 @@ export function openStorage(file: string) {
       position INTEGER PRIMARY KEY, sessionId, id, data, UNIQUE(sessionId, id)
     );
   `)
-  if (!database.prepare("SELECT 1 FROM pragma_table_info('session') WHERE name = 'unread'").get()) {
-    database.exec('ALTER TABLE session ADD COLUMN unread')
+  const hasColumn = database.prepare("SELECT 1 FROM pragma_table_info('session') WHERE name = ?")
+  for (const column of ['unread', 'updatedAt']) {
+    if (!hasColumn.get(column)) database.exec(`ALTER TABLE session ADD COLUMN ${column}`)
   }
   const insertWorkspace = database.prepare(
     'INSERT INTO workspace(id, name, color, folder, front, inFront) VALUES (?, ?, ?, ?, ?, ?)'
   )
   const insertSession = database.prepare(
-    'INSERT INTO session(id, workspaceId, title, folder, resumeId, unread) VALUES (?, ?, ?, ?, ?, ?)'
+    `INSERT INTO session(id, workspaceId, title, folder, resumeId, unread, updatedAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
   )
   const upsertItem = database.prepare(
     `INSERT INTO item(sessionId, id, data) VALUES (?, ?, ?)
@@ -86,8 +89,8 @@ export function openStorage(file: string) {
           const { id, name, color, folder, front: frontSession } = workspace
           insertWorkspace.run(id, name, color, folder, frontSession, Number(workspace === front))
         }
-        for (const { id, workspaceId, title, folder, resumeId, unread } of sessions) {
-          insertSession.run(id, workspaceId, title, folder, resumeId, Number(unread))
+        for (const { id, workspaceId, title, folder, resumeId, unread, updatedAt } of sessions) {
+          insertSession.run(id, workspaceId, title, folder, resumeId, Number(unread), updatedAt)
         }
         if (items) {
           database.exec('DELETE FROM item')

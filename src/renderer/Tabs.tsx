@@ -59,7 +59,7 @@ export function Tabs({ sessions, front, sidebarOpen, onShowSidebar, onClick }: {
   }, [front, frontSession?.title, ['working', 'needs'].includes(frontSession?.state ?? '')])
 
   return (
-    <div className="tabs" role="group" aria-label="Sessions" onClick={onClick}>
+    <div className={sidebarOpen ? 'tabs' : 'tabs beside-buttons'} role="group" aria-label="Sessions" onClick={onClick}>
       {!sidebarOpen && (
         <SidebarButton label="Show sidebar" arrow="M9 6l2 2-2 2" onClick={onShowSidebar} />
       )}
