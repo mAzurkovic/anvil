@@ -1,15 +1,28 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { colors } from '../colors'
 import { AddButton, CloseSession, PlusIcon } from './Tabs'
+
+export function isRenaming() {
+  return document.activeElement?.matches('.sidebar input')
+}
 
 export function Sidebar({ state, focusPrompt }: { state: StateEvent; focusPrompt: () => void }) {
   const list = useRef<HTMLElement>(null)
+  const firstClick = useRef<Node>(null)
 
   useEffect(() => {
     list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [state.front])
 
   return (
-    <nav className="sidebar" ref={list} aria-label="Workspaces">
+    <nav
+      className="sidebar"
+      ref={list}
+      aria-label="Workspaces"
+      onClickCapture={({ detail, target }) => {
+        if (detail < 2) firstClick.current = target as Node
+      }}
+    >
       <div className="sidebar-title">
         Workspaces
         <AddButton
@@ -26,6 +39,7 @@ export function Sidebar({ state, focusPrompt }: { state: StateEvent; focusPrompt
           workspace={workspace}
           sessions={state.sessions.filter(({ workspaceId }) => workspaceId === workspace.id)}
           front={state.front}
+          firstClick={firstClick}
           focusPrompt={focusPrompt}
         />
       ))}
@@ -33,10 +47,97 @@ export function Sidebar({ state, focusPrompt }: { state: StateEvent; focusPrompt
   )
 }
 
-function WorkspaceGroup({ workspace, sessions, front, focusPrompt }: {
+function NameField({ label, name, current, focusPrompt, onSave }: {
+  label: string
+  name: string
+  current: boolean
+  focusPrompt: () => void
+  onSave: (name: string) => void
+}) {
+  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing || !['Enter', 'Escape'].includes(event.key)) return
+    event.preventDefault()
+    if (event.key === 'Escape') event.currentTarget.value = ''
+    focusPrompt()
+  }
+
+  return (
+    <input
+      aria-label={label}
+      aria-current={current}
+      defaultValue={name}
+      autoFocus
+      onFocus={({ target }) => target.select()}
+      onKeyDown={onKeyDown}
+      onBlur={({ target }) => onSave(target.value)}
+    />
+  )
+}
+
+function SessionRow({ session: { id, title }, current, firstClick, focusPrompt }: {
+  session: Session
+  current: boolean
+  firstClick: RefObject<Node | null>
+  focusPrompt: () => void
+}) {
+  const [renaming, setRenaming] = useState(false)
+
+  return (
+    <div
+      className="sidebar-row"
+      onDoubleClick={({ currentTarget }) => {
+        if (currentTarget.contains(firstClick.current)) setRenaming(true)
+      }}
+    >
+      {renaming ? (
+        <NameField
+          label="Session name"
+          name={title}
+          current={current}
+          focusPrompt={focusPrompt}
+          onSave={(name) => {
+            window.anvil.renameSession(id, name)
+            setRenaming(false)
+          }}
+        />
+      ) : (
+        <>
+          <button
+            type="button"
+            className="sidebar-name"
+            aria-current={current}
+            title={title}
+            onClick={({ detail }) => detail < 2 && window.anvil.showSession(id)}
+          >
+            <span className="sidebar-text">{title}</span>
+          </button>
+          {current && (
+            <>
+              <button
+                type="button"
+                className="rename"
+                aria-label={`Rename ${title}`}
+                title="Rename"
+                onClick={({ detail }) => detail < 2 && setRenaming(true)}
+              >
+                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16">
+                  <path d="M3 13l.6-2.8 7.1-7.1 2.2 2.2-7.1 7.1z" />
+                </svg>
+              </button>
+              <CloseSession id={id} title={title} />
+            </>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+function WorkspaceGroup({ workspace, sessions, front, firstClick, focusPrompt }: {
   workspace: Workspace
   sessions: Session[]
   front: string
+  firstClick: RefObject<Node | null>
   focusPrompt: () => void
 }) {
   const { id, name, color } = workspace
@@ -45,13 +146,6 @@ function WorkspaceGroup({ workspace, sessions, front, focusPrompt }: {
   const square = <span className="color" style={{ background: color }} />
   const current = !open && workspace.front === front
   const count = !open && <span className="count">{sessions.length}</span>
-
-  function onRenameKey(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing || !['Enter', 'Escape'].includes(event.key)) return
-    event.preventDefault()
-    if (event.key === 'Escape') event.currentTarget.value = ''
-    focusPrompt()
-  }
 
   return (
     <div>
@@ -70,15 +164,13 @@ function WorkspaceGroup({ workspace, sessions, front, focusPrompt }: {
         {renaming ? (
           <>
             {square}
-            <input
-              aria-label="Workspace name"
-              aria-current={current}
-              defaultValue={name}
-              autoFocus
-              onFocus={({ target }) => target.select()}
-              onKeyDown={onRenameKey}
-              onBlur={({ target }) => {
-                window.anvil.renameWorkspace(id, target.value)
+            <NameField
+              label="Workspace name"
+              name={name}
+              current={current}
+              focusPrompt={focusPrompt}
+              onSave={(name) => {
+                window.anvil.renameWorkspace(id, name)
                 setRenaming(false)
               }}
             />
@@ -120,6 +212,18 @@ function WorkspaceGroup({ workspace, sessions, front, focusPrompt }: {
           >
             Rename
           </button>
+          <div className="colors" role="group" aria-label="Color">
+            {colors.map(({ name, value }) => (
+              <button
+                key={value}
+                type="button"
+                aria-label={name}
+                aria-pressed={value === color}
+                style={{ background: value }}
+                onClick={() => window.anvil.setWorkspaceColor(id, value)}
+              />
+            ))}
+          </div>
           <button
             type="button"
             onClick={() => {
@@ -132,20 +236,20 @@ function WorkspaceGroup({ workspace, sessions, front, focusPrompt }: {
         </div>
       </div>
       {open && (
-        <div className="sidebar-sessions" role="group" aria-label={name} onClick={focusPrompt}>
-          {sessions.map(({ id, title }) => (
-            <div key={id} className="sidebar-row">
-              <button
-                type="button"
-                className="sidebar-name"
-                aria-current={id === front}
-                title={title}
-                onClick={({ detail }) => detail < 2 && window.anvil.showSession(id)}
-              >
-                <span className="sidebar-text">{title}</span>
-              </button>
-              {id === front && <CloseSession id={id} title={title} />}
-            </div>
+        <div
+          className="sidebar-sessions"
+          role="group"
+          aria-label={name}
+          onClick={() => !isRenaming() && focusPrompt()}
+        >
+          {sessions.map((session) => (
+            <SessionRow
+              key={session.id}
+              session={session}
+              current={session.id === front}
+              firstClick={firstClick}
+              focusPrompt={focusPrompt}
+            />
           ))}
           {sessions.every(({ state }) => state !== 'new') && (
             <button

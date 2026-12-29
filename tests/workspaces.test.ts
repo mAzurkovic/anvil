@@ -19,6 +19,9 @@ const arrow = (page: Page, name: string) =>
 const sessionList = (page: Page, name: string) => page.getByRole('group', { name, exact: true })
 const sessionNames = (page: Page) => page.locator('.sidebar-sessions .sidebar-text')
 const nameField = (page: Page) => page.getByRole('textbox', { name: 'Workspace name' })
+const sessionField = (page: Page) => page.getByRole('textbox', { name: 'Session name' })
+const pencil = (page: Page, title: string) =>
+  page.getByRole('button', { name: `Rename ${title}`, exact: true })
 const titles = (page: Page) => page.locator('.tab-title')
 const frontTab = (page: Page) => page.locator('.tab-name[aria-current="true"] .tab-title')
 const frontRow = (page: Page) => page.locator('.sidebar-name[aria-current="true"]')
@@ -345,9 +348,152 @@ test.describe('name', () => {
   })
 })
 
+test.describe('name of a session', () => {
+  test('changes with Enter or a click outside, and stays with Escape or no text', async ({ anvil, page, claude, folder }) => {
+    await startConversation(anvil, page, claude, folder)
+    await pencil(page, 'Hello').click()
+    await expect(sessionField(page)).toBeFocused()
+    await expect(sessionField(page)).toHaveValue('Hello')
+    await expect(pencil(page, 'Hello')).toHaveCount(0)
+    await expect(sidebar(page).getByRole('button', { name: 'Close Hello' })).toHaveCount(0)
+    await page.keyboard.type('  Login bug ')
+    await page.keyboard.press('Enter')
+    await expect(sessionNames(page)).toHaveText(['Login bug'])
+    await expect(titles(page)).toHaveText(['Login bug'])
+    await expect(message(page)).toBeFocused()
+
+    await pencil(page, 'Login bug').click()
+    await sessionField(page).fill('Billing')
+    await page.locator('.messages').click()
+    await expect(sessionNames(page)).toHaveText(['Billing'])
+    await expect(titles(page)).toHaveText(['Billing'])
+
+    for (const { text, key } of [{ text: 'Other', key: 'Escape' }, { text: '   ', key: 'Enter' }]) {
+      await pencil(page, 'Billing').click()
+      await sessionField(page).fill(text)
+      await sessionField(page).press(key)
+      await expect(sessionField(page)).toHaveCount(0)
+      await expect(message(page)).toBeFocused()
+      await page.waitForTimeout(200)
+      await expect(sessionNames(page)).toHaveText(['Billing'])
+    }
+
+    claude.answer('Still here')
+    await expect(visible(page, '.answer')).toHaveText(['Still here'])
+    expect(claude.promptsBeforeStop).toEqual([])
+    await sendPrompt(page, claude, 'Another prompt')
+    await expect(titles(page)).toHaveText(['Billing'])
+  })
+
+  test('stays after the first prompt when the user saved it before', async ({ anvil, page, claude, folder }) => {
+    await pencil(page, 'New session').click()
+    await sessionField(page).fill('Mine')
+    await sessionField(page).press('Enter')
+    await expect(titles(page)).toHaveText(['Mine'])
+    await startConversation(anvil, page, claude, folder)
+    await expect(names(page)).toHaveText([basename(folder)])
+    await expect(sessionNames(page)).toHaveText(['Mine'])
+    await expect(titles(page)).toHaveText(['Mine'])
+  })
+
+  test('is still set by the first prompt after a rename that changed no text', async ({ anvil, page, claude, folder }) => {
+    await pencil(page, 'New session').click()
+    await sessionField(page).press('Enter')
+    await startConversation(anvil, page, claude, folder)
+    await expect(sessionNames(page)).toHaveText(['Hello'])
+  })
+
+  test('changes with a double click on any row, which comes to the front', async ({ anvil, page, claude, claudes, folder }) => {
+    await startConversation(anvil, page, claude, folder)
+    await startIn(anvil, page, claudes, join(folder, 'api'), 'Other')
+    await sessionNames(page).first().dblclick()
+    await expect(frontTab(page)).toHaveText('Hello')
+    await page.waitForTimeout(200)
+    await expect(sessionField(page)).toBeFocused()
+    await page.keyboard.type('Other')
+    await page.keyboard.press('Enter')
+    await expect(sessionNames(page)).toHaveText(['Other', 'Other'])
+    await expect(titles(page)).toHaveText(['Other'])
+  })
+
+  test('changes with a double click where the x appears, and closes no session', async ({ anvil, page, claude, claudes, folder }) => {
+    await startConversation(anvil, page, claude, folder)
+    await startNext(page, claudes, 'Second')
+    const row = page.locator('.sidebar-sessions .sidebar-row').first()
+    const { width, height } = (await row.boundingBox())!
+    await row.dblclick({ position: { x: width - 14, y: height / 2 } })
+    await expect(sessionField(page)).toHaveValue('Hello')
+    await expect(titles(page)).toHaveText(['Hello', 'Second'])
+  })
+
+  test('keeps its field open for clicks and a selection with the mouse', async ({ page }) => {
+    await pencil(page, 'New session').click()
+    await sessionField(page).click()
+    const { x, y, width, height } = (await sessionField(page).boundingBox())!
+    await page.mouse.move(x + width / 2, y + height / 2)
+    await page.mouse.down()
+    await page.mouse.move(x - 10, y + height / 2)
+    await page.mouse.up()
+    await page.waitForTimeout(200)
+    await expect(sessionField(page)).toBeFocused()
+  })
+
+  test('shows no field for a double click on the x', async ({ anvil, page, claude, claudes, folder }) => {
+    await startConversation(anvil, page, claude, folder)
+    await startNext(page, claudes, 'Second')
+    await sessionNames(page).first().click()
+    await sidebar(page).getByRole('button', { name: 'Close Hello' }).dblclick()
+    await expect(sessionNames(page)).toHaveText(['Second'])
+    await page.waitForTimeout(200)
+    await expect(sessionField(page)).toHaveCount(0)
+  })
+})
+
+test.describe('color', () => {
+  const swatches = (page: Page) =>
+    page.getByRole('group', { name: 'Color', exact: true }).getByRole('button')
+  const swatch = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+
+  test('changes in the open menu, while the session in front and Claude continue', async ({ anvil, page, claude, claudes, folder }) => {
+    await startConversation(anvil, page, claude, folder)
+    await startIn(anvil, page, claudes, join(folder, 'api'), 'Other')
+    await page.getByRole('button', { name: `Options for ${basename(folder)}`, exact: true }).click()
+    expect(
+      await swatches(page).evaluateAll((buttons) =>
+        buttons.map((button) => [button.ariaLabel, getComputedStyle(button).backgroundColor])
+      )
+    ).toEqual([['Teal', teal], ['Indigo', indigo], ['Plum', plum], ['Olive', olive], ['Blue', blue]])
+    await expect(swatch(page, 'Teal')).toHaveAttribute('aria-pressed', 'true')
+    for (const { name, color } of [{ name: 'Plum', color: plum }, { name: 'Indigo', color: indigo }]) {
+      await swatch(page, name).click()
+      await expect.poll(() => colors(page)).toEqual([color, indigo])
+      await expect(swatch(page, name)).toBeVisible()
+      await expect(swatch(page, name)).toHaveCSS('box-shadow', /rgb\(43, 46, 52\)/)
+      await expect(swatches(page).and(page.locator('[aria-pressed="true"]'))).toHaveCount(1)
+      await expect(swatch(page, name)).toHaveAttribute('aria-pressed', 'true')
+    }
+    await expect(frontTab(page)).toHaveText('Other')
+    claude.answer('Still here')
+    await names(page).first().click()
+    await expect(visible(page, '.answer')).toHaveText(['Still here'])
+    expect(claude.promptsBeforeStop).toEqual([])
+  })
+
+  test('counts for the color of the next workspace', async ({ anvil, page, claude, folder }) => {
+    await startConversation(anvil, page, claude, folder)
+    await page.getByRole('button', { name: `Options for ${basename(folder)}`, exact: true }).click()
+    await swatch(page, 'Indigo').click()
+    await expect.poll(() => colors(page)).toEqual([indigo])
+    await page.keyboard.press('Escape')
+    await addWorkspace(page).click()
+    await expect(names(page)).toHaveCount(2)
+    expect(await colors(page)).toEqual([indigo, teal])
+  })
+})
+
 test('the menu closes with Escape and with a click outside', async ({ page }) => {
   const options = page.getByRole('button', { name: 'Options for New workspace' })
-  const rename = page.getByRole('button', { name: 'Rename' })
+  const rename = page.getByRole('button', { name: 'Rename', exact: true })
   for (const close of [() => page.keyboard.press('Escape'), () => page.getByRole('heading').click()]) {
     await options.click()
     await expect(rename).toBeVisible()
@@ -415,15 +561,17 @@ test.describe('close', () => {
   })
 
   for (const { below, hidden } of [
-    { below: 'Third', hidden: [] },
-    { below: 'e', hidden: ['c', 'd'] }
+    { below: 'Fourth', hidden: [] },
+    { below: 'f', hidden: ['c', 'd', 'e'] }
   ]) {
     test(`keeps the session in front for a double click above the row "${below}"`, async ({ anvil, page, claudes, folder }) => {
       await startIn(anvil, page, claudes, join(folder, 'b'), 'In b')
       await startIn(anvil, page, claudes, join(folder, 'c'), 'Second')
       await startNext(page, claudes, 'Third')
+      await startNext(page, claudes, 'Fourth')
       await startIn(anvil, page, claudes, join(folder, 'd'), 'In d')
       await startIn(anvil, page, claudes, join(folder, 'e'), 'In e')
+      await startIn(anvil, page, claudes, join(folder, 'f'), 'In f')
       for (const name of hidden) await arrow(page, name).click()
       await sessionNames(page).first().click()
       await expect(frontTab(page)).toHaveText('Hello')
@@ -433,7 +581,7 @@ test.describe('close', () => {
         .boundingBox())!
       const point = { x: x + width / 2, y: y + height / 2 }
       await page.mouse.click(point.x, point.y)
-      await expect(names(page)).toHaveText([basename(folder), 'c', 'd', 'e'])
+      await expect(names(page)).toHaveText([basename(folder), 'c', 'd', 'e', 'f'])
       const row = await page.evaluate(
         ({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.title,
         point
@@ -443,6 +591,7 @@ test.describe('close', () => {
       await page.mouse.up({ clickCount: 2 })
       await page.waitForTimeout(200)
       await expect(frontTab(page)).toHaveText('Hello')
+      await expect(sessionField(page)).toHaveCount(0)
     })
   }
 
@@ -466,13 +615,20 @@ test('a reload keeps the workspaces, the session in front and the work', async (
   await nameField(page).fill('Renamed')
   await nameField(page).press('Enter')
   await expect(names(page)).toHaveText([name, 'Renamed'])
+  await page.getByRole('button', { name: 'Options for Renamed' }).click()
+  await page.getByRole('button', { name: 'Blue', exact: true }).click()
+  await expect.poll(() => colors(page)).toEqual([teal, blue])
+  await page.keyboard.press('Escape')
+  await pencil(page, 'Other').click()
+  await sessionField(page).fill('Invoices')
+  await sessionField(page).press('Enter')
   await names(page).first().click()
   await arrow(page, name).click()
-  await expect(sessionNames(page)).toHaveText(['Other'])
+  await expect(sessionNames(page)).toHaveText(['Invoices'])
   await page.reload()
   await expect(names(page)).toHaveText([name, 'Renamed'])
-  await expect(sessionNames(page)).toHaveText(['Hello', 'Other'])
-  expect(await colors(page)).toEqual([teal, indigo])
+  await expect(sessionNames(page)).toHaveText(['Hello', 'Invoices'])
+  expect(await colors(page)).toEqual([teal, blue])
   await expect(titles(page)).toHaveText(['Hello'])
   claude.answer('After')
   await expect(visible(page, '.answer')).toHaveText(['After'])

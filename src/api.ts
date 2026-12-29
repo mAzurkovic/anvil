@@ -74,8 +74,10 @@ interface AnvilApi {
   getState(): Promise<StateEvent>
   createWorkspace(): Promise<void>
   renameWorkspace(workspaceId: string, name: string): Promise<void>
+  setWorkspaceColor(workspaceId: string, color: string): Promise<void>
   closeWorkspace(workspaceId: string): Promise<void>
   createSession(workspaceId?: string): Promise<void>
+  renameSession(sessionId: string, title: string): Promise<void>
   showSession(sessionId: string): Promise<void>
   closeSession(sessionId?: string): Promise<void>
   selectFolder(sessionId: string): Promise<void>

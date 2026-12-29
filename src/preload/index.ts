@@ -3,9 +3,13 @@ import { contextBridge, ipcRenderer } from 'electron'
 const api: AnvilApi = {
   getState: () => ipcRenderer.invoke('state'),
   createWorkspace: () => ipcRenderer.invoke('workspace.create'),
-  renameWorkspace: (workspaceId, name) => ipcRenderer.invoke('workspace.update', workspaceId, name),
+  renameWorkspace: (workspaceId, name) =>
+    ipcRenderer.invoke('workspace.update', workspaceId, { name }),
+  setWorkspaceColor: (workspaceId, color) =>
+    ipcRenderer.invoke('workspace.update', workspaceId, { color }),
   closeWorkspace: (workspaceId) => ipcRenderer.invoke('workspace.close', workspaceId),
   createSession: (workspaceId) => ipcRenderer.invoke('session.create', workspaceId),
+  renameSession: (sessionId, title) => ipcRenderer.invoke('session.update', sessionId, title),
   showSession: (sessionId) => ipcRenderer.invoke('session.seen', sessionId),
   closeSession: (sessionId) => ipcRenderer.invoke('session.close', sessionId),
   selectFolder: (sessionId) => ipcRenderer.invoke('folder.select', sessionId),
