@@ -39,6 +39,8 @@ Anvil is an Agentic Development Environment (ADE): a window around Claude Code. 
 
 ## Quick start
 
+Anvil is an alpha: an early version that can have errors and can change.
+
 You need a Mac with Apple silicon, macOS 13 or later, and [Claude Code](https://code.claude.com/docs/en/setup) with a sign-in.
 
 ```sh
@@ -86,3 +88,7 @@ A development copy (`npm run dev`) saves its chats in a separate file, so it doe
 A push of a version tag, such as `v0.1.0`, runs `npm test` and the tests of the Mac app on GitHub, and then publishes a release.
 
 `docs/design/index.html` is the design document. Open it in a browser. The [issues](https://github.com/mAzurkovic/anvil/issues) list the next tasks.
+
+## License
+
+The code of Anvil has the [MIT license](LICENSE). Claude Code and the Claude Agent SDK have their own terms.
