@@ -43,11 +43,11 @@ test.describe('folder', () => {
       await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
       // The width changes when the font of the folder path loads.
       await page.evaluate(async () => void (await document.fonts.ready))
-      const position = await button.boundingBox()
       // The window can open under the real pointer of the Mac, which can end the hover or the press.
       await expect(async () => {
         await page.mouse.move(0, 0)
         await page.mouse.up()
+        const position = await button.boundingBox()
         await button.hover()
         await expect(button).toHaveCSS('background-color', 'rgb(244, 244, 245)', { timeout: 500 })
         expect(await button.boundingBox()).toEqual(position)
@@ -371,9 +371,13 @@ test.describe('formatted text', () => {
     await expect(blocks.nth(3).locator('.hljs-keyword')).toHaveText('FROM')
     const pre = blocks.first().locator('pre')
     expect(await pre.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
-    await anvil.evaluate(({ clipboard }) => clipboard.clear())
+    const copied: string[] = []
+    await page.exposeFunction('keepCopied', (text: string) => copied.push(text))
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = (window as unknown as { keepCopied: Clipboard['writeText'] }).keepCopied
+    })
     await blocks.first().getByRole('button', { name: 'Copy' }).click()
-    await expect.poll(() => anvil.evaluate(({ clipboard }) => clipboard.readText())).toBe(code)
+    await expect.poll(() => copied).toEqual([code])
   })
 
   test('shows the Copy button on top of the code on hover and on keyboard focus', async ({ anvil, page, claude, folder }) => {

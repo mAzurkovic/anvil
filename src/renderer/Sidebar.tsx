@@ -7,10 +7,11 @@ export function isRenaming() {
   return document.activeElement?.matches('.sidebar input')
 }
 
-export function Sidebar({ state, open, onHide, focusPrompt }: {
+export function Sidebar({ state, open, onHide, onSearch, focusPrompt }: {
   state: StateEvent
   open: boolean
   onHide: () => void
+  onSearch: () => void
   focusPrompt: () => void
 }) {
   const list = useRef<HTMLElement>(null)
@@ -33,6 +34,14 @@ export function Sidebar({ state, open, onHide, focusPrompt }: {
   return (
     <div className="sidebar" hidden={!open} onClickCapture={onClickCapture}>
       <nav className="workspaces" ref={list} aria-label="Workspaces">
+        <button type="button" className="open-search" onClick={onSearch}>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+            <circle cx="7" cy="7" r="4.5" />
+            <path d="M10.5 10.5L14 14" />
+          </svg>
+          <span className="sidebar-text">Search</span>
+          <kbd>⌘K</kbd>
+        </button>
         <div className="sidebar-title">
           <SidebarButton label="Hide sidebar" arrow="M11 6L9 8l2 2" onClick={onHide} />
           <span className="sidebar-text">Workspaces</span>

@@ -12,6 +12,7 @@ import {
 import { Action } from './Action'
 import { Approval } from './Approval'
 import { Markdown } from './Markdown'
+import { Search } from './Search'
 import { isRenaming, Sidebar } from './Sidebar'
 import { Tabs } from './Tabs'
 
@@ -210,7 +211,7 @@ function PromptBox({ session, promptRef }: {
   function onKeyDown(event: KeyboardEvent) {
     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
     event.preventDefault()
-    send()
+    if (!event.repeat) send()
   }
 
   function answer(event: MouseEvent, start: boolean) {
@@ -305,10 +306,12 @@ const SessionView = memo(function SessionView({ session, items, front, frontProm
 export function App() {
   const [failed, setFailed] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [searching, setSearching] = useState(false)
   const [state, setState] = useState<StateEvent>()
   const [items, setItems] = useState<ReadonlyMap<string, Item[]>>(new Map())
   const frontPrompt = useRef<HTMLTextAreaElement>(null)
   const lastFront = useRef<string>(undefined)
+  const searchClosed = useRef(false)
 
   function focusPrompt() {
     frontPrompt.current?.focus()
@@ -317,6 +320,16 @@ export function App() {
   function toggleSidebar() {
     setSidebarOpen(!sidebarOpen)
     focusPrompt()
+  }
+
+  function closeSearch() {
+    searchClosed.current = true
+    setSearching(false)
+  }
+
+  function ignoreSecondClick(event: MouseEvent) {
+    if (event.detail < 2) searchClosed.current = false
+    else if (searchClosed.current) event.stopPropagation()
   }
 
   useEffect(() => {
@@ -355,6 +368,10 @@ export function App() {
   }, [state?.front])
 
   useEffect(() => {
+    if (!searching) focusPrompt()
+  }, [searching])
+
+  useEffect(() => {
     if (!state) return
     const sessions = frontSessions(state)
 
@@ -362,8 +379,10 @@ export function App() {
       if (!event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
       const key = event.key.toLowerCase()
       const position = /^Digit([1-9])$/.exec(event.code)?.[1]
-      if (key !== 't' && key !== 'w' && !position) return
+      if (!['k', 't', 'w'].includes(key) && !position) return
       event.preventDefault()
+      if (key === 'k' && !event.repeat) setSearching(!searching)
+      if (key === 'k' || searching) return
       if (position) {
         const session = sessions[Number(position) - 1]
         if (!session) return
@@ -378,13 +397,13 @@ export function App() {
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [state])
+  }, [state, searching])
 
   if (failed) return <p role="status">Anvil cannot connect to the app process.</p>
   if (!state) return <p role="status" />
 
   return (
-    <main>
+    <main onClickCapture={ignoreSecondClick} onDoubleClickCapture={ignoreSecondClick}>
       {state.saveError && (
         <div className="notice save-error" role="alert">
           Anvil cannot save your chats: {state.saveError}. New messages can be lost when Anvil quits.
@@ -394,6 +413,7 @@ export function App() {
         state={state}
         open={sidebarOpen}
         onHide={toggleSidebar}
+        onSearch={() => setSearching(true)}
         focusPrompt={focusPrompt}
       />
       <div className="workspace">
@@ -416,6 +436,7 @@ export function App() {
           ))}
         </div>
       </div>
+      {searching && <Search state={state} onClose={closeSearch} />}
     </main>
   )
 }

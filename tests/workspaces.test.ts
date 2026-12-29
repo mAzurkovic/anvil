@@ -499,7 +499,7 @@ test('the menu closes with Escape and with a click outside', async ({ page }) =>
 })
 
 test('the menu opens above a button at the bottom edge, so a double click closes no workspace', async ({ anvil, page, claudes, folder }) => {
-  await page.setViewportSize({ width: 1000, height: 300 })
+  await page.setViewportSize({ width: 1000, height: 350 })
   for (const name of ['a', 'b']) await startIn(anvil, page, claudes, join(folder, name), name)
   await addWorkspace(page).click()
   await expect(names(page)).toHaveText(['a', 'b', 'New workspace'])
