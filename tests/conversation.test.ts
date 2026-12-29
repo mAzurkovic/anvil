@@ -43,11 +43,11 @@ test.describe('folder', () => {
       await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
       // The width changes when the font of the folder path loads.
       await page.evaluate(async () => void (await document.fonts.ready))
-      const position = await button.boundingBox()
       // The window can open under the real pointer of the Mac, which can end the hover or the press.
       await expect(async () => {
         await page.mouse.move(0, 0)
         await page.mouse.up()
+        const position = await button.boundingBox()
         await button.hover()
         await expect(button).toHaveCSS('background-color', 'rgb(244, 244, 245)', { timeout: 500 })
         expect(await button.boundingBox()).toEqual(position)

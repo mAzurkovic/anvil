@@ -29,6 +29,7 @@
 | **Approvals:** when Claude asks, see the command or the file change, then allow or deny it | ✅ Available |
 | **Stop:** stop Claude at any time, then continue the chat | ✅ Available |
 | **Session states:** see which sessions work, need your answer or are ready | ✅ Available |
+| **Search:** find an open session or workspace by its name | ✅ Available |
 | **Inbox:** see which sessions wait for you | 🚧 Planned |
 | **Workspaces:** group related sessions | 🚧 Planned |
 | **History:** continue your open sessions after a restart | ✅ Available |
@@ -50,6 +51,7 @@ Anvil reads the environment of your terminal when it starts. After a change to y
 
 | Shortcut | Action |
 |---|---|
+| `Command-K` | Open or close search |
 | `Command-T` | Open a new session |
 | `Command-1` to `Command-9` | Go to a tab |
 | `Command-W` | Close the tab, stop its session and delete its chat |
