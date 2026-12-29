@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { homedir, userInfo } from 'node:os'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { colors } from '../colors'
 import { start, type AgentEvent } from './claude'
 import { openStorage, type SavedSession, type SavedWorkspace } from './storage'
 import { readTerminal } from './terminal'
@@ -29,7 +30,7 @@ interface OpenSession extends Session, SavedSession {
   agent: ReturnType<typeof start> | null
 }
 
-const colors = ['#0f7a74', '#4a57c4', '#a03a7e', '#6a761b', '#1f6fb2']
+const defaultTitle = 'New session'
 const workspaces = new Map<string, SavedWorkspace>()
 const sessions = new Map<string, OpenSession>()
 let front: SavedWorkspace
@@ -39,7 +40,7 @@ function addWorkspace(folder: string | null) {
   const id = randomUUID()
   const uses = (color: string) =>
     [...workspaces.values()].filter((workspace) => workspace.color === color).length
-  const [color] = colors.toSorted((a, b) => uses(a) - uses(b))
+  const [{ value: color }] = colors.toSorted((a, b) => uses(a.value) - uses(b.value))
   const workspace: SavedWorkspace = {
     id,
     name: null,
@@ -56,7 +57,7 @@ function addSession(workspaceId: string, folder: string | null) {
   sessions.set(id, {
     id,
     workspaceId,
-    title: 'New session',
+    title: defaultTitle,
     folder,
     state: 'new',
     question: null,
@@ -269,11 +270,12 @@ app.whenReady().then(() => {
     changed()
   })
 
-  ipcMain.handle('workspace.update', (_, workspaceId: string, name: string) => {
+  ipcMain.handle('workspace.update', (_, workspaceId: string, patch: { name?: string; color?: string }) => {
     const workspace = workspaces.get(workspaceId)
-    const newName = name.trim()
-    if (!workspace || !newName || newName === nameOf(workspace)) return
-    workspace.name = newName
+    if (!workspace) return
+    const name = patch.name?.trim()
+    if (name && name !== nameOf(workspace)) workspace.name = name
+    if (patch.color) workspace.color = patch.color
     changed()
   })
 
@@ -288,6 +290,14 @@ app.whenReady().then(() => {
     front = workspace
     const unsent = sessionsOf(front).find(({ state }) => state === 'new')
     front.front = unsent?.id ?? addSession(front.id, front.folder)
+    changed()
+  })
+
+  ipcMain.handle('session.update', (_, sessionId: string, patch: { title: string }) => {
+    const session = sessions.get(sessionId)
+    const newTitle = patch.title.trim()
+    if (!session || !newTitle) return
+    session.title = newTitle
     changed()
   })
 
@@ -327,7 +337,9 @@ app.whenReady().then(() => {
   function send(sessionId: string, text: string) {
     const session = sessions.get(sessionId)
     if (!session?.folder || session.question !== null || !text.trim()) return
-    if (session.state === 'new') session.title = text.trim().split(/\s+/).slice(0, 5).join(' ')
+    if (session.state === 'new' && session.title === defaultTitle) {
+      session.title = text.trim().split(/\s+/).slice(0, 5).join(' ')
+    }
     workspaces.get(session.workspaceId)!.folder ??= session.folder
     session.state = 'working'
     const id = randomUUID()
