@@ -1,5 +1,6 @@
 import {
   memo,
+  startTransition,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -12,6 +13,7 @@ import {
 import { Action } from './Action'
 import { Approval } from './Approval'
 import { Markdown } from './Markdown'
+import { Resizer, useSidebarWidth } from './Resizer'
 import { Search } from './Search'
 import { isRenaming, Sidebar } from './Sidebar'
 import { Tabs } from './Tabs'
@@ -199,6 +201,7 @@ function PromptBox({ session, promptRef }: {
   const [text, setText] = useState('')
   const empty = text.trim() === ''
   const { question } = session
+  const suggestion = question === null && text === '' ? session.suggestion : null
   const canSend = session.folder !== null && question === null && !empty
   const canStop = ['working', 'needs'].includes(session.state) && question === null && empty
 
@@ -209,6 +212,11 @@ function PromptBox({ session, promptRef }: {
   }
 
   function onKeyDown(event: KeyboardEvent) {
+    const { shiftKey, ctrlKey, altKey, metaKey } = event
+    if (event.key === 'Tab' && suggestion && !(shiftKey || ctrlKey || altKey || metaKey)) {
+      event.preventDefault()
+      return setText(suggestion)
+    }
     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
     event.preventDefault()
     if (!event.repeat) send()
@@ -236,16 +244,38 @@ function PromptBox({ session, promptRef }: {
         </section>
       )}
       <div className="prompt-box">
-        <textarea
-          ref={promptRef}
-          aria-label="Message"
-          rows={3}
-          placeholder={session.state === 'new' ? 'Describe a task or ask a question' : 'Reply'}
-          value={question ?? text}
-          readOnly={question !== null}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={onKeyDown}
-        />
+        <div className="prompt-text">
+          <textarea
+            ref={promptRef}
+            aria-label="Message"
+            aria-description={suggestion ? 'Press Tab to use the suggestion' : undefined}
+            rows={3}
+            placeholder={
+              suggestion ?? (session.state === 'new' ? 'Describe a task or ask a question' : 'Reply')
+            }
+            value={question ?? text}
+            readOnly={question !== null}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={onKeyDown}
+          />
+          {suggestion && (
+            <div className="suggestion">
+              <span className="suggestion-text" aria-hidden="true">{suggestion}</span>
+              <button
+                type="button"
+                className="suggestion-key"
+                aria-label="Use the suggestion"
+                tabIndex={-1}
+                onClick={() => {
+                  setText(suggestion)
+                  promptRef?.current?.focus()
+                }}
+              >
+                Tab
+              </button>
+            </div>
+          )}
+        </div>
         <button
           type="button"
           className={canStop ? 'stop' : undefined}
@@ -280,14 +310,15 @@ function PromptBox({ session, promptRef }: {
   )
 }
 
-const SessionView = memo(function SessionView({ session, items, front, frontPrompt }: {
+const SessionView = memo(function SessionView({ session, items, front, pointed, frontPrompt }: {
   session: Session
   items: Item[]
   front: boolean
+  pointed: boolean
   frontPrompt: RefObject<HTMLTextAreaElement | null>
 }) {
   const shown = useRef(front)
-  if (front) shown.current = true
+  if (front || pointed) shown.current = true
 
   return (
     <div className={session.state === 'new' ? 'session first-screen' : 'session'} hidden={!front}>
@@ -306,7 +337,9 @@ const SessionView = memo(function SessionView({ session, items, front, frontProm
 export function App() {
   const [failed, setFailed] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [sidebarWidth, resizeSidebar] = useSidebarWidth()
   const [searching, setSearching] = useState(false)
+  const [pointedId, setPointedId] = useState<string>()
   const [state, setState] = useState<StateEvent>()
   const [items, setItems] = useState<ReadonlyMap<string, Item[]>>(new Map())
   const frontPrompt = useRef<HTMLTextAreaElement>(null)
@@ -382,7 +415,8 @@ export function App() {
       if (!['k', 't', 'w'].includes(key) && !position) return
       event.preventDefault()
       if (key === 'k' && !event.repeat) setSearching(!searching)
-      if (key === 'k' || searching) return
+      // Escape closes the dialog before the state changes.
+      if (key === 'k' || document.querySelector('.search[open]')) return
       if (position) {
         const session = sessions[Number(position) - 1]
         if (!session) return
@@ -412,10 +446,13 @@ export function App() {
       <Sidebar
         state={state}
         open={sidebarOpen}
+        width={sidebarWidth}
         onHide={toggleSidebar}
         onSearch={() => setSearching(true)}
+        onPoint={(id) => startTransition(() => setPointedId(id))}
         focusPrompt={focusPrompt}
       />
+      {sidebarOpen && <Resizer width={sidebarWidth} onResize={resizeSidebar} />}
       <div className="workspace">
         <Tabs
           sessions={frontSessions(state)}
@@ -431,6 +468,7 @@ export function App() {
               session={session}
               items={items.get(session.id) ?? noItems}
               front={session.id === state.front}
+              pointed={session.id === pointedId}
               frontPrompt={frontPrompt}
             />
           ))}

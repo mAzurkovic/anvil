@@ -62,8 +62,10 @@ function addSession(workspaceId: string, folder: string | null) {
     folder,
     state: 'new',
     question: null,
+    suggestion: null,
     resumeId: null,
     unread: false,
+    updatedAt: null,
     items: new Map(),
     agent: null
   })
@@ -110,7 +112,9 @@ function stateEvent(): StateEvent {
       folder: shortFolder(session.folder),
       state: stateOf(session),
       unread: session.unread,
-      question: session.question
+      updatedAt: session.updatedAt,
+      question: session.question,
+      suggestion: session.suggestion
     })),
     front: front.front,
     saveError
@@ -131,6 +135,7 @@ function openSavedData() {
         ...session,
         state: 'new',
         question: null,
+        suggestion: null,
         items: new Map(),
         agent: null
       })
@@ -169,6 +174,9 @@ app.whenReady().then(() => {
   const window = new BrowserWindow({
     width: 1440,
     height: 900,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: true,
+    trafficLightPosition: { x: 16, y: 13 },
     webPreferences: { preload: join(__dirname, '../preload/index.js') }
   })
 
@@ -264,7 +272,12 @@ app.whenReady().then(() => {
     if (event.type === 'started') {
       session.resumeId = event.resumeId
       session.state = 'working'
+      session.suggestion = null
       changed()
+    } else if (event.type === 'suggestion') {
+      if (session.state !== 'ready') return
+      session.suggestion = event.text
+      emit(stateEvent())
     } else if (event.type === 'item') {
       setItem(session, event.item)
       if (event.item.kind === 'approval') emit(stateEvent())
@@ -273,7 +286,10 @@ app.whenReady().then(() => {
         session.agent = null
         if (event.takenBack) askForNewConversation(session, event.takenBack)
       }
-      if (event.type === 'turnEnd' || session.state === 'working') session.unread = true
+      if (event.type === 'turnEnd' || session.state === 'working') {
+        session.unread = true
+        session.updatedAt = Date.now()
+      }
       session.state = 'ready'
       changed()
     }
@@ -358,6 +374,8 @@ app.whenReady().then(() => {
     }
     workspaces.get(session.workspaceId)!.folder ??= session.folder
     session.state = 'working'
+    session.suggestion = null
+    session.updatedAt = Date.now()
     const id = randomUUID()
     setItem(session, { id, kind: 'user', text })
     changed()

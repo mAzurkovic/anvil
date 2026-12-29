@@ -34,7 +34,9 @@ test('shows the first screen after the state event arrives', async ({ page }) =>
         folder: null,
         state: 'new',
         unread: false,
-        question: null
+        question: null,
+        suggestion: null,
+        updatedAt: null
       }
     ],
     front: expect.any(String),
