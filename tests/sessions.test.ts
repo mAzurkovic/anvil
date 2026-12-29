@@ -138,8 +138,8 @@ test.describe('name', () => {
     expect(width).toBe(190)
     expect(textWidth).toBeGreaterThan(190)
     await expect(tabs(page)).toHaveAttribute('title', name)
-    await expect(page.locator('.agent')).toHaveText(['claude'])
-    await expect(page.locator('.agent')).toBeInViewport({ ratio: 1 })
+    await expect(tabs(page).getByRole('img', { name: 'Claude Code' })).toHaveCount(1)
+    await expect(tabs(page).getByRole('img', { name: 'Claude Code' })).toBeInViewport({ ratio: 1 })
   })
 })
 

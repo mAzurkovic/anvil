@@ -44,7 +44,7 @@ test('shows the first screen after the state event arrives', async ({ page }) =>
 
 test('keeps its colors in dark mode', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(253, 253, 253)')
   await expect(page.getByRole('heading')).toHaveCSS('color', 'rgb(43, 46, 52)')
 })
 

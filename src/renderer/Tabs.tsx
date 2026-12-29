@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { ProviderIcon } from './ProviderIcon'
 import { StateDot } from './StateDot'
 
 export function CloseSession({ id, title }: Pick<Session, 'id' | 'title'>) {
@@ -17,25 +18,37 @@ export function CloseSession({ id, title }: Pick<Session, 'id' | 'title'>) {
   )
 }
 
-export function PlusIcon({ size }: { size: number }) {
+export function IconButton({ className, label, onClick, children }: {
+  className: string
+  label: string
+  onClick: () => void
+  children: ReactNode
+}) {
   return (
-    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 16 16">
-      <path d="M8 3v10M3 8h10" />
-    </svg>
-  )
-}
-
-export function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button type="button" className="add" aria-label={label} title={label} onClick={onClick}>
-      <PlusIcon size={16} />
+    <button type="button" className={className} aria-label={label} title={label} onClick={onClick}>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">{children}</svg>
     </button>
   )
 }
 
-export function Tabs({ sessions, front, onClick }: {
+export function SidebarButton({ label, arrow, onClick }: {
+  label: string
+  arrow: string
+  onClick: () => void
+}) {
+  return (
+    <IconButton className="toggle-sidebar" label={label} onClick={onClick}>
+      <rect x="2" y="2" width="12" height="12" rx="2" />
+      <path d={`M6 2v12${arrow}`} />
+    </IconButton>
+  )
+}
+
+export function Tabs({ sessions, front, sidebarOpen, onShowSidebar, onClick }: {
   sessions: Session[]
   front: string
+  sidebarOpen: boolean
+  onShowSidebar: () => void
   onClick: () => void
 }) {
   const frontTab = useRef<HTMLDivElement>(null)
@@ -47,6 +60,9 @@ export function Tabs({ sessions, front, onClick }: {
 
   return (
     <div className="tabs" role="group" aria-label="Sessions" onClick={onClick}>
+      {!sidebarOpen && (
+        <SidebarButton label="Show sidebar" arrow="M9 6l2 2-2 2" onClick={onShowSidebar} />
+      )}
       {sessions.map((session) => (
         <div
           key={session.id}
@@ -62,12 +78,14 @@ export function Tabs({ sessions, front, onClick }: {
           >
             <StateDot sessions={[session]} />
             <span className="tab-title">{session.title}</span>
-            <span className="agent">claude</span>
+            <ProviderIcon provider="claude" />
           </button>
           <CloseSession id={session.id} title={session.title} />
         </div>
       ))}
-      <AddButton label="New session" onClick={() => window.anvil.createSession()} />
+      <IconButton className="add" label="New session" onClick={() => window.anvil.createSession()}>
+        <path d="M8 3v10M3 8h10" />
+      </IconButton>
     </div>
   )
 }

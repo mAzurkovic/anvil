@@ -38,9 +38,9 @@ const plum = 'rgb(160, 58, 126)'
 const olive = 'rgb(106, 118, 27)'
 const blue = 'rgb(31, 111, 178)'
 
-async function choose(page: Page, name: string, item: 'Rename' | 'Close') {
+async function choose(page: Page, name: string, item: 'New session' | 'Rename' | 'Close') {
   await page.getByRole('button', { name: `Options for ${name}`, exact: true }).click()
-  await page.getByRole('button', { name: item, exact: true }).click()
+  await page.locator('.menu:popover-open').getByRole('button', { name: item, exact: true }).click()
 }
 
 async function startIn(
@@ -142,7 +142,7 @@ test.describe('sidebar', () => {
     const name = basename(folder)
     await startNext(page, claudes, 'Second')
     await expect(frontRow(page)).toHaveText('Second')
-    await expect(frontRow(page).locator('..')).toHaveCSS('background-color', 'rgb(244, 244, 245)')
+    await expect(frontRow(page).locator('..')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
     await expect(sidebar(page).getByRole('button', { name: /^Close (Hello|Second)$/ })).toHaveCount(1)
     await arrow(page, name).click()
     await expect(sessionList(page, name)).toHaveCount(0)
@@ -150,7 +150,7 @@ test.describe('sidebar', () => {
     await expect(frontRow(page)).toHaveText(`${name}2`)
     await expect(frontTab(page)).toHaveText('Second')
     await choose(page, name, 'Rename')
-    await expect(nameField(page).locator('..')).toHaveCSS('background-color', 'rgb(244, 244, 245)')
+    await expect(nameField(page).locator('..')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
     await expect(page.locator('.count')).toHaveText('2')
     await nameField(page).press('Escape')
     await startIn(anvil, page, claudes, join(folder, 'api'), 'Other')
@@ -180,23 +180,42 @@ test.describe('sidebar', () => {
     await expect(message(page)).toBeFocused()
   })
 
-  test('opens a new session at the end of any workspace that has no unsent one', async ({ anvil, page, claudes, folder }) => {
+  test('opens a new session, or the unsent one, at the end of any workspace', async ({ anvil, page, claudes, folder }) => {
     const name = basename(folder)
-    const create = (name: string) =>
-      page.getByRole('button', { name: `New session in ${name}`, exact: true })
     await startIn(anvil, page, claudes, join(folder, 'api'), 'Other')
-    await create(name).dblclick()
+    await choose(page, name, 'New session')
     await expect(sessionNames(page)).toHaveText(['Hello', 'New session', 'Other'])
     await expect(titles(page)).toHaveText(['Hello', 'New session'])
     await expect(frontRow(page)).toHaveText('New session')
     await expect(page.getByRole('button', { name: folder, exact: true })).toBeVisible()
     await expect(message(page)).toBeFocused()
-    await expect(create(name)).toHaveCount(0)
-    await expect(create('api')).toBeVisible()
+    await sessionNames(page).first().click()
+    await expect(frontTab(page)).toHaveText('Hello')
+    await choose(page, name, 'New session')
+    await expect(frontTab(page)).toHaveText('New session')
+    await expect(sessionNames(page)).toHaveCount(3)
     await sidebar(page).getByRole('button', { name: 'Close New session' }).click()
     await expect(frontTab(page)).toHaveText('Hello')
-    await create(name).click()
+    await sidebar(page).getByRole('button', { name: 'New session', exact: true }).first().click()
+    await expect(message(page)).toBeFocused()
     await expect(sessionNames(page)).toHaveText(['Hello', 'New session', 'Other'])
+  })
+
+  test('hides and shows again, keeps its open groups and leaves the focus in the prompt box', async ({ page, claudes, folder }) => {
+    await startNext(page, claudes, 'Second')
+    await arrow(page, basename(folder)).click()
+    await page.getByRole('button', { name: 'Hide sidebar' }).click()
+    await expect(sidebar(page)).toHaveCount(0)
+    await expect(message(page)).toBeFocused()
+    const { width } = (await page.locator('.workspace').boundingBox())!
+    expect(width).toBe(await page.evaluate(() => innerWidth))
+    await page.keyboard.press('Meta+1')
+    await expect(frontTab(page)).toHaveText('Hello')
+    await page.getByRole('button', { name: 'Show sidebar' }).click()
+    await expect(sidebar(page)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Show sidebar' })).toHaveCount(0)
+    await expect(arrow(page, basename(folder))).toHaveAttribute('aria-expanded', 'false')
+    await expect(message(page)).toBeFocused()
   })
 
   test('closes the session in front with the x of its row', async ({ page, claude, claudes }) => {
@@ -567,8 +586,8 @@ test.describe('close', () => {
   })
 
   for (const { below, hidden } of [
-    { below: 'Fourth', hidden: [] },
-    { below: 'f', hidden: ['c', 'd', 'e'] }
+    { below: 'd', hidden: [] },
+    { below: 'In f', hidden: ['c', 'd', 'e'] }
   ]) {
     test(`keeps the session in front for a double click above the row "${below}"`, async ({ anvil, page, claudes, folder }) => {
       await startIn(anvil, page, claudes, join(folder, 'b'), 'In b')

@@ -29,7 +29,7 @@ const lost = 'No conversation found with session ID: conversation-1'
 
 function statesOf(elements: ReturnType<typeof tabs>) {
   return elements.evaluateAll((all) =>
-    all.map((element) => element.querySelector('[role="img"]')?.getAttribute('aria-label') ?? null)
+    all.map((element) => element.querySelector('.state')?.getAttribute('aria-label') ?? null)
   )
 }
 
@@ -323,8 +323,9 @@ test('has the look of the design, aligned names, a tooltip and no motion when ma
   await expect(ready).toHaveCSS('animation-iteration-count', '1')
   await expect(needs).toHaveCSS('background-color', 'rgb(37, 99, 235)')
   await expect(needs).toHaveCSS('animation-name', 'blink')
-  await expect(working).toHaveCSS('border-top-color', 'rgb(37, 99, 235)')
-  await expect(working).toHaveCSS('animation-name', 'spin')
+  await expect(working).toHaveCSS('background-color', 'rgb(123, 132, 144)')
+  await expect(working).toHaveCSS('animation-name', 'breathe')
+  await expect(working).toHaveCSS('animation-iteration-count', 'infinite')
   await expect(needs).toHaveAttribute('title', 'Needs your answer')
 
   const lefts = await rows(page)
