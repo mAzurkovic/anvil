@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { StateDot } from './StateDot'
 import { AddButton, CloseSession, PlusIcon } from './Tabs'
 
 export function Sidebar({ state, focusPrompt }: { state: StateEvent; focusPrompt: () => void }) {
@@ -44,7 +45,12 @@ function WorkspaceGroup({ workspace, sessions, front, focusPrompt }: {
   const [renaming, setRenaming] = useState(false)
   const square = <span className="color" style={{ background: color }} />
   const current = !open && workspace.front === front
-  const count = !open && <span className="count">{sessions.length}</span>
+  const summary = (
+    <>
+      {!open && <span className="count">{sessions.length}</span>}
+      <StateDot sessions={sessions} />
+    </>
+  )
 
   function onRenameKey(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing || !['Enter', 'Escape'].includes(event.key)) return
@@ -82,7 +88,7 @@ function WorkspaceGroup({ workspace, sessions, front, focusPrompt }: {
                 setRenaming(false)
               }}
             />
-            {count}
+            {summary}
           </>
         ) : (
           <button
@@ -97,7 +103,7 @@ function WorkspaceGroup({ workspace, sessions, front, focusPrompt }: {
           >
             {square}
             <span className="sidebar-text">{name}</span>
-            {count}
+            {summary}
           </button>
         )}
         <button
@@ -133,18 +139,19 @@ function WorkspaceGroup({ workspace, sessions, front, focusPrompt }: {
       </div>
       {open && (
         <div className="sidebar-sessions" role="group" aria-label={name} onClick={focusPrompt}>
-          {sessions.map(({ id, title }) => (
-            <div key={id} className="sidebar-row">
+          {sessions.map((session) => (
+            <div key={session.id} className="sidebar-row">
               <button
                 type="button"
                 className="sidebar-name"
-                aria-current={id === front}
-                title={title}
-                onClick={({ detail }) => detail < 2 && window.anvil.showSession(id)}
+                aria-current={session.id === front}
+                title={session.title}
+                onClick={({ detail }) => detail < 2 && window.anvil.showSession(session.id)}
               >
-                <span className="sidebar-text">{title}</span>
+                <StateDot sessions={[session]} />
+                <span className="sidebar-text">{session.title}</span>
               </button>
-              {id === front && <CloseSession id={id} title={title} />}
+              {session.id === front && <CloseSession id={session.id} title={session.title} />}
             </div>
           ))}
           {sessions.every(({ state }) => state !== 'new') && (

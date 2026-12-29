@@ -303,6 +303,21 @@ test.describe('change of tab', () => {
     await startNext(page, claudes, name)
     await expect(closeButton(page, name)).toBeInViewport({ ratio: 0.9 })
   })
+
+  test('keeps the whole tab in view when its state makes it wider', async ({ anvil, page, claudes }) => {
+    await narrowWindow(anvil, page)
+    for (let number = 2; number <= 5; number++) await startNext(page, claudes, `Session ${number}`)
+    const last = claudes.at(-1)!
+    last.answer('Hi')
+    await expect(page.getByRole('status')).toHaveCount(0)
+    await page.keyboard.press('Meta+1')
+    await expect(tabs(page).first()).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Meta+5')
+    await expect(closeButton(page, 'Session 5')).toBeInViewport({ ratio: 0.9 })
+    await sendPrompt(page, last, 'Next')
+    await expect(page.getByRole('status')).toHaveText('Working')
+    await expect(closeButton(page, 'Session 5')).toBeInViewport({ ratio: 0.9 })
+  })
 })
 
 test.describe('close', () => {

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { StateDot } from './StateDot'
 
 export function CloseSession({ id, title }: Pick<Session, 'id' | 'title'>) {
   return (
@@ -38,27 +39,32 @@ export function Tabs({ sessions, front, onClick }: {
   onClick: () => void
 }) {
   const frontTab = useRef<HTMLDivElement>(null)
-  const frontTitle = sessions.find(({ id }) => id === front)?.title
+  const frontSession = sessions.find(({ id }) => id === front)
 
   useEffect(() => {
     frontTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [front, frontTitle])
+  }, [front, frontSession?.title, frontSession?.state])
 
   return (
     <div className="tabs" role="group" aria-label="Sessions" onClick={onClick}>
-      {sessions.map(({ id, title }) => (
-        <div key={id} className="tab" ref={id === front ? frontTab : undefined}>
+      {sessions.map((session) => (
+        <div
+          key={session.id}
+          className="tab"
+          ref={session.id === front ? frontTab : undefined}
+        >
           <button
             type="button"
             className="tab-name"
-            aria-current={id === front}
-            title={title}
-            onClick={({ detail }) => detail < 2 && window.anvil.showSession(id)}
+            aria-current={session.id === front}
+            title={session.title}
+            onClick={({ detail }) => detail < 2 && window.anvil.showSession(session.id)}
           >
-            <span className="tab-title">{title}</span>
+            <StateDot sessions={[session]} />
+            <span className="tab-title">{session.title}</span>
             <span className="agent">claude</span>
           </button>
-          <CloseSession id={id} title={title} />
+          <CloseSession id={session.id} title={session.title} />
         </div>
       ))}
       <AddButton label="New session" onClick={() => window.anvil.createSession()} />

@@ -78,8 +78,17 @@ main {
 }
 
 .sidebar-sessions .sidebar-name {
+  gap: 8px;
   min-height: 32px;
   padding: 0 4px 0 28px;
+}
+
+.sidebar-sessions .state {
+  margin-left: -18px;
+}
+
+.sidebar-row > .state {
+  margin-left: 10px;
 }
 
 .sidebar-sessions .sidebar-name:not([aria-current='true']) {
@@ -357,10 +366,33 @@ h1 {
   content: '';
   width: 10px;
   height: 10px;
+}
+
+.working::before,
+.working-dot {
   border: 2px solid #c7d7fb;
   border-top-color: #2563eb;
   border-radius: 50%;
   animation: spin 0.9s linear infinite;
+}
+
+.state {
+  flex: none;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+}
+
+.needs-dot,
+.ready-dot {
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: #1f8a5b padding-box;
+}
+
+.needs-dot {
+  background-color: #2563eb;
+  animation: blink 1.2s ease-in-out infinite;
 }
 
 @keyframes spin {
@@ -369,8 +401,15 @@ h1 {
   }
 }
 
+@keyframes blink {
+  50% {
+    opacity: 0.15;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .working::before {
+  .working::before,
+  .state {
     animation: none;
   }
 }

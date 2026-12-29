@@ -25,6 +25,7 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 interface OpenSession extends Session, SavedSession {
+  state: 'new' | 'working' | 'ready'
   items: Map<string, Item>
   agent: ReturnType<typeof start> | null
 }
@@ -61,6 +62,7 @@ function addSession(workspaceId: string, folder: string | null) {
     state: 'new',
     question: null,
     resumeId: null,
+    unread: false,
     items: new Map(),
     agent: null
   })
@@ -69,6 +71,11 @@ function addSession(workspaceId: string, folder: string | null) {
 
 function sessionsOf(workspace: SavedWorkspace) {
   return [...sessions.values()].filter(({ workspaceId }) => workspaceId === workspace.id)
+}
+
+function stateOf({ state, question, items }: OpenSession) {
+  const asks = [...items.values()].some((item) => item.kind === 'approval' && item.answer === null)
+  return asks || question !== null ? 'needs' : state
 }
 
 function neighbor<T>(list: T[], item: T): T | undefined {
@@ -95,13 +102,14 @@ function stateEvent(): StateEvent {
       color: workspace.color,
       front: workspace.front
     })),
-    sessions: [...sessions.values()].map(({ id, workspaceId, title, folder, state, question }) => ({
-      id,
-      workspaceId,
-      title,
-      folder: shortFolder(folder),
-      state,
-      question
+    sessions: [...sessions.values()].map((session) => ({
+      id: session.id,
+      workspaceId: session.workspaceId,
+      title: session.title,
+      folder: shortFolder(session.folder),
+      state: stateOf(session),
+      unread: session.unread,
+      question: session.question
     })),
     front: front.front,
     saveError
@@ -176,10 +184,13 @@ app.whenReady().then(() => {
 
   app.on('will-quit', () => {
     for (const session of sessions.values()) {
-      if (session.state !== 'working') continue
+      if (!['working', 'needs'].includes(stateOf(session))) continue
+      session.unread = true
       closeOpenItems(session)
+      if (session.state !== 'working') continue
       setItem(session, { id: randomUUID(), kind: 'info', text: 'Anvil quit before Claude finished.' })
     }
+    changed()
     if (saveError) {
       const items = [...sessions.values()].flatMap(({ id, items }) =>
         [...items.values()].map((item) => ({ sessionId: id, item }))
@@ -205,6 +216,7 @@ app.whenReady().then(() => {
   }
 
   function changed() {
+    sessions.get(front.front)!.unread = false
     save(() => storage!.saveState(workspaces.values(), sessions.values(), front))
     emit(stateEvent())
   }
@@ -251,12 +263,15 @@ app.whenReady().then(() => {
     if (event.type === 'started') {
       session.resumeId = event.resumeId
       changed()
-    } else if (event.type === 'item') setItem(session, event.item)
-    else if (event.type === 'closed' || !event.more) {
+    } else if (event.type === 'item') {
+      setItem(session, event.item)
+      if (event.item.kind === 'approval') emit(stateEvent())
+    } else if (event.type === 'closed' || !event.more) {
       if (event.type === 'closed') {
         session.agent = null
         if (event.takenBack) askForNewConversation(session, event.takenBack)
       }
+      if (event.type === 'turnEnd' || session.state === 'working') session.unread = true
       session.state = 'ready'
       changed()
     }
