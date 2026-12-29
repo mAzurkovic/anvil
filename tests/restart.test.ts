@@ -236,7 +236,7 @@ test('keeps completed messages and actions after a crash', async ({ anvil, page,
   await expect.poll(async () => (await getChats(page))[0].at(-1)).toMatchObject({ state: 'done' })
   const before = await getChats(page)
   const exited = once(anvil.process(), 'exit')
-  anvil.process().kill('SIGKILL')
+  process.kill(-anvil.process().pid!, 'SIGKILL')
   await exited
   const after = await (await launch()).firstWindow()
   await expect(visible(after, '.answer')).toHaveText('Complete')

@@ -466,6 +466,7 @@ test('replaces a closed session that had no folder with one that has none', asyn
 })
 
 test('has no menu item that uses Command-W', async ({ anvil, page }) => {
+  test.skip(process.platform !== 'darwin', 'The default menu shortcuts are different on Linux.')
   await expect(message(page)).toBeVisible()
   const shortcuts = await anvil.evaluate(({ Menu }) => {
     type RoleItem = MenuItem & { getDefaultRoleAccelerator(): string | undefined }
