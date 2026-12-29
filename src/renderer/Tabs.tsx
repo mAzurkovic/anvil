@@ -43,7 +43,7 @@ export function Tabs({ sessions, front, onClick }: {
 
   useEffect(() => {
     frontTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [front, frontSession?.title, frontSession?.state])
+  }, [front, frontSession?.title, ['working', 'needs'].includes(frontSession?.state ?? '')])
 
   return (
     <div className="tabs" role="group" aria-label="Sessions" onClick={onClick}>

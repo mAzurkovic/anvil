@@ -318,6 +318,20 @@ test.describe('change of tab', () => {
     await expect(page.getByRole('status')).toHaveText('Working')
     await expect(closeButton(page, 'Session 5')).toBeInViewport({ ratio: 0.9 })
   })
+
+  test('keeps the scroll position of the tabs when an approval opens and closes', async ({ anvil, page, claudes }) => {
+    await narrowWindow(anvil, page)
+    for (let number = 2; number <= 6; number++) await startNext(page, claudes, `Session ${number}`)
+    await expect(closeButton(page, 'Session 6')).toBeInViewport({ ratio: 0.9 })
+    const tabBar = page.locator('.tabs')
+    await tabBar.evaluate((element) => element.scrollTo(0, 0))
+    claudes.at(-1)!.askToRun('ask', 'Bash', { command: 'ls' })
+    await expect(tabs(page).last().getByRole('img', { name: 'Needs your answer' })).toHaveCount(1)
+    expect(await tabBar.evaluate((element) => element.scrollLeft)).toBe(0)
+    await visible(page, '.approval').getByRole('button', { name: 'Allow' }).click()
+    await expect(tabs(page).last().getByRole('img', { name: 'Working' })).toHaveCount(1)
+    expect(await tabBar.evaluate((element) => element.scrollLeft)).toBe(0)
+  })
 })
 
 test.describe('close', () => {
