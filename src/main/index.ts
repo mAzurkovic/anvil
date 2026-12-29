@@ -262,6 +262,7 @@ app.whenReady().then(() => {
     if (!sessions.has(session.id)) return
     if (event.type === 'started') {
       session.resumeId = event.resumeId
+      session.state = 'working'
       changed()
     } else if (event.type === 'item') {
       setItem(session, event.item)

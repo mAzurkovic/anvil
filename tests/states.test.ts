@@ -107,6 +107,17 @@ test('works until Claude has read all messages', async ({ page, claude, claudes,
   await expectStates(page, ['Ready', null])
 })
 
+test('works on a turn that no message from the user started', async ({ page, claude, second }) => {
+  claude.answer('Hi')
+  await open(page, 'Hello')
+  await open(page, 'Second')
+  await expectStates(page, [null, 'Working'])
+  claude.begin()
+  await expectStates(page, ['Working', 'Working'])
+  claude.end()
+  await expectStates(page, ['Ready', 'Working'])
+})
+
 test('shows the green dot after an error, after a stop and when Claude Code ends', async ({ page, claude, claudes, second }) => {
   const third = await startNext(page, claudes, 'Third')
   await startNext(page, claudes, 'Fourth')
