@@ -133,6 +133,57 @@ test.describe('prompt', () => {
   })
 })
 
+test.describe('sent messages', () => {
+  test.beforeEach(async ({ anvil, page, claude, folder }) => {
+    await startConversation(anvil, page, claude, folder)
+    claude.answer('Hi')
+    await sendPrompt(page, claude, 'Second\nline')
+    claude.answer('Hi')
+    await expect(working(page)).toHaveCount(0)
+  })
+
+  test('come back with the up and down arrows in an empty prompt box', async ({ page, claude }) => {
+    await message(page).press('ArrowUp')
+    await expect(message(page)).toHaveValue('Second\nline')
+    for (let count = 0; count < 2; count++) {
+      await message(page).press('ArrowUp')
+      await expect(message(page)).toHaveValue('Hello')
+    }
+    await message(page).press('ArrowDown')
+    await expect(message(page)).toHaveValue('Second\nline')
+    for (let count = 0; count < 2; count++) {
+      await message(page).press('ArrowDown')
+      await expect(message(page)).toHaveValue('')
+    }
+    await message(page).press('ArrowUp')
+    await message(page).press('ArrowUp')
+    await message(page).press('Enter')
+    await expect.poll(() => claude.prompts.map(({ text }) => text)).toEqual(['Hello', 'Second\nline', 'Hello'])
+    await expect(message(page)).toHaveValue('')
+  })
+
+  test('do not replace text that the user types or changes', async ({ page }) => {
+    await message(page).fill('Draft')
+    await message(page).press('ArrowUp')
+    await expect(message(page)).toHaveValue('Draft')
+    await message(page).fill('')
+    await message(page).press('Shift+ArrowUp')
+    await expect(message(page)).toHaveValue('')
+    await message(page).press('ArrowUp')
+    await message(page).press('!')
+    await message(page).press('ArrowUp')
+    await expect(message(page)).toHaveValue('Second\nline!')
+  })
+
+  test('let the arrows move in the text after the user moves the cursor', async ({ page }) => {
+    await message(page).press('ArrowUp')
+    await message(page).press('ArrowLeft')
+    await message(page).press('ArrowUp')
+    await message(page).press('X')
+    await expect(message(page)).toHaveValue(/^\w*X\w*\nline$/)
+  })
+})
+
 test.describe('turn', () => {
   test('shows the answer while it arrives, and Working until it ends', async ({ anvil, page, claude, folder }) => {
     await startConversation(anvil, page, claude, folder)
