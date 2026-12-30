@@ -1,4 +1,5 @@
 import type {
+  AskUserQuestionInput,
   FileEditInput,
   FileWriteInput,
   NotebookEditInput
@@ -67,6 +68,10 @@ function describe(name: string, input: Record<string, unknown>, folder: string) 
     return changes.length ? { title, detail: '', changes } : { title, detail: allInput }
   }
   if (name === 'Bash') return { title: 'Run this command?', detail: String(input.command) }
+  if (name === 'AskUserQuestion') {
+    const { questions } = input as unknown as AskUserQuestionInput
+    return { title: 'Claude asks a question', detail: '', questions }
+  }
   if (name === 'ExitPlanMode' && input.plan) {
     return { title: 'Start this plan?', detail: String(input.plan) }
   }

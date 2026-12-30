@@ -17,12 +17,14 @@ import { flushSync } from 'react-dom'
 import { Action } from './Action'
 import { Approval } from './Approval'
 import { CloseQuestion } from './CloseQuestion'
+import { useCompletions } from './Completions'
 import { FilePanel, PanelSize, type OpenFile } from './FilePanel'
 import { Markdown } from './Markdown'
 import { Options } from './Options'
 import { addPictures, emptyDraft, Pictures } from './Pictures'
 import { PromptText, SentText, toDraft, toText } from './PromptText'
 import { agentName } from './ProviderIcon'
+import { Questions } from './Questions'
 import { Resizer, usePanelWidth, useSidebarWidth } from './Resizer'
 import { Search } from './Search'
 import { Settings } from './Settings'
@@ -135,7 +137,8 @@ const kindsOfWork = [
   { tools: ['Read'], verb: 'read', unit: 'file' },
   { tools: ['Grep', 'Glob', 'WebSearch'], verb: 'searched', unit: 'time' },
   { tools: ['Edit', 'Write', 'NotebookEdit'], verb: 'edited', unit: 'file' },
-  { tools: ['Bash'], verb: 'ran', unit: 'command' }
+  { tools: ['Bash'], verb: 'ran', unit: 'command' },
+  { tools: ['AskUserQuestion'], verb: 'asked', unit: 'time' }
 ]
 
 // "mcp__claude_ai_Slack__read_thread" is a tool of Slack.
@@ -338,7 +341,13 @@ function Chat({ sessionId, items, working, onOpenFile }: {
     >
       <div className="messages">
         {rows.flatMap(renderRow)}
-        {approvals.map((item) => <Approval key={item.id} sessionId={sessionId} item={item} />)}
+        {approvals.map((item) =>
+          item.questions ? (
+            <Questions key={item.id} sessionId={sessionId} item={item} questions={item.questions} />
+          ) : (
+            <Approval key={item.id} sessionId={sessionId} item={item} />
+          )
+        )}
         {working && !approvals.length && <div className="working" role="status">Working</div>}
       </div>
     </div>
@@ -358,6 +367,8 @@ function PromptBox({ session, models, codexProblem, sent, promptRef }: {
   const recalled = useRef(0)
   const [draft, setDraft] = useState(emptyDraft)
   const [adding, setAdding] = useState(0)
+  const box = useRef<HTMLDivElement>(null)
+  const completions = useCompletions(session.id, box)
   const lastAddition = useRef(Promise.resolve())
   const { question } = session
   const { pictures } = question ?? draft
@@ -369,6 +380,7 @@ function PromptBox({ session, models, codexProblem, sent, promptRef }: {
   function send() {
     if (!canSend) return
     window.anvil.send(session.id, text, pictures)
+    completions.close()
     flushSync(() => {
       setText('')
       setDraft(emptyDraft)
@@ -424,6 +436,7 @@ function PromptBox({ session, models, codexProblem, sent, promptRef }: {
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (completions.onKeyDown(event)) return
     const { shiftKey, ctrlKey, altKey, metaKey } = event
     const plain = !(shiftKey || ctrlKey || altKey || metaKey || event.nativeEvent.isComposing)
     if (event.key === 'Tab' && suggestion && plain) {
@@ -463,8 +476,11 @@ function PromptBox({ session, models, codexProblem, sent, promptRef }: {
           </div>
         </section>
       )}
+      {completions.menu}
       <div
         className="prompt-box"
+        ref={box}
+        {...completions.fieldEvents}
         onPaste={onPaste}
         onDragOver={(event) => {
           if (event.dataTransfer.types.includes('Files')) event.preventDefault()
@@ -500,6 +516,9 @@ function PromptBox({ session, models, codexProblem, sent, promptRef }: {
                 }}
               >
                 Tab
+                <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16">
+                  <path d="M2 8h9M7.5 4.5 11 8l-3.5 3.5M14 3.5v9" />
+                </svg>
               </button>
             </div>
           )}

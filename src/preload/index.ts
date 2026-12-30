@@ -21,12 +21,13 @@ const api: AnvilApi = {
   updateUsage: () => ipcRenderer.invoke('usage.update'),
   loadItems: (sessionId) => ipcRenderer.invoke('session.load', sessionId),
   readFile: (sessionId, itemId) => ipcRenderer.invoke('file.read', sessionId, itemId),
+  complete: (sessionId, word) => ipcRenderer.invoke('session.complete', sessionId, word),
   isOnDisk: (file) => webUtils.getPathForFile(file) !== '',
   addPicture: (data) => ipcRenderer.invoke('picture.add', data),
   send: (sessionId, text, pictures) =>
     ipcRenderer.invoke('session.send', sessionId, text, pictures),
-  answer: (sessionId, itemId, allow) =>
-    ipcRenderer.invoke('session.answer', sessionId, itemId, allow),
+  answer: (sessionId, itemId, allow, answers) =>
+    ipcRenderer.invoke('session.answer', sessionId, itemId, allow, answers),
   answerQuestion: (sessionId, start) =>
     ipcRenderer.invoke('session.answerQuestion', sessionId, start),
   stop: (sessionId) => ipcRenderer.invoke('session.stop', sessionId),

@@ -1468,6 +1468,63 @@ details[open] > summary::before,
   color: #fff;
 }
 
+.approval-buttons .allow:disabled {
+  border-color: #b4bcc4;
+  background: #b4bcc4;
+}
+
+.questions fieldset {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.questions fieldset + fieldset {
+  margin-top: 18px;
+}
+
+.questions legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.question-hint {
+  color: #5b6570;
+  font-size: 12px;
+}
+
+.choice,
+.questions input {
+  padding: 8px 12px;
+  border: 1px solid #dde1e5;
+  border-radius: 8px;
+  background: #fff;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.choice:hover {
+  background: #f4f4f5;
+}
+
+.choice[aria-pressed='true'] {
+  border-color: #2563eb;
+  background: #e8effd;
+}
+
+.choice-label {
+  display: block;
+  font-weight: 500;
+}
+
+.choice-description {
+  color: #5b6570;
+  font-size: 12px;
+}
+
 .answer {
   line-height: 1.55;
 }
@@ -1497,7 +1554,7 @@ details[open] > summary::before,
 
 .answer a,
 .prompt a,
-.link-colors span {
+.draft-link {
   color: #2563eb;
 }
 
@@ -1610,6 +1667,62 @@ code {
   color: #2563eb;
 }
 
+.completions-place {
+  position: relative;
+}
+
+.completions {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 6px;
+  left: 0;
+  max-height: min(290px, 40vh);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 6px;
+  border: 1px solid #e4e4e7;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 6px 24px rgb(22 25 29 / 12%);
+}
+
+.completion {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.completion:hover,
+.completion[aria-selected='true'] {
+  background: #f4f4f5;
+}
+
+.completion-name {
+  flex-shrink: 0;
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.completion-name.path {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.completion-description {
+  overflow: hidden;
+  color: #4a535d;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .prompt-box {
   display: flex;
   flex-direction: column;
@@ -1646,7 +1759,9 @@ code {
 }
 
 .prompt-box .suggestion-key {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   width: auto;
   height: 20px;
   margin-left: 8px;
@@ -1659,6 +1774,10 @@ code {
   line-height: 20px;
   vertical-align: 1px;
   pointer-events: auto;
+}
+
+.prompt-box .suggestion-key path {
+  stroke: currentColor;
 }
 
 .prompt-box .suggestion-key:hover {
@@ -1690,14 +1809,14 @@ code {
   field-sizing: content;
 }
 
-.prompt-box .linked {
+.prompt-box .formatted {
   color: transparent;
   caret-color: #2b2e34;
 }
 
 /* The lines must break at the same places as in the text field.
    It is above the field, so a selection does not cover the text. */
-.link-colors {
+.draft {
   z-index: 1;
   pointer-events: none;
   min-width: 0;
@@ -1705,6 +1824,74 @@ code {
   font-size: 14px;
   white-space: pre-wrap;
   overflow-wrap: break-word;
+}
+
+.draft-sign {
+  color: #a3abb3;
+}
+
+/* Real bold text is wider, and then the cursor is not at its place. */
+.draft-bold {
+  -webkit-text-stroke: 0.45px currentColor;
+}
+
+/* Without its italic font, the browser slants the normal letters, and they keep their width. */
+@font-face {
+  font-family: 'IBM Plex Sans Slanted';
+  src: url('@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2') format('woff2');
+}
+
+.draft-italic {
+  font-family: 'IBM Plex Sans Slanted', 'IBM Plex Sans', system-ui, sans-serif;
+  font-style: italic;
+}
+
+.draft-mention,
+.sent-mention {
+  color: #7c3aed;
+}
+
+.draft-mention {
+  -webkit-text-stroke: 0.25px currentColor;
+}
+
+.sent-mention {
+  font-weight: 500;
+}
+
+.draft-code {
+  border-radius: 4px;
+  background: #f0f0f2;
+}
+
+.draft-number {
+  color: #5b6570;
+}
+
+.draft-bullet {
+  position: relative;
+  color: transparent;
+}
+
+.draft-bullet::before {
+  content: '•';
+  position: absolute;
+  inset: 0;
+  color: #2b2e34;
+  text-align: center;
+}
+
+.sent-item {
+  display: flex;
+}
+
+.sent-item > :first-child {
+  flex-shrink: 0;
+  margin-right: 3px;
+}
+
+.sent-item > :last-child {
+  min-width: 0;
 }
 
 .prompt-box .code,

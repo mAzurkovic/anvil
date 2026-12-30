@@ -14,6 +14,7 @@ import {
   start
 } from './claude'
 import * as codex from './codex'
+import { complete } from './completions'
 import { readContent } from './files'
 import { endProcesses } from './processes'
 import { openStorage, optionNames, type SavedSession, type SavedWorkspace } from './storage'
@@ -785,6 +786,12 @@ app.whenReady().then(() => {
     }
   })
 
+  ipcMain.handle('session.complete', (_, sessionId: string, word: string) => {
+    const folder = sessions.get(sessionId)?.folder
+    if (!folder && word[0] === '@') return []
+    return complete(folder ?? app.getPath('userData'), word, terminal)
+  })
+
   ipcMain.handle('picture.add', (_, data: Uint8Array<ArrayBuffer>) => {
     const id = randomUUID()
     unsavedPictures.set(id, data)
@@ -796,7 +803,9 @@ app.whenReady().then(() => {
     if (!session?.folder || session.question !== null) return
     if (!text.trim() && !pictures.length) return
     if (session.state === 'new' && session.title === defaultTitle) {
-      const words = text.replace(/^`{3,}.*$/gm, '').trim()
+      const words = text
+        .replace(/^`{3,}.*$|^\s*([-*+]|#{1,6}) +|\*\*|`/gm, '')
+        .trim()
       session.title = words.split(/\s+/).slice(0, 5).join(' ') || 'Picture'
     }
     if (session.state === 'new' && lacksEffort(session)) session.effort = null
@@ -837,8 +846,10 @@ app.whenReady().then(() => {
     send(sessionId, prompt)
   })
 
-  ipcMain.handle('session.answer', (_, sessionId: string, itemId: string, allow: boolean) =>
-    sessions.get(sessionId)?.process?.answer(itemId, allow)
+  ipcMain.handle(
+    'session.answer',
+    (_, sessionId: string, itemId: string, allow: boolean, answers?: Record<string, string>) =>
+      sessions.get(sessionId)?.process?.answer(itemId, allow, answers)
   )
 
   ipcMain.handle('session.stop', (_, sessionId: string) => sessions.get(sessionId)?.process?.stop())

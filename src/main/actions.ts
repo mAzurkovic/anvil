@@ -1,5 +1,7 @@
 import type { SDKAssistantMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type {
+  AskUserQuestionInput,
+  AskUserQuestionOutput,
   FileEditOutput,
   FileReadOutput,
   FileWriteOutput,
@@ -34,6 +36,10 @@ export function shortPath(path: string, folder: string) {
 }
 
 export function summarize(name: string, input: Record<string, unknown>, folder: string) {
+  if (name === 'AskUserQuestion') {
+    const { questions } = input as unknown as AskUserQuestionInput
+    return questions.map(({ question }) => question).join(' ')
+  }
   const field = summaryFields[name]
   const value = String(input[field] ?? '')
   return value && field.endsWith('_path') ? shortPath(value, folder) : value
@@ -91,7 +97,11 @@ export function completeAction(action: ToolItem, block: ToolResult, result: unkn
   const output = outputText(block)
   if (block.is_error) return { ...action, state: 'failed', output }
   const done: ToolItem = { ...action, state: 'done', output }
-  if (action.name === 'Read') {
+  if (action.name === 'AskUserQuestion') {
+    const { answers = {} } = (result ?? {}) as Partial<AskUserQuestionOutput>
+    const lines = Object.entries(answers).map(([question, answer]) => `${question} ${answer}`)
+    if (lines.length) return { ...done, summary: lines.join('\n'), output: undefined }
+  } else if (action.name === 'Read') {
     const read = result as FileReadOutput | undefined
     if (read?.type === 'text') done.lines = read.file.numLines
   } else if (action.name === 'Edit' || action.name === 'Write') {

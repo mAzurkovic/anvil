@@ -44,15 +44,11 @@ const responses: Record<'allow' | 'deny' | 'closed', PermissionResult> = {
   closed: { behavior: 'deny', message: 'The request closed before the user answered.' }
 }
 
-async function ask<T>(
-  cwd: string,
-  terminal: Promise<Terminal> | undefined,
-  request: (messages: Query) => Promise<T>,
-  model?: string
-) {
+// A Claude Code without a conversation. It only answers questions of Anvil.
+export async function openHelper(cwd: string, terminal?: Promise<Terminal>, model?: string) {
   const found = await terminal
   if (found && !found.claude) throw new Error('Anvil cannot find Claude Code.')
-  const messages = query({
+  return query({
     prompt: new PassThrough({ objectMode: true }),
     options: {
       cwd,
@@ -65,6 +61,15 @@ async function ask<T>(
       pathToClaudeCodeExecutable: found ? found.claude : process.env.ANVIL_CLAUDE_PATH
     }
   })
+}
+
+async function ask<T>(
+  cwd: string,
+  terminal: Promise<Terminal> | undefined,
+  request: (messages: Query) => Promise<T>,
+  model?: string
+) {
+  const messages = await openHelper(cwd, terminal, model)
   const timer = setTimeout(() => messages.close(), REPLY_TIMEOUT_MS)
   try {
     return await request(messages)
@@ -170,7 +175,11 @@ export function start(
   const running = new Map<string, ToolItem>()
   const approvals = new Map<
     string,
-    { item: ApprovalItem; respond: (response: PermissionResult) => void }
+    {
+      item: ApprovalItem
+      input: Record<string, unknown>
+      respond: (response: PermissionResult) => void
+    }
   >()
 
   function show(item: Item) {
@@ -184,15 +193,19 @@ export function start(
   const canUseTool: CanUseTool = (name, input, { signal, toolUseID, decisionReason }) =>
     new Promise((respond) => {
       const item = createApproval(name, input, root ?? folder, toolUseID, decisionReason)
-      approvals.set(item.id, { item, respond })
+      approvals.set(item.id, { item, input, respond })
       signal.addEventListener('abort', () => settle(item.id, 'closed'))
       show(item)
     })
 
-  function settle(itemId: string, answer: keyof typeof responses) {
+  function settle(
+    itemId: string,
+    answer: keyof typeof responses,
+    answers?: Record<string, string>
+  ) {
     const approval = approvals.get(itemId)
     if (!approval) return
-    const { item, respond } = approval
+    const { item, input, respond } = approval
     approvals.delete(itemId)
     const action = running.get(item.actionId)
     if (answer === 'deny' && action) {
@@ -200,7 +213,9 @@ export function start(
       show({ ...action, state: 'denied' })
     }
     show({ ...item, answer })
-    respond(responses[answer])
+    respond(
+      answers ? { behavior: 'allow', updatedInput: { ...input, answers } } : responses[answer]
+    )
   }
 
   function closeOpenActions() {
@@ -249,6 +264,10 @@ export function start(
       message.prevent_continuation
     ) {
       showNotice(message.content)
+    } else if (message.type === 'system' && message.subtype === 'local_command_output') {
+      show({ id: randomUUID(), kind: 'text', text: message.content })
+    } else if (message.type === 'conversation_reset') {
+      show({ id: randomUUID(), kind: 'info', text: 'A new conversation started.' })
     } else if (message.type === 'stream_event') {
       const { event } = message
       if (event.type === 'content_block_start' && event.content_block.type === 'text') {
@@ -326,7 +345,6 @@ export function start(
           model: options.model ?? undefined,
           effort: (options.effort as EffortLevel | null) ?? undefined,
           permissionMode: (options.mode as PermissionMode | null) ?? undefined,
-          disallowedTools: ['AskUserQuestion'],
           canUseTool,
           includePartialMessages: true,
           promptSuggestions: true,
@@ -373,8 +391,8 @@ export function start(
         parent_tool_use_id: null
       })
     },
-    answer(itemId: string, allow: boolean) {
-      settle(itemId, allow ? 'allow' : 'deny')
+    answer(itemId: string, allow: boolean, answers?: Record<string, string>) {
+      settle(itemId, allow ? 'allow' : 'deny', answers)
     },
     async change({ model, effort, mode }: Partial<Options>): Promise<Partial<Options>> {
       if (!messages) return {}

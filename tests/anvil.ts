@@ -44,7 +44,7 @@ export const offeredModels = [
 export class FakeClaude {
   starts: { pid: number; args: string[]; cwd: string; variables: string[] }[] = []
   prompts: { pid: number; text: string }[] = []
-  answers: { id: string; behavior: string; message?: string }[] = []
+  answers: { id: string; behavior: string; message?: string; answers?: object }[] = []
   promptsBeforeStop: number[] = []
   changes: object[] = []
   refusal?: string
@@ -72,7 +72,8 @@ export class FakeClaude {
         this.reply(message.request_id, subtype !== 'initialize' ? this.refusal : undefined)
       } else if (message.type === 'control_response') {
         const { request_id, response } = message.response
-        this.answers.push({ id: request_id, behavior: response.behavior, message: response.message })
+        const { behavior, message: reason, updatedInput } = response
+        this.answers.push({ id: request_id, behavior, message: reason, answers: updatedInput?.answers })
       } else if (message.type === 'user') {
         this.unread.push(message.uuid)
         this.prompts.push({ pid: this.starts.at(-1)!.pid, text: message.message.content })
