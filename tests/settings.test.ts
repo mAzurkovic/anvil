@@ -287,6 +287,48 @@ test('a session has the default effort only while its model has it', async ({ pa
   await expectOptions(page, 'Sonnet 5.6, Low effort', 'Default')
 })
 
+test('a session keeps its own effort while the default model does not have it', async ({
+  anvil, page, claude, folder
+}) => {
+  await setDefaults(page, { Model: 'Opus 5.6' })
+  await selectEffort(page, 'Max')
+  await expectOptions(page, 'Opus 5.6, Max effort', 'Default')
+  await setDefaults(page, { Model: 'Haiku 5.5' })
+  await expectOptions(page, 'Haiku 5.5', 'Default')
+  await setDefaults(page, { Model: 'Opus 5.6' })
+  await expectOptions(page, 'Opus 5.6, Max effort', 'Default')
+  await setDefaults(page, { Model: 'Sonnet 5.6' })
+  await expectOptions(page, 'Sonnet 5.6, Default effort', 'Default')
+  await startConversation(anvil, page, claude, folder)
+  expect(startedWith(claude.starts[0].args)).toEqual(['sonnet', undefined, undefined])
+})
+
+test('a saved default effort that the default model does not have stays after a restart', async ({
+  launch, claude, dataFolder, folder
+}) => {
+  const file = join(dataFolder, 'anvil-dev.db')
+  let anvil = await launch()
+  await expect(message(await anvil.firstWindow())).toBeVisible()
+  await anvil.close()
+  const before = new DatabaseSync(file)
+  before.exec("INSERT OR REPLACE INTO setting VALUES ('effort', 'xhigh')")
+  before.close()
+
+  anvil = await launch()
+  const page = await anvil.firstWindow()
+  await openSettings(page)
+  await expect(setting(page, 'Model').locator('option')).toHaveCount(4)
+  await expect(setting(page, 'Effort').locator('option:checked')).toHaveText('Xhigh')
+  await closeSettings(page)
+  await expectOptions(page, 'Default model, Default effort', 'Default')
+  await startConversation(anvil, page, claude, folder)
+  expect(startedWith(claude.starts[0].args)).toEqual([undefined, undefined, undefined])
+  await anvil.close()
+  const after = new DatabaseSync(file)
+  expect(after.prepare("SELECT value FROM setting WHERE key = 'effort'").get()!.value).toBe('xhigh')
+  after.close()
+})
+
 test('a new conversation in a session that cannot continue keeps the options of the session', async ({
   launch, claude, folder
 }) => {

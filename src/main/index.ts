@@ -130,13 +130,11 @@ function lacksEffort(options: ReportedOptions) {
 }
 
 function applyDefaults() {
-  if (lacksEffort(defaults)) defaults.effort = null
   for (const session of sessions.values()) {
     if (session.state !== 'new') continue
     for (const name of optionNames) {
       if (!session.chosen.includes(name)) session[name] = defaults[name]
     }
-    if (lacksEffort(session)) session.effort = null
   }
 }
 
@@ -147,7 +145,7 @@ function shownOptions(options: ReportedOptions): ShownOptions {
   return {
     model: listed?.value ?? model,
     modelName: listed?.displayName ?? reportedModel ?? model,
-    effort,
+    effort: lacksEffort(options) ? null : effort,
     efforts: info ? (info.supportedEffortLevels ?? null) : effort ? [effort] : [],
     mode: reportedMode ?? mode,
     auto: info?.supportsAutoMode ?? false
@@ -178,7 +176,7 @@ function stateEvent(): StateEvent {
     models: models
       .filter(({ value }) => value !== 'default')
       .map(({ value, displayName }) => ({ value, name: displayName })),
-    defaults: shownOptions(defaults),
+    defaults: { ...shownOptions(defaults), effort: defaults.effort },
     front: front.front,
     saveError
   }
@@ -359,6 +357,7 @@ app.whenReady().then(() => {
     if (session.state === 'new') {
       session.chosen = optionNames.filter((name) => name in patch || session.chosen.includes(name))
       Object.assign(session, patch)
+      if ('model' in patch && lacksEffort(session)) session.effort = null
       applyDefaults()
       return changed()
     }
@@ -498,6 +497,7 @@ app.whenReady().then(() => {
 
   ipcMain.handle('settings.update', (_, patch: Partial<Options>) => {
     Object.assign(defaults, patch)
+    if ('model' in patch && lacksEffort(defaults)) defaults.effort = null
     applyDefaults()
     changed()
   })
@@ -512,6 +512,7 @@ app.whenReady().then(() => {
     if (session.state === 'new' && session.title === defaultTitle) {
       session.title = text.trim().split(/\s+/).slice(0, 5).join(' ')
     }
+    if (session.state === 'new' && lacksEffort(session)) session.effort = null
     workspaces.get(session.workspaceId)!.folder ??= session.folder
     session.state = 'working'
     session.suggestion = null

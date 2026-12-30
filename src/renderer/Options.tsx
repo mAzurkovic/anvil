@@ -46,6 +46,9 @@ export function EffortSelect({ effort, efforts, onChange }: {
     >
       <option value="">Default</option>
       {efforts.map((level) => <option key={level} value={level}>{levelName(level)}</option>)}
+      {effort !== null && !efforts.includes(effort) && (
+        <option value={effort} hidden>{levelName(effort)}</option>
+      )}
     </select>
   )
 }
