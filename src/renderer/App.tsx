@@ -514,6 +514,9 @@ function PromptBox({ session, models, sent, promptRef }: {
                 }}
               >
                 Tab
+                <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16">
+                  <path d="M2 8h9M7.5 4.5 11 8l-3.5 3.5M14 3.5v9" />
+                </svg>
               </button>
             </div>
           )}

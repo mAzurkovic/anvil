@@ -109,7 +109,7 @@ for (const [percent, shown, color] of [
     const arc = ring(page).locator('.usage-color')
     await expect(arc).toHaveCSS('stroke', color)
     await expect(arc).toHaveAttribute('stroke-dasharray', `${shown} 100`)
-    expect((await number.boundingBox())!.width).toBeLessThan(21)
+    await expect.poll(async () => (await number.boundingBox())?.width).toBeLessThan(21)
   })
 }
 
