@@ -88,7 +88,9 @@ export function useCompletions(sessionId: string, box: RefObject<HTMLElement | n
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => accept(completion)}
             >
-              <span className="completion-name">{completion.name}</span>
+              <span className={`completion-name${completion.text[0] === '@' ? ' path' : ''}`}>
+                {completion.name}
+              </span>
               {completion.description && (
                 <span className="completion-description">{completion.description}</span>
               )}

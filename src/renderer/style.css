@@ -1617,25 +1617,23 @@ code {
   box-sizing: border-box;
   padding: 6px;
   border: 1px solid #e4e4e7;
-  border-radius: 14px;
+  border-radius: 12px;
   background: #fff;
   box-shadow: 0 6px 24px rgb(22 25 29 / 12%);
 }
 
 .completion {
   display: flex;
+  align-items: baseline;
   gap: 12px;
   padding: 6px 10px;
   border-radius: 8px;
   cursor: pointer;
 }
 
-.completion:hover {
-  background: #f4f4f5;
-}
-
+.completion:hover,
 .completion[aria-selected='true'] {
-  background: #e8effd;
+  background: #f4f4f5;
 }
 
 .completion-name {
@@ -1647,9 +1645,15 @@ code {
   white-space: nowrap;
 }
 
+.completion-name.path {
+  font-size: 13px;
+  font-weight: 400;
+}
+
 .completion-description {
   overflow: hidden;
-  color: #6b7480;
+  color: #4a535d;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
