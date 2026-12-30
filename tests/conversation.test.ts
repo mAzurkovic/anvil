@@ -138,6 +138,7 @@ test.describe('sent messages', () => {
     await startConversation(anvil, page, claude, folder)
     claude.answer('Hi')
     await sendPrompt(page, claude, 'Second\nline')
+    await expect(page.locator('.prompt')).toHaveCount(2)
     claude.answer('Hi')
     await expect(working(page)).toHaveCount(0)
   })
