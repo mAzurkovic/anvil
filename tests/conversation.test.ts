@@ -705,8 +705,35 @@ test.describe('format of a prompt', () => {
     await expect(message(page)).toHaveValue('* one\n* two\n9. nine')
   })
 
+  test('shows each format while the user types, before the message is sent', async ({ page }) => {
+    await message(page).pressSequentially('* ')
+    await expect(draft(page).locator('.draft-bullet')).toHaveText('*')
+    await message(page).pressSequentially('*one*')
+    await expect(draft(page).locator('.draft-italic')).toHaveCSS('font-style', 'italic')
+    await message(page).pressSequentially(' **two**')
+    await expect(draft(page).locator('.draft-bold')).toHaveText('**two**')
+    await message(page).pressSequentially(' `three`')
+    await expect(draft(page).locator('.draft-code')).toHaveText('`three`')
+  })
+
+  test('shows a command at the start and files in color, with their signs', async ({ anvil, page, claude }) => {
+    const text = '/factory read @src/login.ts, not me@example.com\n/other'
+    await message(page).pressSequentially('/factory')
+    await expect(draft(page).locator('.draft-mention')).toHaveText('/factory')
+    await message(page).fill(text)
+    await expect(draft(page).locator('.draft-mention')).toHaveText(['/factory', '@src/login.ts'])
+    await startConversation(anvil, page, claude, '/', text)
+    expect(claude.prompts[0].text).toBe(text)
+    const sent = page.locator('.sent-mention')
+    await expect(sent).toHaveText(['/factory', '@src/login.ts'])
+    await expect(sent.first()).toHaveCSS('color', 'rgb(124, 58, 237)')
+    await message(page).fill('/usr/bin is a folder')
+    await expect(draft(page)).toHaveCount(0)
+  })
+
   test('keeps each character at its place in the text field', async ({ page }) => {
-    await message(page).fill('* one **big** and `code` https://a.example')
+    await message(page).fill('* one **big** and *small italic words* `code` @src/a.ts https://a.example')
+    await page.evaluate(async () => void (await document.fonts.ready))
     const [formatted, plain] = await draft(page).evaluate((draft) => {
       const copy = draft.cloneNode() as HTMLElement
       copy.textContent = draft.textContent

@@ -1700,7 +1700,7 @@ code {
 }
 
 .draft-sign {
-  color: #a3abb4;
+  color: #a3abb3;
 }
 
 /* Real bold text is wider, and then the cursor is not at its place. */
@@ -1708,13 +1708,37 @@ code {
   -webkit-text-stroke: 0.45px currentColor;
 }
 
+/* Without its italic font, the browser slants the normal letters, and they keep their width. */
+@font-face {
+  font-family: 'IBM Plex Sans Slanted';
+  src: url('@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2') format('woff2');
+}
+
+.draft-italic {
+  font-family: 'IBM Plex Sans Slanted', 'IBM Plex Sans', system-ui, sans-serif;
+  font-style: italic;
+}
+
+.draft-mention,
+.sent-mention {
+  color: #7c3aed;
+}
+
+.draft-mention {
+  -webkit-text-stroke: 0.25px currentColor;
+}
+
+.sent-mention {
+  font-weight: 500;
+}
+
 .draft-code {
-  border-radius: 3px;
+  border-radius: 4px;
   background: #f0f0f2;
 }
 
 .draft-number {
-  color: #6b7480;
+  color: #5b6570;
 }
 
 .draft-bullet {

@@ -41,12 +41,12 @@ export function toDraft(text: string): Part[] {
 
 export function SentText({ text }: { text: string }) {
   const parts = toParts(text)
-  if (parts.length === 1) return <SentFormat text={text} />
+  if (parts.length === 1) return <SentFormat text={text} first />
   return parts.map((part, index) =>
     isCode(part) ? (
       <pre key={index}><code>{part.text}</code></pre>
     ) : (
-      part.text.trim() && <SentFormat key={index} text={part.text} />
+      part.text.trim() && <SentFormat key={index} text={part.text} first={index === 0} />
     )
   )
 }
@@ -145,14 +145,14 @@ export function PromptText({ parts, promptRef, placeholder, description, readOnl
   return (
     <div className={parts.length > 1 ? 'parts with-code' : 'parts'} ref={fields}>
       {parts.map((part, index) => {
-        const formatted = !isCode(part) && hasFormat(part.text)
+        const formatted = !isCode(part) && hasFormat(part.text, index === 0)
         const gridArea = `${index + 1} / 1`
         return (
           <Fragment key={index}>
             {/* A text field has only one color, so this text shows in place of its own. */}
             {formatted && (
               <div className="draft" aria-hidden="true" style={{ gridArea }}>
-                <DraftFormat text={part.text} />
+                <DraftFormat text={part.text} first={index === 0} />
               </div>
             )}
             <textarea
