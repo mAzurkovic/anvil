@@ -26,7 +26,7 @@ export function UsageRing({ usage, focusPrompt }: { usage: Usage; focusPrompt: (
 
   function onToggle({ newState }: ToggleEvent) {
     if (newState === 'open') window.anvil.updateUsage()
-    else if ([ring.current, document.body].includes(document.activeElement as HTMLElement)) focusPrompt()
+    else if (document.activeElement === ring.current) focusPrompt()
   }
 
   return (

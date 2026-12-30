@@ -605,6 +605,14 @@ dialog::backdrop {
   gap: 8px;
 }
 
+li.usage-line {
+  flex-wrap: wrap;
+}
+
+li.usage-line > :last-child {
+  margin-left: auto;
+}
+
 .usage-bar {
   flex: 1;
   height: 4px;

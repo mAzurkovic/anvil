@@ -423,10 +423,10 @@ app.whenReady().then(() => {
   }
 
   function onAgentEvent(session: OpenSession, event: AgentEvent) {
-    if (!sessions.has(session.id)) return
     if (event.type === 'turnEnd' || (event.type === 'closed' && session.state === 'working')) {
       updateUsage()
     }
+    if (!sessions.has(session.id)) return
     if (event.type === 'started') {
       session.resumeId = event.resumeId
       session.state = 'working'

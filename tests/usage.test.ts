@@ -208,6 +208,34 @@ test.describe('updates', () => {
     await expectRing(page, 20)
   })
 
+  test('after the user closes a session that works', async ({ anvil, page, claude, claudes, folder, usage }) => {
+    await startConversation(anvil, page, claude, folder)
+    await startNext(page, claudes, 'Second')
+    usage.reply = usage.withLimits({ five_hour: limit(20) })
+    await page.keyboard.press('Meta+w')
+    await expect(page.locator('.tab-title')).toHaveText(['Hello'])
+    await expectRing(page, 20)
+  })
+
+  test('again after Claude Code does not answer in 60 seconds', async ({ anvil, page, usage }) => {
+    await anvil.evaluate(() => {
+      const original = globalThis.setTimeout
+      const short = (run: () => void, delay?: number) => original(run, delay === 60_000 ? 100 : delay)
+      globalThis.setTimeout = Object.assign(short, original, { original })
+    })
+    usage.reply = new Promise(() => {})
+    await ring(page).click()
+    await expect(panel(page).getByText('Last update')).toBeVisible()
+    await anvil.evaluate(() => {
+      const { original } = globalThis.setTimeout as unknown as { original: typeof setTimeout }
+      globalThis.setTimeout = original
+    })
+    await ring(page).click()
+    usage.reply = usage.withLimits({ five_hour: limit(20) })
+    await ring(page).click()
+    await expectRing(page, 20)
+  })
+
   test('again when a turn ends during an update', async ({ anvil, page, claude, folder, usage }) => {
     await startConversation(anvil, page, claude, folder)
     const { promise, resolve } = Promise.withResolvers<object>()
@@ -255,6 +283,11 @@ test.describe('open and close', () => {
 
   for (const [way, close] of [
     ['Escape', (page: Page) => page.keyboard.press('Escape')],
+    ['Escape after Tab', async (page: Page) => {
+      await page.keyboard.press('Tab')
+      await expect(ring(page)).not.toBeFocused()
+      await page.keyboard.press('Escape')
+    }],
     ['a second click on the ring', (page: Page) => ring(page).click()]
   ] as const) {
     test(`${way} closes the panel and lets the user type`, async ({ page }) => {
@@ -271,6 +304,22 @@ test.describe('open and close', () => {
     await page.getByRole('button', { name: /^Model and effort: / }).click()
     await expect(panel(page)).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^Model and effort: / })).toBeFocused()
+  })
+
+  test('a selection of text closes the panel and stays', async ({ page }) => {
+    const heading = page.getByRole('heading', { name: 'What should we work on?' })
+    const { x, y, width, height } = (await heading.boundingBox())!
+    await page.mouse.move(x + width / 2 - 100, y + height / 2)
+    await page.mouse.down()
+    await page.mouse.move(x + width / 2 + 100, y + height / 2, { steps: 5 })
+    const selection = () => page.evaluate(() => getSelection()!.toString())
+    const selected = await selection()
+    expect(selected).not.toBe('')
+    await page.mouse.up()
+    await expect(panel(page)).toHaveCount(0)
+    await page.waitForTimeout(300)
+    expect(await selection()).toBe(selected)
+    await expect(message(page)).not.toBeFocused()
   })
 
   for (const [name, key] of [['Search', 'Meta+k'], ['Settings', 'Meta+,']]) {

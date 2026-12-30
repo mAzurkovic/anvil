@@ -453,6 +453,7 @@ export function App() {
     const sessions = frontSessions(state)
 
     function onKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key === 'Escape' && document.querySelector('.usage:popover-open')) focusPrompt()
       if (!event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
       const key = event.key.toLowerCase()
       const position = /^Digit([1-9])$/.exec(event.code)?.[1]
