@@ -52,7 +52,7 @@ test('@ shows files, goes into a folder, and puts quotes around a name with a sp
   await expect(names(page)).toHaveText(['my notes.md'])
   await message(page).press('Enter')
   await expect(message(page)).toHaveValue('Read @src/login.ts and @"my notes.md" ')
-  await message(page).press('Meta+z')
+  await message(page).press('ControlOrMeta+z')
   await expect(message(page)).toHaveValue('Read @src/login.ts and @note')
 })
 
