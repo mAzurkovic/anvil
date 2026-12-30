@@ -63,11 +63,13 @@ export function Search({ state: { workspaces, sessions }, onClose }: {
     if (event.target === dialog.current && event.detail < 2) onClose()
   }
 
+  // Escape sends cancel immediately, but close only later. Until then, Anvil ignores shortcuts.
   return (
     <dialog
       ref={dialog}
       className="search"
       aria-label="Search"
+      onCancel={onClose}
       onClose={onClose}
       onMouseDown={onMouseDown}
     >
