@@ -130,10 +130,11 @@ pre i{font-style:normal}.k{color:light-dark(#0451a5,#9cdcfe)}.s{color:light-dark
 <tr><th><code>workspace</code></th><td>id, position, name, color, folder, front, inFront</td><td>Groups the sessions. The folder is the default for new sessions. <code>front</code> is the session that the user last had in front there. <code>inFront</code> marks the workspace on the screen.</td></tr>
 <tr><th><code>session</code></th><td>id, position, workspaceId, title, agent, model, effort, mode, folder, state, unread, closed, resumeId, updatedAt</td><td><code>resumeId</code> lets the agent continue its conversation. <code>closed</code> keeps the history of a session that is not in the sidebar.</td></tr>
 <tr><th><code>item</code></th><td>id, sessionId, position, data</td><td>One part of the chat. Anvil keeps its own copy, because Claude Code deletes its history after 30 days by default.</td></tr>
+<tr><th><code>picture</code></th><td>id, sessionId, data</td><td>The pictures in sent prompts. They are not in <code>item</code>, so that a chat stays small and loads fast.</td></tr>
 <tr><th><code>setting</code></th><td>key, value</td><td>Defaults for new sessions, and the alert sound.</td></tr>
 </tbody></table></div>
 <pre class="ts" tabindex="0"><code><i class="b">type</i> Item = { <i class="k">id</i>: <i class="b">string</i> } &amp; (
-  | { <i class="k">kind</i>: <i class="s">'user'</i>, <i class="k">text</i>: <i class="b">string</i> }
+  | { <i class="k">kind</i>: <i class="s">'user'</i>, <i class="k">text</i>: <i class="b">string</i>, <i class="k">pictures</i>?: <i class="b">string</i>[] }  <i class="c">// pictures: IDs in the picture table</i>
   | { <i class="k">kind</i>: <i class="s">'text'</i>, <i class="k">text</i>: <i class="b">string</i> }                    <i class="c">// from the agent, in Markdown</i>
   | { <i class="k">kind</i>: <i class="s">'tool'</i>, <i class="k">name</i>: <i class="b">string</i>, <i class="k">summary</i>: <i class="b">string</i>, <i class="k">state</i>: <i class="s">'running'</i> | <i class="s">'done'</i> | <i class="s">'failed'</i> | <i class="s">'denied'</i>,
       <i class="k">lines</i>?: <i class="b">number</i>, <i class="k">changes</i>?: Change[], <i class="k">output</i>?: <i class="b">string</i> }    <i class="c">// lines: how many lines a read returned</i>
@@ -163,7 +164,7 @@ pre i{font-style:normal}.k{color:light-dark(#0451a5,#9cdcfe)}.s{color:light-dark
 <div class="scroll" tabindex="0"><table class=""><thead><tr><th>Group</th><th>Commands</th></tr></thead><tbody>
 <tr><th>Workspace</th><td><code>workspace.create</code>, <code>workspace.update</code>, <code>workspace.close</code>, <code>workspace.delete</code></td></tr>
 <tr><th>Session</th><td><code>session.create</code>, <code>session.update</code>, <code>session.close</code>, <code>session.reopen</code>, <code>session.delete</code></td></tr>
-<tr><th>Chat</th><td><code>session.load</code>, <code>session.seen</code>, <code>session.send</code>, <code>session.answer</code>, <code>session.answerQuestion</code>, <code>session.stop</code></td></tr>
+<tr><th>Chat</th><td><code>session.load</code>, <code>session.seen</code>, <code>session.send</code>, <code>session.answer</code>, <code>session.answerQuestion</code>, <code>session.stop</code>, <code>file.read</code>, <code>picture.add</code></td></tr>
 <tr><th>App</th><td><code>settings.update</code>, <code>usage.update</code>, <code>folder.select</code></td></tr>
 </tbody></table></div>
 <ul>
@@ -182,7 +183,7 @@ pre i{font-style:normal}.k{color:light-dark(#0451a5,#9cdcfe)}.s{color:light-dark
 <i class="b">interface</i> Options { <i class="k">folder</i>: <i class="b">string</i>, <i class="k">model</i>: <i class="b">string</i>, <i class="k">effort</i>: <i class="b">string</i> | <i class="b">null</i>, <i class="k">mode</i>: <i class="b">string</i>, <i class="k">resumeId</i>: <i class="b">string</i> | <i class="b">null</i> }
 
 <i class="b">interface</i> AgentSession {
-  <i class="k">send</i>(<i class="k">id</i>: <i class="b">string</i>, <i class="k">text</i>: <i class="b">string</i>): <i class="b">void</i>
+  <i class="k">send</i>(<i class="k">id</i>: <i class="b">string</i>, <i class="k">text</i>: <i class="b">string</i>, <i class="k">pictures</i>: Uint8Array[]): <i class="b">void</i>
   <i class="k">answer</i>(<i class="k">itemId</i>: <i class="b">string</i>, <i class="k">allow</i>: <i class="b">boolean</i>): <i class="b">void</i>
   <i class="k">change</i>(<i class="k">patch</i>: { <i class="k">model</i>?: <i class="b">string</i>, <i class="k">effort</i>?: <i class="b">string</i>, <i class="k">mode</i>?: <i class="b">string</i> }): <i class="b">void</i>
   <i class="k">stop</i>(): <i class="b">void</i>                                        <i class="c">// ends the turn</i>
@@ -206,7 +207,7 @@ pre i{font-style:normal}.k{color:light-dark(#0451a5,#9cdcfe)}.s{color:light-dark
 <tr><th>After a crash, sessions that worked become <code>ready</code> with a notice. Open approvals close. Anvil does not send the prompt again.</th><td>The agent can have completed some of the work.</td></tr>
 <tr><th>If the agent cannot continue a conversation, Anvil asks before it starts a new one.</th><td>A new conversation does not remember the earlier messages.</td></tr>
 <tr><th>Agents get the environment of the terminal of the user.</th><td>An app that starts from the Dock does not find tools such as <code>npm</code>.</td></tr>
-<tr><th>The UI has no access to files or Node.js. Text from the agent cannot run scripts or load web images.</th><td>Text from the agent can contain harmful content.</td></tr>
+<tr><th>The UI has no access to Node.js. It can read only a file that a Read, Edit, Write or NotebookEdit line in the chat names. Text from the agent cannot run scripts or load web images.</th><td>Text from the agent can contain harmful content.</td></tr>
 <tr><th>Only one copy of Anvil can operate at a time.</th><td>Two copies can start the same session two times.</td></tr>
 </tbody></table></div>
 

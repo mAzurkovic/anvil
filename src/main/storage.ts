@@ -42,6 +42,10 @@ export function openStorage(file: string) {
       position INTEGER PRIMARY KEY, sessionId, id, data, UNIQUE(sessionId, id)
     );
     CREATE TABLE IF NOT EXISTS setting(key PRIMARY KEY, value);
+    CREATE TABLE IF NOT EXISTS picture(id PRIMARY KEY, sessionId, data);
+    DELETE FROM picture WHERE id NOT IN (
+      SELECT value FROM item, json_each(item.data, '$.pictures')
+    );
   `)
   const hasColumn = database.prepare("SELECT 1 FROM pragma_table_info('session') WHERE name = ?")
   const addedColumns = [
@@ -64,6 +68,10 @@ export function openStorage(file: string) {
     `INSERT INTO item(sessionId, id, data) VALUES (?, ?, ?)
      ON CONFLICT(sessionId, id) DO UPDATE SET data = excluded.data`
   )
+  const insertPicture = database.prepare(
+    'INSERT OR IGNORE INTO picture(id, sessionId, data) VALUES (?, ?, ?)'
+  )
+  const selectPicture = database.prepare('SELECT data FROM picture WHERE id = ?')
   const removeItem = database.prepare('DELETE FROM item WHERE sessionId = ? AND id = ?')
 
   function read<Row>(table: string) {
@@ -130,13 +138,23 @@ export function openStorage(file: string) {
           database.exec('DELETE FROM item')
           for (const { sessionId, item } of items) saveItem(sessionId, item)
         }
-        database.exec('DELETE FROM item WHERE sessionId NOT IN (SELECT id FROM session); COMMIT')
+        database.exec(`
+          DELETE FROM item WHERE sessionId NOT IN (SELECT id FROM session);
+          DELETE FROM picture WHERE sessionId NOT IN (SELECT id FROM session);
+          COMMIT
+        `)
       } catch (error) {
         if (database.isTransaction) database.exec('ROLLBACK')
         throw error
       }
     },
     saveItem,
+    savePicture(sessionId: string, id: string, data: Uint8Array) {
+      insertPicture.run(id, sessionId, data)
+    },
+    loadPicture(id: string) {
+      return selectPicture.get(id)?.data as Uint8Array<ArrayBuffer> | undefined
+    },
     deleteItem(sessionId: string, itemId: string) {
       removeItem.run(sessionId, itemId)
     },

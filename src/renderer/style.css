@@ -682,7 +682,8 @@ li.usage-line > :last-child {
 }
 
 .tabs button,
-.sidebar button {
+.sidebar button,
+.file-panel-bar button {
   border: 0;
   background: transparent;
 }
@@ -742,7 +743,8 @@ li.usage-line > :last-child {
 
 .tabs svg,
 .notice svg,
-.sidebar svg {
+.sidebar svg,
+.file-panel-bar svg {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
@@ -759,6 +761,12 @@ li.usage-line > :last-child {
   position: absolute;
   inset: 0;
   display: flex;
+}
+
+.conversation {
+  flex: 1;
+  min-width: 0;
+  display: flex;
   flex-direction: column;
 }
 
@@ -770,6 +778,98 @@ li.usage-line > :last-child {
   box-sizing: border-box;
   padding-bottom: 12vh;
   justify-content: center;
+}
+
+.file-panel {
+  flex: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  border-left: 1px solid #e3e6e9;
+}
+
+.file-panel .resizer {
+  position: absolute;
+  inset: 0 auto 0 0;
+}
+
+.file-panel-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 8px 7px 16px;
+  border-bottom: 1px solid #e3e6e9;
+  font-size: 13px;
+}
+
+.file-panel-bar .path {
+  flex: 1;
+  min-width: 0;
+  max-height: 80px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.file-view-button {
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: #5b6570;
+}
+
+.file-view-button[aria-pressed='true'] {
+  background: #f4f4f5;
+  color: #2b2e34;
+  font-weight: 500;
+}
+
+.file-panel-bar .close:hover,
+.file-view-button:hover {
+  background: #eeeff0;
+}
+
+.file-view {
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 16px;
+  overflow: auto;
+  overflow-wrap: break-word;
+  outline-offset: -2px;
+}
+
+.file-view > p {
+  margin: 0;
+  color: #5b6570;
+}
+
+.file-view > img {
+  display: block;
+  max-width: 100%;
+}
+
+.file-view > .action-box {
+  max-height: none;
+  margin: 0;
+}
+
+.file-code {
+  display: flex;
+  width: max-content;
+  font-size: 13px;
+}
+
+.file-code pre {
+  margin: 0;
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.line-numbers {
+  padding-right: 16px;
+  color: #6b7480;
+  text-align: right;
+  user-select: none;
 }
 
 h1 {
@@ -813,11 +913,32 @@ h1 {
 .prompt {
   align-self: flex-end;
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   max-width: 80%;
   padding: 10px 14px;
   border-radius: 16px;
   background: #ebebed;
   white-space: pre-wrap;
+}
+
+.pictures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.picture {
+  position: relative;
+}
+
+.picture img {
+  display: block;
+  width: 72px;
+  height: 72px;
+  border-radius: 8px;
+  object-fit: cover;
 }
 
 .notice {
@@ -996,6 +1117,20 @@ details[open] > summary::before,
   color: #4a535d;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+.file-name {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.file-name:hover {
+  text-decoration: underline;
 }
 
 .command:not(.full) {
@@ -1297,6 +1432,15 @@ code {
   background: #2563eb;
 }
 
+.prompt-box .remove-picture {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  background: #4a535d;
+}
+
 .prompt-box button:disabled {
   background: #b4bcc4;
 }
@@ -1317,8 +1461,17 @@ code {
   stroke-linejoin: round;
 }
 
+.picture-problems {
+  margin-top: 6px;
+  padding: 0 6px;
+  color: #b42318;
+  font-size: 13px;
+  white-space: pre-line;
+}
+
 .below-prompt {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
@@ -1326,8 +1479,9 @@ code {
 }
 
 .session-options {
-  flex: none;
   display: flex;
+  flex-wrap: wrap;
+  margin-left: auto;
   gap: 4px;
   color: #5b6570;
   font-size: 12px;
@@ -1405,6 +1559,8 @@ code {
 }
 
 .folder {
+  flex: 1 1 140px;
+  max-width: max-content;
   padding: 6px;
   border: 0;
   background: transparent;
