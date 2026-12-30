@@ -31,7 +31,7 @@ type Reply = object | Promise<object>
 type Params = Record<string, any>
 
 export class FakeCodex {
-  pids: number[] = []
+  sessionPid?: number
   args: string[][] = []
   requests: { method: string; params: Params }[] = []
   answers: { id: number; result?: object; error?: object }[] = []
@@ -68,19 +68,23 @@ export class FakeCodex {
   private socket?: Socket
 
   connect(socket: Socket) {
+    let processId: number
     this.sockets.add(socket)
     socket.on('error', () => {})
     socket.on('close', () => this.sockets.delete(socket))
     createInterface({ input: socket }).on('line', async (line) => {
       const { pid, args, id, method, params, result, error } = JSON.parse(line)
       if (pid) {
-        this.pids.push(pid)
+        processId = pid
         this.args.push(args)
         return
       }
       if (!method) return this.answers.push({ id, result, error })
       if (id === undefined) return
-      if (method.startsWith('thread/') || method.startsWith('turn/')) this.socket = socket
+      if (method.startsWith('thread/') || method.startsWith('turn/')) {
+        this.socket = socket
+        this.sessionPid = processId
+      }
       this.requests.push({ method, params })
       const write = (reply: object) => socket.write(JSON.stringify({ id, ...reply }) + '\n')
       try {

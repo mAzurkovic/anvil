@@ -331,7 +331,8 @@ test.describe('with Codex', () => {
     await selectEffort(page, 'High')
     await modeControl(page).selectOption('Ask')
     await sendToCodex(page, codex, 'Next')
-    expect(codex.requests.slice(-3)).toMatchObject([
+    const ofSession = codex.requests.filter(({ method }) => /^(thread|turn)\//.test(method))
+    expect(ofSession.slice(-3)).toMatchObject([
       { method: 'thread/settings/update', params: { effort: 'high' } },
       { method: 'thread/settings/update', params: { sandboxPolicy: readOnly } },
       { method: 'turn/start' }
@@ -772,7 +773,7 @@ test.describe('with Codex', () => {
     await prepare(anvil, page, folder)
     await send(page, 'Hello')
     await expect.poll(() => codex.sent('thread/start')).toHaveLength(1)
-    const pid = codex.pids.at(-1)!
+    const pid = codex.sessionPid!
     await page.getByRole('button', { name: 'Stop' }).click()
     await expect(working(page)).toHaveCount(0)
     await expect(alert(page)).toHaveCount(0)
@@ -869,7 +870,7 @@ test.describe('with Codex', () => {
 
   test('ends the Codex process of a closed session', async ({ anvil, page, codex, folder }) => {
     await begin(anvil, page, codex, folder)
-    const pid = codex.pids.at(-1)!
+    const pid = codex.sessionPid!
     expect(isRunning(pid)).toBe(true)
     await page.keyboard.press('Meta+w')
     await expect.poll(() => isRunning(pid)).toBe(false)
@@ -877,7 +878,7 @@ test.describe('with Codex', () => {
 
   test('ends a Codex process that does not stop by itself', async ({ anvil, page, codex, folder }) => {
     await begin(anvil, page, codex, folder)
-    const pid = codex.pids.at(-1)!
+    const pid = codex.sessionPid!
     codex.hang()
     codex.say('Hi')
     await expect(answers(page)).toHaveText('Hi')
