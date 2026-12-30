@@ -5,9 +5,13 @@ if (process.argv.includes('--no-session-persistence')) {
   const models = JSON.parse(process.env.FAKE_CLAUDE_MODELS ?? 'null')
   if (!models) process.exit(1)
   for await (const line of createInterface({ input: process.stdin })) {
-    const { type, request_id } = JSON.parse(line)
-    if (type !== 'control_request') throw new Error(`Anvil sent ${type} to get the models`)
-    const response = { subtype: 'success', request_id, response: { commands: [], models } }
+    const { type, request_id, request } = JSON.parse(line)
+    if (type !== 'control_request') throw new Error(`Anvil sent ${type} without a session`)
+    const reply =
+      request.subtype === 'get_usage'
+        ? await (await fetch(`http://127.0.0.1:${process.env.FAKE_USAGE_PORT}`)).json()
+        : { subtype: 'success', response: { commands: [], models } }
+    const response = { ...reply, request_id }
     process.stdout.write(JSON.stringify({ type: 'control_response', response }) + '\n')
   }
   process.exit()

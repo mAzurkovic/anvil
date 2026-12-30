@@ -62,8 +62,8 @@ test.describe('open and close', () => {
     await message(page).fill('Unsent')
   })
 
-  test('the last button of the sidebar opens Settings, also with a double click', async ({ page }) => {
-    await expect(page.locator('.sidebar button').last()).toHaveText('Settings')
+  test('the last row of the sidebar opens Settings, also with a double click', async ({ page }) => {
+    await expect(page.locator('.sidebar > :last-child button').first()).toHaveText('Settings')
     const inbox = (await page.locator('.inbox').boundingBox())!
     expect((await settingsButton(page).boundingBox())!.y).toBeGreaterThan(inbox.y + inbox.height)
     await settingsButton(page).dblclick()

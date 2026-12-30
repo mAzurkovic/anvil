@@ -5,7 +5,7 @@ import { homedir, userInfo } from 'node:os'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { colors } from '../colors'
-import { loadModels, start, type AgentEvent } from './claude'
+import { loadModels, loadUsage, start, type AgentEvent } from './claude'
 import { openStorage, optionNames, type SavedSession, type SavedWorkspace } from './storage'
 import { readTerminal } from './terminal'
 
@@ -38,6 +38,16 @@ const sessions = new Map<string, OpenSession>()
 let front: SavedWorkspace
 let saveError: string | null = null
 let models: ModelInfo[] = []
+let usage: Usage = {
+  plan: null,
+  session: null,
+  limits: [],
+  extra: null,
+  updatedAt: null,
+  failed: false
+}
+let usageUpdating = false
+let usageRequested = false
 const defaults: Options = { model: null, effort: null, mode: null }
 
 type ReportedOptions = Options & Partial<Pick<SavedSession, 'reportedModel' | 'reportedMode'>>
@@ -177,6 +187,7 @@ function stateEvent(): StateEvent {
       .filter(({ value }) => value !== 'default')
       .map(({ value, displayName }) => ({ value, name: displayName })),
     defaults: { ...shownOptions(defaults), effort: defaults.effort },
+    usage,
     front: front.front,
     saveError
   }
@@ -316,6 +327,24 @@ app.whenReady().then(() => {
     emit(stateEvent())
   }
 
+  async function updateUsage() {
+    usageRequested = true
+    if (usageUpdating) return
+    usageUpdating = true
+    while (usageRequested) {
+      usageRequested = false
+      try {
+        const loaded = await loadUsage(app.getPath('userData'), terminal)
+        usage = { ...loaded, updatedAt: Date.now(), failed: false }
+      } catch (error) {
+        console.error(error)
+        usage = { ...usage, failed: true }
+      }
+      emit(stateEvent())
+    }
+    usageUpdating = false
+  }
+
   function setItem(session: OpenSession, item: Item) {
     session.items.set(item.id, item)
     save(() => storage!.saveItem(session.id, item))
@@ -395,6 +424,9 @@ app.whenReady().then(() => {
 
   function onAgentEvent(session: OpenSession, event: AgentEvent) {
     if (!sessions.has(session.id)) return
+    if (event.type === 'turnEnd' || (event.type === 'closed' && session.state === 'working')) {
+      updateUsage()
+    }
     if (event.type === 'started') {
       session.resumeId = event.resumeId
       session.state = 'working'
@@ -506,6 +538,8 @@ app.whenReady().then(() => {
     changed()
   })
 
+  ipcMain.handle('usage.update', updateUsage)
+
   ipcMain.handle('session.load', (_, sessionId: string) => [
     ...(sessions.get(sessionId)?.items.values() ?? [])
   ])
@@ -571,6 +605,7 @@ app.whenReady().then(() => {
       emit(stateEvent())
     })
     .catch(console.error)
+  updateUsage()
 
   window.loadURL(process.env.ELECTRON_RENDERER_URL ?? 'anvil://app/index.html')
 })
