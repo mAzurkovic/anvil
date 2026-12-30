@@ -39,6 +39,21 @@ function frontSessions({ sessions, front }: StateEvent) {
   return sessions.filter((session) => session.workspaceId === workspaceId)
 }
 
+// Keeps the objects that did not change, so their views do not render again.
+function keepSame<T>(old: T, next: T): T {
+  return JSON.stringify(old) === JSON.stringify(next) ? old : next
+}
+
+function mergeState(old: StateEvent | undefined, next: StateEvent): StateEvent {
+  if (!old) return next
+  const sessions = new Map(old.sessions.map((session) => [session.id, session]))
+  return {
+    ...next,
+    models: keepSame(old.models, next.models),
+    sessions: next.sessions.map((session) => keepSame(sessions.get(session.id) ?? session, session))
+  }
+}
+
 async function load() {
   const state = await window.anvil.getState()
   if (
@@ -111,8 +126,9 @@ function toRows(items: ChatItem[], turns: Turn[], isOpen: (turn: Turn) => boolea
   const rows: (TextItem | ToolItem[] | Turn)[] = []
   const shown = new Set<Turn>()
   let group: ToolItem[] | null = null
+  const turnOf = new Map(turns.flatMap((turn) => [...turn.work].map((id) => [id, turn] as const)))
   for (const item of items) {
-    const turn = turns.find(({ work }) => work.has(item.id))
+    const turn = turnOf.get(item.id)
     if (turn && !shown.has(turn)) {
       shown.add(turn)
       rows.push(turn)
@@ -664,8 +680,12 @@ export function App() {
     window.anvil.onEvent((event) => {
       if (event.type === 'state') {
         const open = new Set(event.sessions.map(({ id }) => id))
-        setState(event)
-        setItems((current) => new Map([...current].filter(([id]) => open.has(id))))
+        setState((current) => mergeState(current, event))
+        setItems((current) =>
+          [...current.keys()].every((id) => open.has(id))
+            ? current
+            : new Map([...current].filter(([id]) => open.has(id)))
+        )
       } else if (event.type === 'settings') {
         setDialog((current) => current === 'settings' && event.toggle ? null : (current ?? 'settings'))
       } else if (event.type === 'items') {

@@ -308,6 +308,20 @@ test.describe('turn', () => {
     expect(claude.prompts).toEqual([{ pid, text: 'Hello' }, { pid, text: 'Again' }])
   })
 
+  test('shows text that changes the meaning of the text before it', async ({ anvil, page, claude, folder }) => {
+    await startConversation(anvil, page, claude, folder)
+    const long = 'word '.repeat(500).trim()
+    claude.openText()
+    claude.addText(`${long}\n\n${long}\n\nSee [the site][s].\n#`)
+    await expect(page.locator('.answer h1')).toHaveCount(1)
+    claude.addText('5 is fixed.')
+    await expect(page.locator('.answer h1')).toHaveCount(0)
+    await expect(page.locator('.answer p')).toHaveText([long, long, /^See \[the site\]\[s\]\.\s#5 is fixed\.$/])
+    claude.addText('\n\n[s]: https://example.com')
+    await expect(page.locator('.answer').getByRole('link', { name: 'the site' })).toHaveAttribute('href', 'https://example.com')
+    await expect(page.locator('.answer p')).toHaveCount(3)
+  })
+
   test('replaces the partial text when the answer starts again', async ({ anvil, page, claude, folder }) => {
     await startConversation(anvil, page, claude, folder)
     claude.openText()
