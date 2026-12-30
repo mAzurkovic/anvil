@@ -74,6 +74,7 @@ interface StateEvent {
   workspaces: Workspace[]
   sessions: Session[]
   models: Model[]
+  defaults: ShownOptions
   front: string
   saveError: string | null
 }
@@ -90,7 +91,12 @@ interface ItemsEvent {
   items: Item[]
 }
 
-type AnvilEvent = StateEvent | ItemEvent | ItemsEvent
+interface SettingsEvent {
+  type: 'settings'
+  toggle: boolean
+}
+
+type AnvilEvent = StateEvent | ItemEvent | ItemsEvent | SettingsEvent
 
 interface AnvilApi {
   getState(): Promise<StateEvent>
@@ -104,6 +110,7 @@ interface AnvilApi {
   closeSession(sessionId?: string): Promise<void>
   selectFolder(sessionId: string): Promise<void>
   setOptions(sessionId: string, patch: Partial<Options>): Promise<void>
+  setDefaults(patch: Partial<Options>): Promise<void>
   loadItems(sessionId: string): Promise<Item[]>
   send(sessionId: string, text: string): Promise<void>
   answer(sessionId: string, itemId: string, allow: boolean): Promise<void>

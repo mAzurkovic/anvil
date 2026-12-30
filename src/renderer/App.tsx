@@ -16,6 +16,7 @@ import { Markdown } from './Markdown'
 import { Options } from './Options'
 import { Resizer, useSidebarWidth } from './Resizer'
 import { Search } from './Search'
+import { Settings } from './Settings'
 import { isRenaming, Sidebar } from './Sidebar'
 import { Tabs } from './Tabs'
 
@@ -351,13 +352,13 @@ export function App() {
   const [failed, setFailed] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [sidebarWidth, resizeSidebar] = useSidebarWidth()
-  const [searching, setSearching] = useState(false)
+  const [dialog, setDialog] = useState<'search' | 'settings' | null>(null)
   const [pointedId, setPointedId] = useState<string>()
   const [state, setState] = useState<StateEvent>()
   const [items, setItems] = useState<ReadonlyMap<string, Item[]>>(new Map())
   const frontPrompt = useRef<HTMLTextAreaElement>(null)
   const lastFront = useRef<string>(undefined)
-  const searchClosed = useRef(false)
+  const dialogClosed = useRef(false)
 
   function focusPrompt() {
     frontPrompt.current?.focus()
@@ -368,14 +369,14 @@ export function App() {
     focusPrompt()
   }
 
-  function closeSearch() {
-    searchClosed.current = true
-    setSearching(false)
+  function closeDialog() {
+    dialogClosed.current = true
+    setDialog(null)
   }
 
   function ignoreSecondClick(event: MouseEvent) {
-    if (event.detail < 2) searchClosed.current = false
-    else if (searchClosed.current) event.stopPropagation()
+    if (event.detail < 2) dialogClosed.current = false
+    else if (dialogClosed.current) event.stopPropagation()
   }
 
   useEffect(() => {
@@ -385,6 +386,8 @@ export function App() {
         const open = new Set(event.sessions.map(({ id }) => id))
         setState(event)
         setItems((current) => new Map([...current].filter(([id]) => open.has(id))))
+      } else if (event.type === 'settings') {
+        setDialog((current) => current === 'settings' && event.toggle ? null : (current ?? 'settings'))
       } else if (event.type === 'items') {
         replaced.add(event.sessionId)
         setItems((current) => new Map(current).set(event.sessionId, event.items))
@@ -414,8 +417,8 @@ export function App() {
   }, [state?.front])
 
   useEffect(() => {
-    if (!searching) focusPrompt()
-  }, [searching])
+    if (!dialog) focusPrompt()
+  }, [dialog])
 
   useEffect(() => {
     if (!state) return
@@ -425,11 +428,14 @@ export function App() {
       if (!event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
       const key = event.key.toLowerCase()
       const position = /^Digit([1-9])$/.exec(event.code)?.[1]
-      if (!['k', 't', 'w'].includes(key) && !position) return
+      if (!['k', ',', 't', 'w'].includes(key) && !position) return
       event.preventDefault()
-      if (key === 'k' && !event.repeat) setSearching(!searching)
+      const wanted = key === 'k' ? 'search' : key === ',' ? 'settings' : null
+      if (wanted && !event.repeat) {
+        setDialog((current) => (current === wanted ? null : (current ?? wanted)))
+      }
       // Escape closes the dialog before the state changes.
-      if (key === 'k' || document.querySelector('.search[open]')) return
+      if (wanted || document.querySelector('dialog[open]')) return
       if (position) {
         const session = sessions[Number(position) - 1]
         if (!session) return
@@ -444,7 +450,7 @@ export function App() {
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [state, searching])
+  }, [state])
 
   if (failed) return <p role="status">Anvil cannot connect to the app process.</p>
   if (!state) return <p role="status" />
@@ -461,7 +467,8 @@ export function App() {
         open={sidebarOpen}
         width={sidebarWidth}
         onHide={toggleSidebar}
-        onSearch={() => setSearching(true)}
+        onSearch={() => setDialog('search')}
+        onSettings={() => setDialog('settings')}
         onPoint={(id) => startTransition(() => setPointedId(id))}
         focusPrompt={focusPrompt}
       />
@@ -488,7 +495,10 @@ export function App() {
           ))}
         </div>
       </div>
-      {searching && <Search state={state} onClose={closeSearch} />}
+      {dialog === 'search' && <Search state={state} onClose={closeDialog} />}
+      {dialog === 'settings' && (
+        <Settings defaults={state.defaults} models={state.models} onClose={closeDialog} />
+      )}
     </main>
   )
 }

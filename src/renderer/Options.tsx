@@ -9,11 +9,50 @@ function levelName(level: string) {
   return level[0].toUpperCase() + level.slice(1)
 }
 
-export function Options({ session, models }: { session: Session; models: Model[] }) {
-  const { model, modelName, effort, efforts, mode, auto } = session.options
-  const isNew = session.state === 'new'
+export function ModeSelect({ options: { mode, auto }, isNew, onChange }: {
+  options: ShownOptions
+  isNew: boolean
+  onChange: (patch: Partial<Options>) => void
+}) {
   const offeredModes = modes.filter(({ value }) => value !== 'auto' || auto)
   const modeOffered = offeredModes.some(({ value }) => value === mode)
+
+  return (
+    <select
+      aria-label="Permission mode"
+      value={mode ?? ''}
+      onChange={({ target }) => onChange({ mode: target.value || null })}
+    >
+      {(isNew || mode === null) && <option value="" hidden={!isNew}>Default</option>}
+      {offeredModes.map(({ value, name }) => <option key={value} value={value}>{name}</option>)}
+      {mode !== null && !modeOffered && (
+        <option value={mode} hidden>
+          {modes.find(({ value }) => value === mode)?.name ?? mode}
+        </option>
+      )}
+    </select>
+  )
+}
+
+export function EffortSelect({ effort, efforts, onChange }: {
+  effort: string | null
+  efforts: string[]
+  onChange: (patch: Partial<Options>) => void
+}) {
+  return (
+    <select
+      value={effort ?? ''}
+      onChange={({ target }) => onChange({ effort: target.value || null })}
+    >
+      <option value="">Default</option>
+      {efforts.map((level) => <option key={level} value={level}>{levelName(level)}</option>)}
+    </select>
+  )
+}
+
+export function Options({ session, models }: { session: Session; models: Model[] }) {
+  const { model, modelName, effort, efforts, mode } = session.options
+  const isNew = session.state === 'new'
   const menuId = `options-${session.id}`
   const shownModel = modelName ?? 'Default model'
   const shownEffort = efforts && `${effort ? levelName(effort) : 'Default'} effort`
@@ -26,19 +65,7 @@ export function Options({ session, models }: { session: Session; models: Model[]
     <div className="session-options">
       <label>
         {isNew && mode === null && 'Mode: '}
-        <select
-          aria-label="Permission mode"
-          value={mode ?? ''}
-          onChange={({ target }) => change({ mode: target.value || null })}
-        >
-          {(isNew || mode === null) && <option value="" hidden={!isNew}>Default</option>}
-          {offeredModes.map(({ value, name }) => <option key={value} value={value}>{name}</option>)}
-          {mode !== null && !modeOffered && (
-            <option value={mode} hidden>
-              {modes.find(({ value }) => value === mode)?.name ?? mode}
-            </option>
-          )}
-        </select>
+        <ModeSelect options={session.options} isNew={isNew} onChange={change} />
       </label>
       <button
         type="button"
@@ -68,13 +95,7 @@ export function Options({ session, models }: { session: Session; models: Model[]
         {efforts && (
           <label className="effort">
             Effort
-            <select
-              value={effort ?? ''}
-              onChange={({ target }) => change({ effort: target.value || null })}
-            >
-              <option value="">Default</option>
-              {efforts.map((level) => <option key={level} value={level}>{levelName(level)}</option>)}
-            </select>
+            <EffortSelect effort={effort} efforts={efforts} onChange={change} />
           </label>
         )}
       </div>

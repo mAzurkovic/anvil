@@ -139,7 +139,7 @@ test.describe('sessions in two workspaces', () => {
     await page.getByRole('button', { name: 'Options for api' }).click()
     const close = page.locator('.menu:popover-open').getByRole('button', { name: 'Close' })
     const { y: top } = (await close.boundingBox())!
-    await page.setViewportSize({ width: 1000, height: Math.round(top) + 40 })
+    await page.setViewportSize({ width: 1000, height: Math.round(top) + 85 })
     const { x, y, width, height } = (await close.boundingBox())!
     const point = { x: x + width / 2, y: y + height / 2 }
     await page.mouse.click(point.x, point.y)
@@ -230,6 +230,7 @@ test.describe('sessions in two workspaces', () => {
     await page.mouse.wheel(0, 500)
     await expect(entries(page).last()).toBeInViewport({ ratio: 1 })
     await expect(count(page)).toBeInViewport({ ratio: 1 })
+    await page.setViewportSize({ width: 1000, height: 300 })
     await workspaces(page).hover()
     await page.mouse.wheel(0, 1000)
     await expect(workspaces(page).getByRole('button', { name: 'Needs your answer Fourth' })).toBeInViewport({ ratio: 1 })
