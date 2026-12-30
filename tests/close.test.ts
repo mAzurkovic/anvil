@@ -110,6 +110,18 @@ test.describe('close of a session that works', () => {
     await expect(titles(page)).toHaveText(['New session'])
   })
 
+  test('keeps the focus on Cancel after a click outside or on the text', async ({ page }) => {
+    await page.keyboard.press('Meta+w')
+    await expect(cancel(page)).toBeFocused()
+    await page.mouse.click(5, 500)
+    await expect(cancel(page)).toBeFocused()
+    await closeQuestion(page).getByRole('paragraph').click()
+    await expect(cancel(page)).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(closeQuestion(page)).toHaveCount(0)
+    await expect(titles(page)).toHaveText(['Hello'])
+  })
+
   test('opens no new session with Command-T immediately after Command-W', async ({ page }) => {
     await page.evaluate(() => {
       for (const key of ['w', 't']) {

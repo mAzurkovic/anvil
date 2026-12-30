@@ -13,6 +13,7 @@ export function CloseQuestion({ title, text, button, onAnswer }: Omit<CloseQuest
       className="close-question"
       aria-labelledby="close-question-title"
       aria-describedby="close-question-text"
+      onMouseDown={(event) => event.preventDefault()}
       onClose={({ currentTarget }) => onAnswer(currentTarget.returnValue === 'confirm')}
     >
       <h2 id="close-question-title">{title}</h2>
