@@ -69,12 +69,31 @@ interface Session {
   options: ShownOptions
 }
 
+interface Limit {
+  name: string
+  percent: number
+  resetsAt: string | null
+}
+
+interface PlanUsage {
+  plan: string | null
+  session: number | null
+  limits: Limit[]
+  extra: string | null
+}
+
+interface Usage extends PlanUsage {
+  updatedAt: number | null
+  failed: boolean
+}
+
 interface StateEvent {
   type: 'state'
   workspaces: Workspace[]
   sessions: Session[]
   models: Model[]
   defaults: ShownOptions
+  usage: Usage
   front: string
   saveError: string | null
 }
@@ -111,6 +130,7 @@ interface AnvilApi {
   selectFolder(sessionId: string): Promise<void>
   setOptions(sessionId: string, patch: Partial<Options>): Promise<void>
   setDefaults(patch: Partial<Options>): Promise<void>
+  updateUsage(): Promise<void>
   loadItems(sessionId: string): Promise<Item[]>
   send(sessionId: string, text: string): Promise<void>
   answer(sessionId: string, itemId: string, allow: boolean): Promise<void>

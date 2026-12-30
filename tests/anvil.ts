@@ -2,6 +2,7 @@ import { _electron, expect, test as base, type ElectronApplication, type Page } 
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { createServer as createHttpServer } from 'node:http'
 import { createServer, type AddressInfo, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -206,10 +207,33 @@ export class FakeClaude {
   }
 }
 
+export class FakeUsage {
+  requests = 0
+  reply: object | Promise<object> = this.withoutLimits()
+
+  withoutLimits() {
+    return this.success({ subscription_type: null, rate_limits_available: false, rate_limits: null })
+  }
+
+  withLimits(rate_limits: object | null, subscription_type: string | null = 'max') {
+    return this.success({ subscription_type, rate_limits_available: true, rate_limits })
+  }
+
+  failure() {
+    return { subtype: 'error', error: 'No connection' }
+  }
+
+  private success(response: object) {
+    return { subtype: 'success', response }
+  }
+}
+
 export const test = base.extend<{
   claudes: FakeClaude[]
   claude: FakeClaude
   claudePort: number
+  usage: FakeUsage
+  usagePort: number
   models: object[] | null
   folder: string
   dataFolder: string
@@ -230,6 +254,19 @@ export const test = base.extend<{
     for (const claude of claudes) claude.close()
     server.close()
   },
+  usage: async ({}, use) => {
+    await use(new FakeUsage())
+  },
+  usagePort: async ({ usage }, use) => {
+    const server = createHttpServer(async (_, response) => {
+      usage.requests++
+      response.end(JSON.stringify(await usage.reply))
+    }).listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    await use((server.address() as AddressInfo).port)
+    server.closeAllConnections()
+    server.close()
+  },
   models: [offeredModels, { option: true }],
   folder: async ({}, use) => {
     const folder = await realpath(await mkdtemp(join(tmpdir(), 'anvil-')))
@@ -241,7 +278,7 @@ export const test = base.extend<{
     await use(folder)
     await rm(folder, { recursive: true, maxRetries: 5 })
   },
-  launch: async ({ claudePort, dataFolder, models }, use) => {
+  launch: async ({ claudePort, usagePort, dataFolder, models }, use) => {
     const launched: ElectronApplication[] = []
     await use(async () => {
       const anvil = await _electron.launch({
@@ -250,6 +287,7 @@ export const test = base.extend<{
           ...(process.env as Record<string, string>),
           ANVIL_CLAUDE_PATH: join(__dirname, 'fake-claude.mjs'),
           FAKE_CLAUDE_PORT: String(claudePort),
+          FAKE_USAGE_PORT: String(usagePort),
           FAKE_CLAUDE_MODELS: JSON.stringify(models)
         }
       })

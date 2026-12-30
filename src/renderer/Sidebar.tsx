@@ -11,6 +11,7 @@ import logo from '../../design/logo/logo.svg'
 import { colors } from '../colors'
 import { showsDot, StateDot } from './StateDot'
 import { CloseSession, IconButton, SidebarButton } from './Tabs'
+import { UsageRing } from './Usage'
 
 const MINUTE_MS = 60_000
 
@@ -124,6 +125,7 @@ export function Sidebar({ state, open, width, onHide, onSearch, onSettings, onPo
           </svg>
           Settings
         </button>
+        <UsageRing usage={state.usage} focusPrompt={focusPrompt} />
       </div>
     </div>
   )

@@ -5,6 +5,7 @@ import {
   type PermissionMode,
   type PermissionResult,
   type Query,
+  type SDKControlGetUsageResponse,
   type SDKMessage,
   type SDKResultMessage
 } from '@anthropic-ai/claude-agent-sdk'
@@ -22,6 +23,8 @@ export type AgentEvent =
   | { type: 'suggestion'; text: string }
   | { type: 'closed'; takenBack?: string[] }
 
+const REPLY_TIMEOUT_MS = 60_000
+
 const cannotContinue = /^(No conversation found with session ID|Failed to resume session)/
 
 const responses: Record<'allow' | 'deny' | 'closed', PermissionResult> = {
@@ -30,9 +33,13 @@ const responses: Record<'allow' | 'deny' | 'closed', PermissionResult> = {
   closed: { behavior: 'deny', message: 'The request closed before the user answered.' }
 }
 
-export async function loadModels(cwd: string, terminal?: Promise<Terminal>) {
+async function ask<T>(
+  cwd: string,
+  terminal: Promise<Terminal> | undefined,
+  request: (messages: Query) => Promise<T>
+) {
   const found = await terminal
-  if (found && !found.claude) return []
+  if (found && !found.claude) throw new Error('Anvil cannot find Claude Code.')
   const messages = query({
     prompt: new PassThrough({ objectMode: true }),
     options: {
@@ -44,10 +51,62 @@ export async function loadModels(cwd: string, terminal?: Promise<Terminal>) {
       pathToClaudeCodeExecutable: found ? found.claude : process.env.ANVIL_CLAUDE_PATH
     }
   })
+  const timer = setTimeout(() => messages.close(), REPLY_TIMEOUT_MS)
   try {
-    return await messages.supportedModels()
+    return await request(messages)
   } finally {
+    clearTimeout(timer)
     messages.close()
+  }
+}
+
+export function loadModels(cwd: string, terminal?: Promise<Terminal>) {
+  return ask(cwd, terminal, (messages) => messages.supportedModels())
+}
+
+type RateLimits = NonNullable<SDKControlGetUsageResponse['rate_limits']>
+
+function toLimit(name: string, window: RateLimits['five_hour']): Limit[] {
+  if (typeof window?.utilization !== 'number') return []
+  return [{ name, percent: Math.round(window.utilization), resetsAt: window.resets_at }]
+}
+
+function extraUsage(extra: RateLimits['extra_usage']) {
+  if (!extra?.is_enabled || extra.used_credits === null) return null
+  const format = new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: extra.currency ?? 'USD',
+    trailingZeroDisplay: 'stripIfInteger'
+  })
+  const minorUnits = 10 ** format.resolvedOptions().maximumFractionDigits!
+  return [extra.used_credits, extra.monthly_limit]
+    .filter((amount) => amount !== null)
+    .map((amount) => format.format(amount / minorUnits))
+    .join(' of ')
+}
+
+export async function loadUsage(cwd: string, terminal?: Promise<Terminal>): Promise<PlanUsage> {
+  const reply = await ask(cwd, terminal, (messages) =>
+    messages.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true })
+  )
+  if (!reply.rate_limits_available) return { plan: null, session: null, limits: [], extra: null }
+  const { rate_limits: limits, subscription_type: plan } = reply
+  if (!limits) throw new Error('Claude Code did not get the plan limits.')
+  const session = toLimit('Current session', limits.five_hour)
+  const models = new Map([
+    ['Opus', limits.seven_day_opus],
+    ['Sonnet', limits.seven_day_sonnet],
+    ...(limits.model_scoped ?? []).map((model) => [model.display_name, model] as const)
+  ])
+  return {
+    plan: plan && plan[0].toUpperCase() + plan.slice(1),
+    session: session[0]?.percent ?? null,
+    limits: [
+      ...session,
+      ...toLimit('Week, all models', limits.seven_day),
+      ...[...models].flatMap(([name, window]) => toLimit(`Week, ${name}`, window))
+    ],
+    extra: extraUsage(limits.extra_usage)
   }
 }
 

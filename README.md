@@ -32,6 +32,7 @@
 | **Search:** find an open session or workspace by its name | ✅ Available |
 | **Inbox:** see which sessions wait for you | ✅ Available |
 | **Settings:** set the model, effort and permission mode for new sessions | ✅ Available |
+| **Usage:** see how much of your Claude plan is used, and when each limit resets | ✅ Available |
 | **Workspaces:** group related sessions | 🚧 Planned |
 | **History:** continue your open sessions after a restart | ✅ Available |
 | **Codex:** use a different agent | 🚧 Planned, after the first version |

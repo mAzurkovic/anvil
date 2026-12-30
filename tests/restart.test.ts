@@ -48,7 +48,11 @@ const lost = 'No conversation found with session ID: conversation-1'
 const quitNotice = 'Anvil quit before Claude finished.'
 const newNotice = 'A new conversation started.'
 
-const getState = (page: Page) => page.evaluate(() => window.anvil.getState())
+const getState = (page: Page) =>
+  page.evaluate(async () => {
+    const { usage, ...saved } = await window.anvil.getState()
+    return saved
+  })
 
 async function getChats(page: Page) {
   return page.evaluate(async () => {

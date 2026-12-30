@@ -555,7 +555,7 @@ test('the menu closes with Escape and with a click outside', async ({ page }) =>
   for (const close of [() => page.keyboard.press('Escape'), () => page.getByRole('heading').click()]) {
     await options.click()
     await expect(rename).toBeVisible()
-    const [button, menu] = [(await options.boundingBox())!, (await page.locator('.sidebar .menu').boundingBox())!]
+    const [button, menu] = [(await options.boundingBox())!, (await page.locator('.sidebar-row .menu').boundingBox())!]
     expect(menu.y).toBeCloseTo(button.y + button.height, 0)
     expect(menu.x + menu.width).toBeCloseTo(button.x + button.width, 0)
     await close()

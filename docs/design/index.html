@@ -164,10 +164,10 @@ pre i{font-style:normal}.k{color:light-dark(#0451a5,#9cdcfe)}.s{color:light-dark
 <tr><th>Workspace</th><td><code>workspace.create</code>, <code>workspace.update</code>, <code>workspace.close</code>, <code>workspace.delete</code></td></tr>
 <tr><th>Session</th><td><code>session.create</code>, <code>session.update</code>, <code>session.close</code>, <code>session.reopen</code>, <code>session.delete</code></td></tr>
 <tr><th>Chat</th><td><code>session.load</code>, <code>session.seen</code>, <code>session.send</code>, <code>session.answer</code>, <code>session.answerQuestion</code>, <code>session.stop</code></td></tr>
-<tr><th>App</th><td><code>settings.update</code>, <code>folder.select</code></td></tr>
+<tr><th>App</th><td><code>settings.update</code>, <code>usage.update</code>, <code>folder.select</code></td></tr>
 </tbody></table></div>
 <ul>
-<li>There are four events. <code>state</code> has all workspaces, sessions, settings and models. <code>item</code> has one new or changed item. <code>items</code> replaces a chat, when Anvil moves a prompt that the agent did not read back to the prompt box. <code>settings</code> opens Settings from the Mac menu bar.</li>
+<li>There are four events. <code>state</code> has all workspaces, sessions, settings, models and the usage of the plan. <code>item</code> has one new or changed item. <code>items</code> replaces a chat, when Anvil moves a prompt that the agent did not read back to the prompt box. <code>settings</code> opens Settings from the Mac menu bar.</li>
 <li>Anvil sends the full <code>state</code> after each change. It is small, and the UI cannot become different from the app process.</li>
 <li>Search has no command, because the UI already has all names and titles.</li>
 </ul>
@@ -175,6 +175,7 @@ pre i{font-style:normal}.k{color:light-dark(#0451a5,#9cdcfe)}.s{color:light-dark
 <h4>Agent adapter</h4>
 <pre class="ts" tabindex="0"><code><i class="b">interface</i> Agent {
   <i class="k">models</i>(): <i class="b">Promise</i>&lt;Model[]&gt;
+  <i class="k">usage</i>(): <i class="b">Promise</i>&lt;PlanUsage&gt;                    <i class="c">// the limits of the plan, without a prompt</i>
   <i class="k">start</i>(<i class="k">options</i>: Options, <i class="k">onEvent</i>: (<i class="k">event</i>: AgentEvent) =&gt; <i class="b">void</i>): AgentSession
 }
 <i class="b">interface</i> Model { <i class="k">id</i>: <i class="b">string</i>, <i class="k">name</i>: <i class="b">string</i>, <i class="k">efforts</i>: <i class="b">string</i>[], <i class="k">modes</i>: <i class="b">string</i>[] }
