@@ -318,6 +318,34 @@ test.describe('quit', () => {
     await expect(page.getByRole('combobox', { name: 'Search sessions and workspaces' })).toBeFocused()
   })
 
+  test('keeps Settings open after Escape on the question, also after an earlier question', async ({ anvil, page }) => {
+    const expectDialogsWithoutUserAction = (names: string[]) =>
+      expect
+        .poll(() => anvil.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows()[0].webContents.executeJavaScript(
+            `[...document.querySelectorAll('dialog')].map((dialog) => dialog.ariaLabel ?? 'Question')`
+          )
+        ))
+        .toEqual(names)
+
+    await page.keyboard.press('Meta+k')
+    await expectDialogsWithoutUserAction(['Search'])
+    await quit(anvil)
+    await expectDialogsWithoutUserAction(['Search', 'Question'])
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Escape')
+    await expectDialogsWithoutUserAction(['Search'])
+    await page.keyboard.press('Escape')
+    await expectDialogsWithoutUserAction([])
+    await page.keyboard.press('Meta+,')
+    await expectDialogsWithoutUserAction(['Settings'])
+    await quit(anvil)
+    await expectDialogsWithoutUserAction(['Settings', 'Question'])
+    await page.keyboard.press('Escape')
+    await expectDialogsWithoutUserAction(['Settings'])
+  })
+
   test('asks when the page cannot load the chats', async ({ anvil, page, claude }) => {
     await anvil.evaluate(({ ipcMain }) => {
       ipcMain.removeHandler('session.load')
