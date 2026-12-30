@@ -1,5 +1,5 @@
 import { Fragment, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
-import { Link } from './Markdown'
+import { DraftFormat, hasFormat, nextItem, SentFormat } from './Formatted'
 
 export interface Part {
   text: string
@@ -39,30 +39,14 @@ export function toDraft(text: string): Part[] {
   return toText(parts) === text ? parts : [{ text }]
 }
 
-// A web link ends before punctuation, and before a bracket that it does not open.
-const webLink = /\b(https?:\/\/(?:\([^\s()<>"`]*\)|[^\s()<>"`])*(?:\([^\s()<>"`]*\)|[^\s()<>"`.,:;!?'*\]}]))/i
-
-// Each second piece is a link.
-const splitLinks = (text: string) => text.split(webLink)
-
-function LinkedText({ text }: { text: string }) {
-  return (
-    <div>
-      {splitLinks(text).map((piece, index) =>
-        index % 2 ? <Link key={index} href={piece}>{piece}</Link> : piece
-      )}
-    </div>
-  )
-}
-
 export function SentText({ text }: { text: string }) {
   const parts = toParts(text)
-  if (parts.length === 1) return <LinkedText text={text} />
+  if (parts.length === 1) return <SentFormat text={text} />
   return parts.map((part, index) =>
     isCode(part) ? (
       <pre key={index}><code>{part.text}</code></pre>
     ) : (
-      part.text.trim() && <LinkedText key={index} text={part.text} />
+      part.text.trim() && <SentFormat key={index} text={part.text} />
     )
   )
 }
@@ -108,6 +92,16 @@ export function PromptText({ parts, promptRef, placeholder, description, readOnl
     const before = parts.slice(0, index)
     const after = parts.slice(index + 1)
 
+    if (event.key === 'Enter' && event.shiftKey && !isCode(part)) {
+      const lineStart = text.lastIndexOf('\n', start - 1) + 1
+      const next = nextItem(text.slice(lineStart, start))
+      if (next === '') return false
+      if (next === null) event.currentTarget.setSelectionRange(lineStart, start)
+      // The user can undo this, as it is the same as typed text.
+      if (next === null) document.execCommand('delete')
+      else document.execCommand('insertText', false, `\n${next}`)
+      return true
+    }
     if (event.key === 'Enter') {
       const lineStart = text.lastIndexOf('\n', start - 1) + 1
       const fence = /^```([^`\s]*)$/.exec(text.slice(lineStart, start))
@@ -151,20 +145,19 @@ export function PromptText({ parts, promptRef, placeholder, description, readOnl
   return (
     <div className={parts.length > 1 ? 'parts with-code' : 'parts'} ref={fields}>
       {parts.map((part, index) => {
-        const pieces = isCode(part) ? [] : splitLinks(part.text)
-        const linked = pieces.length > 1
+        const formatted = !isCode(part) && hasFormat(part.text)
         const gridArea = `${index + 1} / 1`
         return (
           <Fragment key={index}>
             {/* A text field has only one color, so this text shows in place of its own. */}
-            {linked && (
-              <div className="link-colors" aria-hidden="true" style={{ gridArea }}>
-                {pieces.map((piece, index) => (index % 2 ? <span key={index}>{piece}</span> : piece))}
+            {formatted && (
+              <div className="draft" aria-hidden="true" style={{ gridArea }}>
+                <DraftFormat text={part.text} />
               </div>
             )}
             <textarea
               ref={index === current ? promptRef : undefined}
-              className={isCode(part) ? 'code' : linked ? 'linked' : undefined}
+              className={isCode(part) ? 'code' : formatted ? 'formatted' : undefined}
               aria-label={isCode(part) ? 'Code' : 'Message'}
               aria-description={description}
               rows={1}

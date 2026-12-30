@@ -1489,7 +1489,7 @@ details[open] > summary::before,
 
 .answer a,
 .prompt a,
-.link-colors span {
+.draft-link {
   color: #2563eb;
 }
 
@@ -1682,14 +1682,14 @@ code {
   field-sizing: content;
 }
 
-.prompt-box .linked {
+.prompt-box .formatted {
   color: transparent;
   caret-color: #2b2e34;
 }
 
 /* The lines must break at the same places as in the text field.
    It is above the field, so a selection does not cover the text. */
-.link-colors {
+.draft {
   z-index: 1;
   pointer-events: none;
   min-width: 0;
@@ -1697,6 +1697,50 @@ code {
   font-size: 14px;
   white-space: pre-wrap;
   overflow-wrap: break-word;
+}
+
+.draft-sign {
+  color: #a3abb4;
+}
+
+/* Real bold text is wider, and then the cursor is not at its place. */
+.draft-bold {
+  -webkit-text-stroke: 0.45px currentColor;
+}
+
+.draft-code {
+  border-radius: 3px;
+  background: #f0f0f2;
+}
+
+.draft-number {
+  color: #6b7480;
+}
+
+.draft-bullet {
+  position: relative;
+  color: transparent;
+}
+
+.draft-bullet::before {
+  content: '•';
+  position: absolute;
+  inset: 0;
+  color: #2b2e34;
+  text-align: center;
+}
+
+.sent-item {
+  display: flex;
+}
+
+.sent-item > :first-child {
+  flex-shrink: 0;
+  margin-right: 3px;
+}
+
+.sent-item > :last-child {
+  min-width: 0;
 }
 
 .prompt-box .code,
