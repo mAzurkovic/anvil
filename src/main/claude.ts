@@ -1,5 +1,7 @@
 import {
+  filterEscalatingDefaultMode,
   query,
+  resolveSettings,
   type CanUseTool,
   type EffortLevel,
   type PermissionMode,
@@ -7,7 +9,8 @@ import {
   type Query,
   type SDKControlGetUsageResponse,
   type SDKMessage,
-  type SDKResultMessage
+  type SDKResultMessage,
+  type Settings
 } from '@anthropic-ai/claude-agent-sdk'
 import { randomUUID, type UUID } from 'node:crypto'
 import { PassThrough } from 'node:stream'
@@ -37,7 +40,8 @@ const responses: Record<'allow' | 'deny' | 'closed', PermissionResult> = {
 async function ask<T>(
   cwd: string,
   terminal: Promise<Terminal> | undefined,
-  request: (messages: Query) => Promise<T>
+  request: (messages: Query) => Promise<T>,
+  model?: string
 ) {
   const found = await terminal
   if (found && !found.claude) throw new Error('Anvil cannot find Claude Code.')
@@ -45,6 +49,7 @@ async function ask<T>(
     prompt: new PassThrough({ objectMode: true }),
     options: {
       cwd,
+      model,
       persistSession: false,
       strictMcpConfig: true,
       settings: { disableAllHooks: true },
@@ -63,6 +68,25 @@ async function ask<T>(
 
 export function loadModels(cwd: string, terminal?: Promise<Terminal>) {
   return ask(cwd, terminal, (messages) => messages.supportedModels())
+}
+
+// The types of the SDK do not have this request yet.
+type SettingsQuery = Query & {
+  getSettings(): Promise<{
+    effective?: Settings
+    applied?: { model: string; effort: string | null }
+  }>
+}
+
+export function loadClaudeSettings(cwd: string, terminal?: Promise<Terminal>, model?: string) {
+  return ask(cwd, terminal, (messages) => (messages as SettingsQuery).getSettings(), model)
+}
+
+// Only reads the files. Claude Code does not start in the folder before the first prompt.
+export async function loadFolderSettings(folder: string) {
+  return filterEscalatingDefaultMode(
+    await resolveSettings({ cwd: folder, settingSources: ['project', 'local'] })
+  )
 }
 
 type RateLimits = NonNullable<SDKControlGetUsageResponse['rate_limits']>

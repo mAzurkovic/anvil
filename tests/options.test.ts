@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import {
@@ -253,5 +254,70 @@ test.describe('when the models have no separate row for the default model', () =
     await expect(effortControl(page).locator('option')).toHaveText([
       'Default', 'Low', 'Medium', 'High', 'Max'
     ])
+  })
+})
+
+test.describe('settings that Claude Code reports', () => {
+  test.use({
+    claudeSettings: {
+      model: 'claude-opus-5-6',
+      efforts: { 'claude-opus-5-6': 'medium', 'claude-sonnet-5-6': 'high' }
+    }
+  })
+
+  test('show in place of "Default", and Claude Code still uses its own settings', async ({
+    anvil, page, claude, folder
+  }) => {
+    await expectOptions(page, 'Opus 5.6, Medium effort', 'Ask')
+    await expect(listedModes(page)).toHaveText(['Ask', 'Accept edits', 'Plan', 'Auto'])
+    await modelControl(page).click()
+    await expect(modelMenu(page).getByRole('button')).toHaveText(['Opus 5.6', 'Sonnet 5.6', 'Haiku 5.5'])
+    await expect(modelMenu(page).getByRole('button', { pressed: true })).toHaveText('Opus 5.6')
+    await expect(effortControl(page).locator('option')).toHaveText(['Low', 'Medium', 'High', 'Max'])
+    await page.keyboard.press('Escape')
+    await selectFolder(anvil, page, folder)
+    await sendPrompt(page, claude, 'Hello')
+    expect(startedWith(claude.starts[0].args)).toEqual([undefined, undefined, undefined])
+    claude.begin()
+    await expectOptions(page, 'Opus 5.6, Medium effort', 'Ask')
+  })
+
+  test('show the effort of the selected model', async ({ page }) => {
+    await selectModel(page, 'Sonnet 5.6')
+    await expectOptions(page, 'Sonnet 5.6, High effort', 'Ask')
+    await selectModel(page, 'Haiku 5.5')
+    await expectOptions(page, 'Haiku 5.5', 'Ask')
+  })
+
+  test('include the settings of the folder', async ({ anvil, page, folder }) => {
+    await mkdir(join(folder, '.claude'))
+    await writeFile(
+      join(folder, '.claude/settings.json'),
+      JSON.stringify({ model: 'sonnet', effortLevel: 'low', permissions: { defaultMode: 'plan' } })
+    )
+    await expectOptions(page, 'Opus 5.6, Medium effort', 'Ask')
+    await selectFolder(anvil, page, folder)
+    await expectOptions(page, 'Sonnet 5.6, Low effort', 'Plan')
+  })
+
+  test('ignore a mode with more permissions from the files of a project', async ({ anvil, page, folder }) => {
+    await mkdir(join(folder, '.claude'))
+    await writeFile(
+      join(folder, '.claude/settings.json'),
+      JSON.stringify({ model: 'sonnet', permissions: { defaultMode: 'acceptEdits' } })
+    )
+    await selectFolder(anvil, page, folder)
+    await expectOptions(page, 'Sonnet 5.6, High effort', 'Ask')
+  })
+
+  test('have their names in Settings', async ({ page }) => {
+    await expectOptions(page, 'Opus 5.6, Medium effort', 'Ask')
+    await page.getByRole('button', { name: 'Settings' }).click()
+    const selected = page.getByRole('dialog', { name: 'Settings' }).locator('option:checked')
+    await expect(selected).toHaveText([
+      'Opus 5.6 (from Claude Code)', 'Medium (from Claude Code)', 'Ask (from Claude Code)'
+    ])
+    await page.getByRole('dialog').getByRole('combobox').first().selectOption('Sonnet 5.6')
+    await expect(selected).toHaveText(['Sonnet 5.6', 'High (from Claude Code)', 'Ask (from Claude Code)'])
   })
 })

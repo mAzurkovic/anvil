@@ -4,13 +4,18 @@ import { createInterface } from 'node:readline'
 if (process.argv.includes('--no-session-persistence')) {
   const models = JSON.parse(process.env.FAKE_CLAUDE_MODELS ?? 'null')
   if (!models) process.exit(1)
+  const settings = JSON.parse(process.env.FAKE_CLAUDE_SETTINGS ?? 'null')
+  const chosen = /--model[= ](\S+)/.exec(process.argv.join(' '))?.[1] ?? settings?.model
+  const model = models.find(({ value }) => value === chosen)?.resolvedModel ?? chosen
+  const applied = settings && { model, effort: settings.efforts[model] ?? null }
+  const effective = { permissions: { defaultMode: settings?.mode } }
   for await (const line of createInterface({ input: process.stdin })) {
     const { type, request_id, request } = JSON.parse(line)
     if (type !== 'control_request') throw new Error(`Anvil sent ${type} without a session`)
     const reply =
       request.subtype === 'get_usage'
         ? await (await fetch(`http://127.0.0.1:${process.env.FAKE_USAGE_PORT}`)).json()
-        : { subtype: 'success', response: { commands: [], models } }
+        : { subtype: 'success', response: { commands: [], models, ...(applied && { applied, effective }) } }
     const response = { ...reply, request_id }
     process.stdout.write(JSON.stringify({ type: 'control_response', response }) + '\n')
   }
