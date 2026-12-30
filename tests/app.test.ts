@@ -58,9 +58,11 @@ test('shows no text, then an error, when no reply arrives in 5 seconds', async (
   await expect(page.getByRole('heading')).toBeVisible()
   await page.clock.install({ time: 0 })
   await page.clock.pauseAt(60_000)
-  await anvil.evaluate(({ ipcMain }) => {
+  await anvil.evaluate(({ BrowserWindow, ipcMain }) => {
     ipcMain.removeHandler('state')
     ipcMain.handle('state', () => new Promise(() => {}))
+    // The models and the usage can load after the reload, and also send the state.
+    BrowserWindow.getAllWindows()[0].webContents.send = () => {}
   })
   await page.reload()
   await page.getByRole('status').waitFor({ state: 'attached' })
