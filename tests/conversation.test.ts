@@ -701,7 +701,7 @@ test.describe('format of a prompt', () => {
     await message(page).pressSequentially('9. nine')
     await message(page).press('Shift+Enter')
     await expect(message(page)).toHaveValue('* one\n* two\n9. nine\n10. ')
-    await message(page).press('Meta+z')
+    await message(page).press('ControlOrMeta+z')
     await expect(message(page)).toHaveValue('* one\n* two\n9. nine')
   })
 
