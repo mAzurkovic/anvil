@@ -317,7 +317,7 @@ app.whenReady().then(() => {
 
   function showWindow() {
     if (window.isDestroyed()) return
-    app.show()
+    app.show?.()
     window.restore()
     window.show()
     app.focus({ steal: true })
