@@ -237,6 +237,37 @@ test.describe('with Codex', () => {
     ])
   })
 
+  const workspaceSettings = {
+    approval_policy: 'on-request', approvals_reviewer: 'user', sandbox_mode: 'workspace-write'
+  }
+  for (const [reason, config, name] of [
+    [
+      'full access without questions',
+      { approval_policy: 'never', sandbox_mode: 'danger-full-access' },
+      'Full access'
+    ],
+    ['only reading', { ...workspaceSettings, sandbox_mode: 'read-only' }, 'Ask'],
+    [
+      'internet access',
+      { ...workspaceSettings, sandbox_workspace_write: { network_access: true } },
+      'Custom'
+    ],
+    [
+      'changes outside the folder',
+      { ...workspaceSettings, sandbox_workspace_write: { writable_roots: ['/outside'] } },
+      'Custom'
+    ],
+    ['no reviewer', { ...workspaceSettings, approvals_reviewer: null }, 'Default']
+  ] as const) {
+    test(`a new session shows ${name} when the Codex settings have ${reason}`, async ({
+      anvil, page, codex, folder
+    }) => {
+      codex.replies['config/read'] = () => ({ config: { model_reasoning_effort: 'high', ...config } })
+      await prepare(anvil, page, folder)
+      await expectOptions(page, 'GPT-6.1 Sol, High effort', name)
+    })
+  }
+
   test('uses the default effort of the model when the model lacks the effort of the user', async ({
     anvil, page, codex, folder
   }) => {
@@ -283,6 +314,30 @@ test.describe('with Codex', () => {
       await expectOptions(page, 'GPT-6.1 Sol, High effort', mode)
     })
   }
+
+  test('a prompt waits for the changes that the user selected before it', async ({
+    anvil, page, codex, folder
+  }) => {
+    await prepare(anvil, page, folder)
+    await modeControl(page).selectOption('Accept edits')
+    await sendToCodex(page, codex, 'Hello')
+    codex.answer('Hi')
+    await expect(working(page)).toHaveCount(0)
+    const update = codex.replies['thread/settings/update']
+    codex.replies['thread/settings/update'] = async (params) => {
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      return update(params)
+    }
+    await selectEffort(page, 'High')
+    await modeControl(page).selectOption('Ask')
+    await sendToCodex(page, codex, 'Next')
+    expect(codex.requests.slice(-3)).toMatchObject([
+      { method: 'thread/settings/update', params: { effort: 'high' } },
+      { method: 'thread/settings/update', params: { sandboxPolicy: readOnly } },
+      { method: 'turn/start' }
+    ])
+    expect(codex.settings.sandboxPolicy).toEqual(readOnly)
+  })
 
   test('a new model and effort do not change the mode', async ({ anvil, page, codex, folder }) => {
     await begin(anvil, page, codex, folder)
@@ -436,6 +491,15 @@ test.describe('with Codex', () => {
     await expect(page.locator('.action-box')).toHaveCount(0)
   })
 
+  test('the approval of a helper agent shows its file changes', async ({ anvil, page, codex, folder }) => {
+    await begin(anvil, page, codex, folder)
+    const changes = [{ path: join(folder, 'new.txt'), kind: { type: 'add' }, diff: 'one\ntwo\n' }]
+    codex.startItem({ type: 'fileChange', id: 'f', changes, status: 'inProgress' }, { threadId: 'helper' })
+    codex.request('item/fileChange/requestApproval', { threadId: 'helper', itemId: 'f' })
+    await expect(approval(page).locator('.approval-title')).toHaveText('Create new.txt?')
+    await expect(approval(page).locator('.added')).toHaveText(['+one', '+two'])
+  })
+
   const permissions = { network: { enabled: true }, fileSystem: null }
   for (const [name, method, params, title, detail, line, allowed, denied] of [
     [
@@ -496,6 +560,28 @@ test.describe('with Codex', () => {
     codex.say('Next')
     await expect(answers(page)).toHaveText('Next')
     await expect(lines(page)).toHaveText('Bashcurl example.comdenied')
+  })
+
+  test('denied input has its own line, and the command that runs keeps its result', async ({
+    anvil, page, codex, folder
+  }) => {
+    await begin(anvil, page, codex, folder)
+    codex.startItem(command('c', 'npm init', 'inProgress'))
+    codex.request('item/commandExecution/requestApproval', {
+      kind: 'writeStdin', itemId: 'c', approvalId: 'a', command: 'yes'
+    })
+    await expect(approval(page).locator('.approval-title')).toHaveText('Send this input?')
+    await expect(approval(page).locator('pre')).toHaveText('yes')
+    await approval(page).getByRole('button', { name: 'Deny' }).click()
+    await page.locator('.group').click()
+    await expect(lines(page)).toHaveText(['Bashnpm initrunning', 'Inputyesdenied'])
+    codex.notify('item/autoApprovalReview/completed', {
+      reviewId: 'r', targetItemId: 'c', review: { status: 'denied', rationale: null },
+      action: { type: 'writeStdin', stdin: 'no' }
+    })
+    await expect(lines(page)).toHaveText(['Bashnpm initrunning', 'Inputyesdenied', 'Inputnodenied'])
+    codex.completeItem(command('c', 'npm init', 'failed'))
+    await expect(lines(page).first()).toHaveText('Bashnpm initfailed')
   })
 
   test('closes an approval that Codex withdraws', async ({ anvil, page, codex, folder }) => {

@@ -92,7 +92,6 @@ type ThreadItem = { id: string } & (
 type Message = { id: number | string; params: { threadId: string; itemId: string } } & (
   | { method: 'item/started' | 'item/completed'; params: { item: ThreadItem } }
   | { method: 'item/agentMessage/delta' | 'item/plan/delta'; params: { delta: string } }
-  | { method: 'item/fileChange/patchUpdated'; params: { changes: FileChange[] } }
   | { method: 'turn/started'; params: { turn: { id: string } } }
   | { method: 'turn/completed'; params: { turn: { id: string; error: Failure | null } } }
   | { method: 'thread/settings/updated'; params: { threadSettings: ThreadSettings } }
@@ -103,12 +102,13 @@ type Message = { id: number | string; params: { threadId: string; itemId: string
         reviewId: string
         targetItemId: string | null
         review: { status: string; rationale: string | null }
-        action: { type: string; target?: string; permissions?: object }
+        action: { type: string; target?: string; stdin?: string; permissions?: object }
       }
     }
   | {
       method: 'item/commandExecution/requestApproval'
       params: {
+        kind?: string
         command?: string | null
         reason?: string | null
         networkApprovalContext?: { host: string; protocol: string } | null
@@ -181,6 +181,12 @@ const sandboxTypes = {
   'read-only': 'readOnly',
   'workspace-write': 'workspaceWrite',
   'danger-full-access': 'dangerFullAccess'
+}
+
+const separateReviews: Record<string, string> = {
+  networkAccess: 'Network',
+  requestPermissions: 'Permissions',
+  writeStdin: 'Input'
 }
 
 const states: Record<string, ToolItem['state']> = {
@@ -375,8 +381,7 @@ export function loadModels(terminal?: Promise<Terminal>) {
     (await listModels(codex)).map((model) => ({
       value: model.model,
       displayName: model.displayName,
-      supportedEffortLevels: effortLevels(model).length ? effortLevels(model) : undefined,
-      supportsAutoMode: true
+      supportedEffortLevels: effortLevels(model).length ? effortLevels(model) : undefined
     }))
   )
 }
@@ -658,17 +663,22 @@ export function start(
       id, kind: 'tool', name, summary, state: 'denied'
     })
     if (message.method === 'item/commandExecution/requestApproval') {
-      const { itemId, command, reason, networkApprovalContext: network, additionalPermissions } =
+      const { kind, itemId, command, reason, networkApprovalContext: network, additionalPermissions } =
         message.params
+      const isInput = kind === 'writeStdin'
+      const actionId = isInput ? randomUUID() : itemId
+      const name = isInput ? 'Input' : network ? 'Network' : 'Bash'
       const address = network && `${network.protocol}://${network.host}`
       const permissions =
         additionalPermissions && `Extra permissions: ${JSON.stringify(additionalPermissions, null, 2)}`
       return {
-        title: address ? 'Allow internet access?' : 'Run this command?',
+        title: isInput
+          ? 'Send this input?'
+          : address ? 'Allow internet access?' : 'Run this command?',
         detail: [address ?? command, permissions].filter(Boolean).join('\n\n'),
-        actionId: itemId,
+        actionId,
         reason,
-        deniedLines: [line(itemId, address ? 'Network' : 'Bash', address ?? command ?? '')],
+        deniedLines: [line(actionId, name, address ?? command ?? '')],
         allow: { decision: 'accept' },
         deny: { decision: 'decline' }
       }
@@ -748,12 +758,10 @@ export function start(
       if (approval) settle(approval.item.id, 'closed')
       return
     }
-    if (message.method === 'item/fileChange/patchUpdated') {
-      return fileChanges.set(message.params.itemId, message.params.changes)
-    }
     if (message.method === 'item/started' && message.params.item.type === 'fileChange') {
       return fileChanges.set(message.params.item.id, message.params.item.changes)
     }
+    if (message.method === 'item/completed') fileChanges.delete(message.params.item.id)
     if (message.params?.threadId !== threadId) return
     if (message.method === 'thread/settings/updated') {
       const { threadSettings } = message.params
@@ -782,7 +790,6 @@ export function start(
       const { item } = message.params
       running.delete(item.id)
       texts.delete(item.id)
-      fileChanges.delete(item.id)
       showText(item.id, messageText(item))
       for (const line of toLines(item, true, folder)) {
         const denied = line.state === 'failed' && refused.has(item.id)
@@ -791,13 +798,14 @@ export function start(
     } else if (message.method === 'item/autoApprovalReview/completed') {
       const { reviewId, targetItemId, review, action } = message.params
       if (!['denied', 'timedOut'].includes(review.status)) return
-      if (targetItemId) refused.add(targetItemId)
-      if (action.type !== 'networkAccess' && action.type !== 'requestPermissions') return
+      if (targetItemId && action.type !== 'writeStdin') refused.add(targetItemId)
+      const name = separateReviews[action.type]
+      if (!name) return
       show({
         id: reviewId,
         kind: 'tool',
-        name: action.type === 'networkAccess' ? 'Network' : 'Permissions',
-        summary: action.target ?? JSON.stringify(action.permissions),
+        name,
+        summary: action.target ?? action.stdin ?? JSON.stringify(action.permissions),
         state: 'denied',
         output: review.rationale ?? undefined
       })
@@ -902,7 +910,7 @@ export function start(
         })),
         ...(text.trim() ? [{ type: 'text', text, text_elements: [] }] : [])
       ]
-      await opening
+      await lastChange
       if (opened && !closed) startTurn(uuid, input)
     },
     answer(itemId: string, allow: boolean) {
