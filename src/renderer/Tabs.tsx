@@ -2,19 +2,33 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { ProviderIcon } from './ProviderIcon'
 import { StateDot } from './StateDot'
 
-export function CloseSession({ id, title }: Pick<Session, 'id' | 'title'>) {
+export function CloseButton({ label, title = label, onClick }: {
+  label: string
+  title?: string
+  onClick: () => void
+}) {
   return (
     <button
       type="button"
       className="close"
-      aria-label={`Close ${title}`}
-      title="Close"
-      onClick={({ detail }) => detail < 2 && window.anvil.closeSession(id)}
+      aria-label={label}
+      title={title}
+      onClick={({ detail }) => detail < 2 && onClick()}
     >
       <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12">
         <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
       </svg>
     </button>
+  )
+}
+
+export function CloseSession({ id, title }: Pick<Session, 'id' | 'title'>) {
+  return (
+    <CloseButton
+      label={`Close ${title}`}
+      title="Close"
+      onClick={() => window.anvil.closeSession(id)}
+    />
   )
 }
 

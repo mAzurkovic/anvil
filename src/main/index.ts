@@ -293,14 +293,18 @@ app.whenReady().then(() => {
     for (const { agent } of closed) agent?.close()
   }
 
-  function askForNewConversation(session: OpenSession, promptIds: string[]) {
-    const prompts = promptIds.map((id) => session.items.get(id) as TextItem)
-    for (const { id } of prompts) {
+  function removeItems(session: OpenSession, ids: string[]) {
+    for (const id of ids) {
       session.items.delete(id)
       save(() => storage!.deleteItem(session.id, id))
     }
-    session.question = prompts.map(({ text }) => text).join('\n\n')
     emit({ type: 'items', sessionId: session.id, items: [...session.items.values()] })
+  }
+
+  function askForNewConversation(session: OpenSession, promptIds: string[]) {
+    const prompts = promptIds.map((id) => session.items.get(id) as TextItem)
+    session.question = prompts.map(({ text }) => text).join('\n\n')
+    removeItems(session, promptIds)
   }
 
   function closeOpenItems(session: OpenSession) {
@@ -475,6 +479,11 @@ app.whenReady().then(() => {
     )
     session.agent.send(id, text)
   }
+
+  ipcMain.handle('session.removeNotice', (_, sessionId: string, itemId: string) => {
+    const session = sessions.get(sessionId)
+    if (session?.items.get(itemId)?.kind === 'notice') removeItems(session, [itemId])
+  })
 
   ipcMain.handle('session.send', (_, sessionId: string, text: string) => send(sessionId, text))
 
