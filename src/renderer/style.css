@@ -1484,8 +1484,8 @@ details[open] > summary::before,
 }
 
 .question-hint {
-  color: #6b7480;
-  font-size: 13px;
+  color: #5b6570;
+  font-size: 12px;
 }
 
 .choice,
@@ -1513,8 +1513,8 @@ details[open] > summary::before,
 }
 
 .choice-description {
-  color: #6b7480;
-  font-size: 13px;
+  color: #5b6570;
+  font-size: 12px;
 }
 
 .answer {
