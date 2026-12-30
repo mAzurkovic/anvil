@@ -361,6 +361,10 @@ dialog {
   box-shadow: 0 16px 48px rgb(22 25 29 / 24%);
 }
 
+dialog:not([open]) {
+  display: none;
+}
+
 dialog::backdrop {
   background: rgb(253 253 253 / 45%);
   backdrop-filter: blur(6px);
@@ -375,6 +379,30 @@ dialog::backdrop {
   from {
     opacity: 0;
   }
+}
+
+.close-question {
+  width: 420px;
+  padding: 18px;
+  overflow-y: auto;
+}
+
+.close-question h2 {
+  margin: 0 0 6px;
+}
+
+.close-question p {
+  margin: 0;
+  color: #5b6570;
+  white-space: pre-line;
+}
+
+.close-question :is(h2, p) {
+  overflow-wrap: anywhere;
+}
+
+.close-question .approval-buttons {
+  justify-content: flex-end;
 }
 
 .search input {
@@ -460,6 +488,9 @@ dialog::backdrop {
 
 .settings h2 {
   margin: 0 0 14px;
+}
+
+:is(.settings, .close-question) h2 {
   font-size: 14px;
   font-weight: 500;
 }

@@ -202,6 +202,10 @@ export class FakeClaude {
     this.write({ exit: code, stderr })
   }
 
+  ignoreStop() {
+    this.write({ ignoreStop: true })
+  }
+
   close() {
     this.socket?.destroy()
   }
@@ -281,7 +285,7 @@ export const test = base.extend<{
     await rm(folder, { recursive: true, maxRetries: 5 })
   },
   launch: async ({ claudePort, usagePort, dataFolder, models, claudeSettings }, use) => {
-    const launched: ElectronApplication[] = []
+    const launched = new Set<ElectronApplication>()
     await use(async () => {
       const anvil = await _electron.launch({
         args: [...hiddenArgs, `--user-data-dir=${dataFolder}`],
@@ -294,10 +298,11 @@ export const test = base.extend<{
           FAKE_CLAUDE_SETTINGS: JSON.stringify(claudeSettings)
         }
       })
-      launched.push(anvil)
+      launched.add(anvil)
+      anvil.process().once('exit', () => launched.delete(anvil))
       return anvil
     })
-    for (const anvil of launched) await anvil.close()
+    for (const anvil of launched) await quitForShutdown(anvil)
   },
   anvil: async ({ launch }, use) => {
     await use(await launch())
@@ -313,6 +318,31 @@ export function isRunning(pid: number) {
   } catch {
     return false
   }
+}
+
+export async function quitForShutdown(anvil: ElectronApplication) {
+  const closed = anvil.waitForEvent('close')
+  await anvil.evaluate(({ powerMonitor }) => void setTimeout(() => powerMonitor.emit('shutdown')))
+  await closed
+}
+
+export function clickMenuItem(anvil: ElectronApplication) {
+  return anvil.evaluate(({ Menu }) => {
+    const items = Menu.getApplicationMenu()!.items[0].submenu!.items
+    items.find(({ label }) => label === 'Settings...')!.click()
+  })
+}
+
+export const closeQuestion = (page: Page) => page.locator('.close-question')
+
+export async function confirmClose(page: Page) {
+  await closeQuestion(page).getByRole('button', { name: 'Stop and close' }).click()
+  await expect(closeQuestion(page)).toHaveCount(0)
+}
+
+export async function endTurns(page: Page, claudes: FakeClaude[]) {
+  for (const claude of claudes) claude.end()
+  await expect(page.getByRole('img', { name: 'Working' })).toHaveCount(0)
 }
 
 export async function chooseInFolderWindow(anvil: ElectronApplication, filePaths: string[]) {

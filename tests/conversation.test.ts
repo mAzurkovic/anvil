@@ -861,7 +861,7 @@ test.describe('failure', () => {
     await expect(page.getByRole('button', { name: '/no-such-folder' })).toBeVisible()
     await message(page).fill('Hello')
     await message(page).press('Enter')
-    await expect(page.getByRole('alert')).toContainText('/no-such-folder')
+    await expect(page.getByRole('alert')).toContainText('The folder /no-such-folder does not exist.')
     await expect(working(page)).toHaveCount(0)
   })
 })

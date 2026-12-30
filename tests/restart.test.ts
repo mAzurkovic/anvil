@@ -7,10 +7,12 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import {
   chooseInFolderWindow,
+  confirmClose,
   expect,
   FakeClaude,
   hiddenArgs,
   isRunning,
+  quitForShutdown,
   selectFolder,
   sendPrompt,
   startConversation,
@@ -22,7 +24,7 @@ const test = base.extend<{ restart: () => Promise<{ anvil: ElectronApplication; 
   restart: async ({ anvil, launch }, use) => {
     let current = anvil
     await use(async () => {
-      await current.close()
+      await quitForShutdown(current)
       current = await launch()
       return { anvil: current, page: await current.firstWindow() }
     })
@@ -420,7 +422,7 @@ test.describe('conversation that cannot continue', () => {
 })
 
 test.describe('close', () => {
-  test('deletes the chat of a session from all files', async ({ anvil, page, claude, claudes, folder, dataFolder, restart }) => {
+  test('deletes the chat of a session from all files', async ({ anvil, page, claude, claudes, folder, dataFolder, launch }) => {
     await answerFirst(anvil, page, claude, folder)
     const second = await startNext(page, claudes, 'SecretPrompt')
     second.completeText(`SecretAnswer ${'long '.repeat(5000)}`)
@@ -428,28 +430,30 @@ test.describe('close', () => {
     const saved = await readAll(dataFolder)
     expect([saved.includes('SecretPrompt'), saved.includes('SecretAnswer')]).toEqual([true, true])
     await page.keyboard.press('Meta+w')
+    await confirmClose(page)
     await expect(titles(page)).toHaveText(['Hello'])
     await expect.poll(() => isRunning(second.starts[0].pid)).toBe(false)
-    await anvil.close()
+    await quitForShutdown(anvil)
     const left = await readAll(dataFolder)
     expect([left.includes('SecretPrompt'), left.includes('SecretAnswer')]).toEqual([false, false])
     expect(left.includes('Hello')).toBe(true)
-    const { page: after } = await restart()
+    const after = await (await launch()).firstWindow()
     await expect(titles(after)).toHaveText(['Hello'])
   })
 
-  test('deletes all chats of a workspace from all files', async ({ anvil, page, claude, claudes, folder, dataFolder, restart }) => {
+  test('deletes all chats of a workspace from all files', async ({ anvil, page, claude, claudes, folder, dataFolder, launch }) => {
     await selectFolder(anvil, page, folder)
     await sendPrompt(page, claude, 'SecretOne')
     claude.begin()
     await startNext(page, claudes, 'SecretTwo')
     await page.locator('.options').click()
     await page.getByRole('button', { name: 'Close', exact: true }).click()
+    await confirmClose(page)
     await expect(titles(page)).toHaveText(['New session'])
     await anvil.close()
     const left = await readAll(dataFolder)
     expect([left.includes('SecretOne'), left.includes('SecretTwo')]).toEqual([false, false])
-    const { page: after } = await restart()
+    const after = await (await launch()).firstWindow()
     await expect(titles(after)).toHaveText(['New session'])
   })
 })
@@ -491,17 +495,17 @@ test('shows one message when it cannot save, and Claude continues', async ({ anv
 test.describe('after failed saves', () => {
   test.beforeEach(({ anvil, page, claude, folder }) => answerFirst(anvil, page, claude, folder))
 
-  test('starts with the saved sessions when a session was never saved', async ({ anvil, page, claudes, dataFolder, restart }) => {
+  test('starts with the saved sessions when a session was never saved', async ({ anvil, page, claudes, dataFolder, launch }) => {
     const other = new DatabaseSync(databaseFile(dataFolder), { timeout: 5000 })
     other.exec("CREATE TRIGGER fail BEFORE INSERT ON session BEGIN SELECT RAISE(ABORT, 'Disk full'); END")
     await startNext(page, claudes, 'Second')
     await expect(page.locator('.save-error')).toContainText('Disk full')
-    await anvil.close()
+    await quitForShutdown(anvil)
     expect(other.prepare('SELECT count(*) AS count FROM item WHERE sessionId NOT IN (SELECT id FROM session)').get()!.count)
       .toBeGreaterThan(0)
     other.exec('DROP TRIGGER fail')
     other.close()
-    const { page: after } = await restart()
+    const after = await (await launch()).firstWindow()
     await expect(titles(after)).toHaveText(['Hello'])
     await expect(visible(after, '.answer')).toHaveText('Hi')
   })

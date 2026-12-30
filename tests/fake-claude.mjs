@@ -35,7 +35,8 @@ socket.write(
 process.stdin.pipe(socket, { end: false })
 
 createInterface({ input: socket }).on('line', (line) => {
-  const { exit, stderr } = JSON.parse(line)
-  if (exit === undefined) process.stdout.write(line + '\n')
+  const { exit, stderr, ignoreStop } = JSON.parse(line)
+  if (ignoreStop) process.on('SIGTERM', () => {})
+  else if (exit === undefined) process.stdout.write(line + '\n')
   else process.stderr.write(stderr, () => process.exit(exit))
 })

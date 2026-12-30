@@ -16,6 +16,7 @@ import {
 import { flushSync } from 'react-dom'
 import { Action } from './Action'
 import { Approval } from './Approval'
+import { CloseQuestion } from './CloseQuestion'
 import { FilePanel, PanelSize, type OpenFile } from './FilePanel'
 import { Markdown } from './Markdown'
 import { Options } from './Options'
@@ -629,6 +630,11 @@ export function App() {
     setDialog(null)
   }
 
+  function answerCloseQuestion(confirmed: boolean) {
+    dialogClosed.current = true
+    window.anvil.answerCloseQuestion(state!.closeQuestion!.id, confirmed)
+  }
+
   function ignoreSecondClick(event: MouseEvent) {
     if (event.detail < 2) dialogClosed.current = false
     else if (dialogClosed.current) event.stopPropagation()
@@ -678,6 +684,7 @@ export function App() {
   // A layout effect, so a shortcut never uses the tabs from before the last change.
   useLayoutEffect(() => {
     if (!state) return
+    const { closeQuestion } = state
     const sessions = frontSessions(state)
 
     function onKeyDown(event: globalThis.KeyboardEvent) {
@@ -687,6 +694,7 @@ export function App() {
       const position = /^Digit([1-9])$/.exec(event.code)?.[1]
       if (!['k', ',', 't', 'w'].includes(key) && !position) return
       event.preventDefault()
+      if (closeQuestion) return
       const wanted = key === 'k' ? 'search' : key === ',' ? 'settings' : null
       if (wanted && !event.repeat) {
         setDialog((current) => (current === wanted ? null : (current ?? wanted)))
@@ -709,7 +717,22 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [state])
 
-  if (failed) return <p role="status">Anvil cannot connect to the app process.</p>
+  const closeQuestion = state?.closeQuestion && (
+    <CloseQuestion
+      key={state.closeQuestion.id}
+      {...state.closeQuestion}
+      onAnswer={answerCloseQuestion}
+    />
+  )
+
+  if (failed) {
+    return (
+      <>
+        <p role="status">Anvil cannot connect to the app process.</p>
+        {closeQuestion}
+      </>
+    )
+  }
   if (!state) return <p role="status" />
 
   return (
@@ -758,6 +781,7 @@ export function App() {
       {dialog === 'settings' && (
         <Settings defaults={state.defaults} claudeModel={state.claudeModel} models={state.models} onClose={closeDialog} />
       )}
+      {closeQuestion}
     </main>
   )
 }
