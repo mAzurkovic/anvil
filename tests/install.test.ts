@@ -77,6 +77,8 @@ const test = base.extend<{ install: Install }>({
     install = new Install(root, `http://127.0.0.1:${(server.address() as AddressInfo).port}/Anvil.zip`)
     await mkdir(install.apps)
     await mkdir(install.tools)
+    // GitHub runs these tests on an Intel Mac.
+    await install.replaceTool('sysctl', 'echo 1')
     await install.release('0.2.0')
     await use(install)
     server.close()
