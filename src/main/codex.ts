@@ -1,14 +1,14 @@
 import { parsePatch } from 'diff'
 import { app } from 'electron'
-import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { realpathSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { relative } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { pictureType } from '../files'
 import { markLines, shortPath } from './actions'
 import { cleanReason } from './approvals'
 import type { AgentEvent } from './claude'
+import { killAfterTimeout, startProcess } from './processes'
 import type { Terminal } from './terminal'
 
 export type CodexEvent =
@@ -157,7 +157,6 @@ interface Request extends Pick<ApprovalItem, 'title' | 'detail' | 'changes' | 'a
 }
 
 const REPLY_TIMEOUT_MS = 60_000
-const CLOSE_TIMEOUT_MS = 5000
 const MAX_ERROR_CHARACTERS = 2000
 const METHOD_NOT_FOUND = -32601
 
@@ -211,18 +210,19 @@ function connect(
 ) {
   const file = terminal ? terminal.codex : (process.env.ANVIL_CODEX_PATH ?? 'codex')
   if (!file) throw new CodexMissing()
-  const child = spawn(file, ['app-server'], { cwd: '/', env: terminal?.env })
+  const child = startProcess(
+    { command: file, args: ['app-server'], cwd: '/', env: terminal?.env ?? process.env },
+    ({ stdin }) => stdin?.end()
+  )
   const replies = new Map<number, { resolve: (result: any) => void; reject: (error: Error) => void }>()
   let requestCount = 0
   let unread = ''
   let errors = ''
   let failure: Error | undefined
-  let closeTimer: NodeJS.Timeout | undefined
 
   function end(error: Error) {
     if (failure) return
     failure = error
-    clearTimeout(closeTimer)
     for (const { reject } of replies.values()) reject(error)
     onExit(error)
   }
@@ -282,9 +282,9 @@ function connect(
     refuse: (id: Message['id'], message: string) =>
       write({ id, error: { code: METHOD_NOT_FOUND, message } }),
     close() {
-      if (failure || closeTimer) return
+      if (failure) return
       child.stdin.end()
-      closeTimer = setTimeout(() => child.kill('SIGKILL'), CLOSE_TIMEOUT_MS)
+      killAfterTimeout(child)
     }
   }
 }
@@ -863,6 +863,7 @@ export function start(
       showNotice(found.failure)
       found.failure = undefined
     }
+    if (!existsSync(folder)) throw new Error(`The folder ${folder} does not exist.`)
     codex = connect(found, receive, fail)
     await codex.ready
     config = await readConfig(codex, folder)

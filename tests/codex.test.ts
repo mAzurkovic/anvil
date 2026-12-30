@@ -1,7 +1,10 @@
 import type { ElectronApplication, Page } from '@playwright/test'
+import { once } from 'node:events'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import {
+  closeQuestion,
+  confirmClose,
   effortControl,
   expect,
   expectOptions,
@@ -9,6 +12,7 @@ import {
   modeControl,
   modelControl,
   modelMenu,
+  quitForShutdown,
   selectEffort,
   selectFolder,
   selectModel,
@@ -815,7 +819,9 @@ test.describe('with Codex', () => {
     await modeControl(page).selectOption('Plan')
     await expect.poll(() => codex.sent('thread/settings/update')).toHaveLength(2)
     await expectOptions(page, 'GPT-6.1 Sol, Medium effort', 'Plan')
-    await anvil.close()
+    const pid = codex.sessionPid!
+    await quitForShutdown(anvil)
+    expect(isRunning(pid)).toBe(false)
     codex.turn = undefined
 
     anvil = await launch()
@@ -868,11 +874,20 @@ test.describe('with Codex', () => {
     })
   })
 
-  test('ends the Codex process of a closed session', async ({ anvil, page, codex, folder }) => {
+  test('asks before a close stops Codex, and ends its process after a yes', async ({
+    anvil, page, codex, folder
+  }) => {
     await begin(anvil, page, codex, folder)
     const pid = codex.sessionPid!
+    await page.keyboard.press('Meta+w')
+    await expect(closeQuestion(page)).toContainText('"Hello" is still working.')
+    await closeQuestion(page).getByRole('button', { name: 'Cancel' }).click()
+    await expect(closeQuestion(page)).toHaveCount(0)
+    codex.say('Still here')
+    await expect(answers(page)).toHaveText('Still here')
     expect(isRunning(pid)).toBe(true)
     await page.keyboard.press('Meta+w')
+    await confirmClose(page)
     await expect.poll(() => isRunning(pid)).toBe(false)
   })
 
@@ -883,9 +898,45 @@ test.describe('with Codex', () => {
     codex.say('Hi')
     await expect(answers(page)).toHaveText('Hi')
     await page.keyboard.press('Meta+w')
+    await confirmClose(page)
     await page.waitForTimeout(3000)
     expect(isRunning(pid)).toBe(true)
     await expect.poll(() => isRunning(pid)).toBe(false)
+  })
+
+  test('asks before a quit stops Codex, and gives it 5 seconds to stop its commands', async ({
+    anvil, page, codex, folder
+  }) => {
+    await begin(anvil, page, codex, folder)
+    const pid = codex.sessionPid!
+    codex.hang()
+    codex.say('Hi')
+    await expect(answers(page)).toHaveText('Hi')
+    await anvil.evaluate(({ app }) => void setTimeout(() => app.quit()))
+    await expect(closeQuestion(page)).toContainText('Stop 1 agent and quit?')
+    const exited = once(anvil.process(), 'exit')
+    const start = Date.now()
+    await closeQuestion(page).getByRole('button', { name: 'Stop and quit' }).click()
+    expect(await exited).toEqual([0, null])
+    expect(Date.now() - start).toBeGreaterThan(3500)
+    expect(isRunning(pid)).toBe(false)
+  })
+
+  test('says that the folder does not exist', async ({ anvil, page, codex }) => {
+    await prepare(anvil, page, '/no-such-folder')
+    await send(page, 'Hello')
+    await expect(alert(page)).toHaveText('The folder /no-such-folder does not exist.')
+    await expect(working(page)).toHaveCount(0)
+    expect(codex.sent('thread/start')).toEqual([])
+  })
+
+  test('shows a link in a sent message, and Codex gets the text as it is', async ({
+    anvil, page, codex, folder
+  }) => {
+    await prepare(anvil, page, folder)
+    await sendToCodex(page, codex, 'Read https://example.com/a.')
+    await expect(page.locator('.prompt').getByRole('link')).toHaveText('https://example.com/a')
+    expect(codex.prompts).toEqual(['Read https://example.com/a.'])
   })
 })
 
