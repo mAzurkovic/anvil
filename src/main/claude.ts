@@ -7,13 +7,18 @@ import {
   type Query,
   type SDKControlGetUsageResponse,
   type SDKMessage,
-  type SDKResultMessage
+  type SDKResultMessage,
+  type SpawnOptions
 } from '@anthropic-ai/claude-agent-sdk'
 import { randomUUID, type UUID } from 'node:crypto'
+import { once } from 'node:events'
+import { existsSync } from 'node:fs'
 import { PassThrough } from 'node:stream'
+import { stripVTControlCharacters } from 'node:util'
 import { pictureType } from '../files'
 import { completeAction, startAction } from './actions'
 import { createApproval } from './approvals'
+import { killAfterTimeout, startProcess } from './processes'
 import type { Terminal } from './terminal'
 
 export type AgentEvent =
@@ -25,6 +30,8 @@ export type AgentEvent =
   | { type: 'closed'; takenBack?: string[] }
 
 const REPLY_TIMEOUT_MS = 60_000
+const LATE_ERROR_MS = 200
+const ERROR_OUTPUT_LIMIT = 2048
 
 const cannotContinue = /^(No conversation found with session ID|Failed to resume session)/
 
@@ -49,6 +56,7 @@ async function ask<T>(
       strictMcpConfig: true,
       settings: { disableAllHooks: true },
       env: found?.env,
+      spawnClaudeCodeProcess: startProcess,
       pathToClaudeCodeExecutable: found ? found.claude : process.env.ANVIL_CLAUDE_PATH
     }
   })
@@ -128,6 +136,8 @@ export function start(
   const prompts = new PassThrough({ objectMode: true })
   const unanswered = new Set<string>()
   let messages: Query | undefined
+  let child: ReturnType<typeof startProcess> | undefined
+  let errorOutput = ''
   let stopped = false
   let conversationLost = false
   let signedOut = false
@@ -255,6 +265,20 @@ export function start(
     }
   }
 
+  function startClaude(options: SpawnOptions) {
+    child = startProcess(options)
+    child.stderr.setEncoding('utf8').on('data', (text) => {
+      errorOutput = (errorOutput + text).slice(-ERROR_OUTPUT_LIMIT)
+    })
+    return child
+  }
+
+  async function reasonOf(error: unknown) {
+    if (child) await once(child, 'close', { signal: AbortSignal.timeout(LATE_ERROR_MS) }).catch(() => {})
+    const output = stripVTControlCharacters(errorOutput).replace(/^cli_exit_cause=.*$/gm, '').trim()
+    return `${(error as Error).message}${output && `. stderr: ${output}`}`
+  }
+
   async function run() {
     let reason = 'Claude Code stopped.'
     try {
@@ -269,6 +293,7 @@ export function start(
           'Anvil cannot find Claude Code. Install it, then quit Anvil and open it again.'
         )
       }
+      if (!existsSync(folder)) throw new Error(`The folder ${folder} does not exist.`)
       messages = query({
         prompt: prompts,
         options: {
@@ -283,6 +308,7 @@ export function start(
           promptSuggestions: true,
           systemPrompt: { type: 'preset', preset: 'claude_code' },
           env: found?.env,
+          spawnClaudeCodeProcess: startClaude,
           pathToClaudeCodeExecutable: found ? found.claude : process.env.ANVIL_CLAUDE_PATH
         }
       })
@@ -292,7 +318,7 @@ export function start(
         handle(message)
       }
     } catch (error) {
-      reason = error instanceof Error ? error.message : String(error)
+      reason = await reasonOf(error)
     }
     closeOpenActions()
     if (conversationLost) return onEvent({ type: 'closed', takenBack: [...unanswered] })
@@ -347,6 +373,7 @@ export function start(
     close() {
       stopped = true
       messages?.close()
+      if (child) killAfterTimeout(child)
     }
   }
 }

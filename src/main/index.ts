@@ -1,5 +1,5 @@
 import type { ModelInfo } from '@anthropic-ai/claude-agent-sdk'
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, powerMonitor, protocol, shell } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { homedir, userInfo } from 'node:os'
 import { basename, join, resolve } from 'node:path'
@@ -8,6 +8,7 @@ import { colors } from '../colors'
 import { fileTools, pictureType } from '../files'
 import { loadModels, loadUsage, start, type AgentEvent } from './claude'
 import { readContent } from './files'
+import { endProcesses } from './processes'
 import { openStorage, optionNames, type SavedSession, type SavedWorkspace } from './storage'
 import { readTerminal } from './terminal'
 
@@ -40,6 +41,8 @@ const sessions = new Map<string, OpenSession>()
 const unsavedPictures = new Map<string, Uint8Array<ArrayBuffer>>()
 let front: SavedWorkspace
 let saveError: string | null = null
+let closeQuestion: CloseQuestion | null = null
+let onConfirm = () => {}
 let models: ModelInfo[] = []
 let usage: Usage = {
   plan: null,
@@ -96,6 +99,14 @@ function addSession(workspaceId: string, folder: string | null) {
 
 function sessionsOf(workspace: SavedWorkspace) {
   return [...sessions.values()].filter(({ workspaceId }) => workspaceId === workspace.id)
+}
+
+function countWorking(list: OpenSession[]) {
+  return list.filter(({ state }) => state === 'working').length
+}
+
+function agentsIn(count: number) {
+  return count === 1 ? '1 agent' : `${count} agents`
 }
 
 function stateOf({ state, question, items }: OpenSession) {
@@ -192,7 +203,8 @@ function stateEvent(): StateEvent {
     defaults: { ...shownOptions(defaults), effort: defaults.effort },
     usage,
     front: front.front,
-    saveError
+    saveError,
+    closeQuestion
   }
 }
 
@@ -289,6 +301,7 @@ app.whenReady().then(() => {
   }
 
   function openSettings() {
+    if (closeQuestion || window.isDestroyed()) return
     const minimized = window.isMinimized()
     if (minimized) showWindow()
     emit({ type: 'settings', toggle: !minimized })
@@ -297,7 +310,51 @@ app.whenReady().then(() => {
   app.on('second-instance', showWindow)
   app.on('activate', showWindow)
 
-  app.on('will-quit', () => {
+  let quitting = false
+  let agentsEnded = false
+
+  window.on('close', (event) => {
+    event.preventDefault()
+    app.quit()
+  })
+
+  app.on('before-quit', (event) => {
+    if (agentsEnded) return
+    event.preventDefault()
+    const count = countWorking([...sessions.values()])
+    const canAsk = !window.isDestroyed() && !window.webContents.isCrashed()
+    if (!canAsk || (!closeQuestion && !count)) return stopAndQuit()
+    showWindow()
+    askToClose(
+      {
+        title: `Stop ${agentsIn(count)} and quit?`,
+        text: 'You can continue the chats after a restart.',
+        button: 'Stop and quit'
+      },
+      stopAndQuit
+    )
+  })
+
+  powerMonitor.on('shutdown', stopAndQuit)
+
+  async function stopAndQuit() {
+    if (quitting) return
+    quitting = true
+    if (!window.isDestroyed()) window.destroy()
+    saveBeforeQuit()
+    await endProcesses()
+    agentsEnded = true
+    app.quit()
+  }
+
+  function askToClose(question: Omit<CloseQuestion, 'id'>, confirm: () => void) {
+    if (closeQuestion) return
+    closeQuestion = { id: randomUUID(), ...question }
+    onConfirm = confirm
+    emit(stateEvent())
+  }
+
+  function saveBeforeQuit() {
     for (const session of sessions.values()) {
       if (!['working', 'needs'].includes(stateOf(session))) continue
       session.unread = true
@@ -310,13 +367,13 @@ app.whenReady().then(() => {
       const items = [...sessions.values()].flatMap(({ id, items }) =>
         [...items.values()].map((item) => ({ sessionId: id, item }))
       )
-      save(() => storage.saveState(workspaces.values(), sessions.values(), front, defaults, items))
+      save(() => storage!.saveState(workspaces.values(), sessions.values(), front, defaults, items))
       for (const { sessionId, item } of items) {
         if (item.kind === 'user') savePictures(sessionId, item.pictures)
       }
     }
-    storage.close()
-  })
+    storage!.close()
+  }
 
   function emit(event: AnvilEvent) {
     if (!window.isDestroyed()) window.webContents.send('event', event)
@@ -389,6 +446,16 @@ app.whenReady().then(() => {
     for (const { agent } of closed) agent?.close()
   }
 
+  function closeSession(session: OpenSession) {
+    const workspace = workspaces.get(session.workspaceId)!
+    const next = neighbor(sessionsOf(workspace), session)
+    if (!next) return closeWorkspace(workspace)
+    sessions.delete(session.id)
+    if (workspace.front === session.id) workspace.front = next.id
+    changed()
+    session.agent?.close()
+  }
+
   function removeItems(session: OpenSession, ids: string[]) {
     for (const id of ids) {
       session.items.delete(id)
@@ -453,6 +520,7 @@ app.whenReady().then(() => {
   }
 
   function onAgentEvent(session: OpenSession, event: AgentEvent) {
+    if (quitting) return
     if (event.type === 'turnEnd' || (event.type === 'closed' && session.state === 'working')) {
       updateUsage()
     }
@@ -507,7 +575,19 @@ app.whenReady().then(() => {
 
   ipcMain.handle('workspace.close', (_, workspaceId: string) => {
     const workspace = workspaces.get(workspaceId)
-    if (workspace) closeWorkspace(workspace)
+    if (!workspace || closeQuestion) return
+    const open = sessionsOf(workspace)
+    const count = countWorking(open)
+    if (!count) return closeWorkspace(workspace)
+    const chats = open.filter(({ items }) => [...items.values()].some(({ kind }) => kind === 'user')).length
+    askToClose(
+      {
+        title: `Stop ${agentsIn(count)} and close "${nameOf(workspace)}"?`,
+        text: chats === 1 ? 'The chat in it will be deleted.' : `All ${chats} chats in it will be deleted.`,
+        button: 'Stop and close'
+      },
+      () => closeWorkspace(workspace)
+    )
   })
 
   ipcMain.handle('session.create', (_, workspaceId: string = front.id) => {
@@ -537,14 +617,23 @@ app.whenReady().then(() => {
 
   ipcMain.handle('session.close', (_, sessionId: string = front.front) => {
     const session = sessions.get(sessionId)
-    if (!session) return
-    const workspace = workspaces.get(session.workspaceId)!
-    const next = neighbor(sessionsOf(workspace), session)
-    if (!next) return closeWorkspace(workspace)
-    sessions.delete(sessionId)
-    if (workspace.front === sessionId) workspace.front = next.id
-    changed()
-    session.agent?.close()
+    if (!session || closeQuestion) return
+    if (session.state !== 'working') return closeSession(session)
+    askToClose(
+      {
+        title: 'Stop the agent and close?',
+        text: `"${session.title}" is still working.\nIts chat will be deleted.`,
+        button: 'Stop and close'
+      },
+      () => closeSession(session)
+    )
+  })
+
+  ipcMain.handle('closeQuestion.answer', (_, id: string, confirmed: boolean) => {
+    if (closeQuestion?.id !== id) return
+    closeQuestion = null
+    if (confirmed) onConfirm()
+    else emit(stateEvent())
   })
 
   ipcMain.handle('folder.select', async (_, sessionId: string) => {

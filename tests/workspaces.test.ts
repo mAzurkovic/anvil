@@ -2,8 +2,11 @@ import type { Page } from '@playwright/test'
 import { basename, join } from 'node:path'
 import {
   chooseInFolderWindow,
+  confirmClose,
+  endTurns,
   expect,
   isRunning,
+  quitForShutdown,
   sendPrompt,
   startConversation,
   startIn,
@@ -97,6 +100,7 @@ test.describe('new workspace', () => {
     }
     expect(await colors(page)).toEqual([teal, indigo, plum, olive, blue, teal])
     await choose(page, 'w3', 'Close')
+    await confirmClose(page)
     await expect(names(page)).toHaveCount(5)
     await addWorkspace(page).click()
     await expect(names(page)).toHaveCount(6)
@@ -232,6 +236,7 @@ test.describe('sidebar', () => {
     await startNext(page, claudes, 'Second')
     await sessionNames(page).first().click()
     await sidebar(page).getByRole('button', { name: 'Close Hello' }).click()
+    await confirmClose(page)
     await expect(sessionNames(page)).toHaveText(['Second'])
     await expect(frontTab(page)).toHaveText('Second')
     await expect(message(page)).toBeFocused()
@@ -277,7 +282,7 @@ test('shows the time since the last message or answer of each session, also afte
   await expect(ages(page)).toHaveText(['now'])
   await startNext(page, claudes, 'Second')
   await expect(ages(page)).toHaveCount(2)
-  await anvil.close()
+  await quitForShutdown(anvil)
   await expect(ages(await (await launch()).firstWindow())).toHaveCount(2)
 })
 
@@ -499,6 +504,7 @@ test.describe('name of a session', () => {
   test('shows no field for a double click on the x', async ({ anvil, page, claude, claudes, folder }) => {
     await startConversation(anvil, page, claude, folder)
     await startNext(page, claudes, 'Second')
+    await endTurns(page, claudes)
     await sessionNames(page).first().click()
     await sidebar(page).getByRole('button', { name: 'Close Hello' }).dblclick()
     await expect(sessionNames(page)).toHaveText(['Second'])
@@ -592,6 +598,7 @@ test.describe('close', () => {
     await expect(page.locator('.approval')).toHaveCount(1)
     const other = await startIn(anvil, page, claudes, join(folder, 'api'), 'Other')
     await choose(page, basename(folder), 'Close')
+    await confirmClose(page)
     await expect(names(page)).toHaveText(['api'])
     await expect(frontTab(page)).toHaveText('Other')
     await expect(message(page)).toBeFocused()
@@ -611,9 +618,11 @@ test.describe('close', () => {
     await names(page).nth(1).click()
     await expect(titles(page)).toHaveText(['In b'])
     await choose(page, 'b', 'Close')
+    await confirmClose(page)
     await expect(titles(page)).toHaveText(['In c'])
     await expect(message(page)).toBeFocused()
     await page.keyboard.press('Meta+w')
+    await confirmClose(page)
     await expect(names(page)).toHaveText([basename(folder)])
     await expect(frontTab(page)).toHaveText('Hello')
     await expect(message(page)).toBeFocused()
@@ -631,6 +640,7 @@ test.describe('close', () => {
       await startIn(anvil, page, claudes, join(folder, 'd'), 'In d')
       await startIn(anvil, page, claudes, join(folder, 'e'), 'In e')
       await startIn(anvil, page, claudes, join(folder, 'f'), 'In f')
+      await endTurns(page, claudes)
       for (const name of hidden) await arrow(page, name).click()
       await sessionNames(page).first().click()
       await expect(frontTab(page)).toHaveText('Hello')
@@ -658,6 +668,7 @@ test.describe('close', () => {
   test('replaces the only workspace with a new one that has the folder of the session in front', async ({ page, claude, folder }) => {
     await message(page).fill('Unsent')
     await choose(page, basename(folder), 'Close')
+    await confirmClose(page)
     await expect(names(page)).toHaveText(['New workspace'])
     await expect(titles(page)).toHaveText(['New session'])
     await expect(page.getByRole('button', { name: folder })).toBeVisible()

@@ -1,0 +1,26 @@
+import { useLayoutEffect, useRef } from 'react'
+
+export function CloseQuestion({ title, text, button, onAnswer }: Omit<CloseQuestion, 'id'> & {
+  onAnswer: (confirmed: boolean) => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+
+  useLayoutEffect(() => dialog.current!.showModal(), [])
+
+  return (
+    <dialog
+      ref={dialog}
+      className="close-question"
+      aria-labelledby="close-question-title"
+      aria-describedby="close-question-text"
+      onClose={({ currentTarget }) => onAnswer(currentTarget.returnValue === 'confirm')}
+    >
+      <h2 id="close-question-title">{title}</h2>
+      <p id="close-question-text">{text}</p>
+      <form method="dialog" className="approval-buttons">
+        <button autoFocus>Cancel</button>
+        <button value="confirm" className="allow">{button}</button>
+      </form>
+    </dialog>
+  )
+}

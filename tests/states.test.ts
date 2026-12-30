@@ -3,9 +3,11 @@ import { basename, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import {
   chooseInFolderWindow,
+  confirmClose,
   expect,
   FakeClaude,
   isRunning,
+  quitForShutdown,
   sendPrompt,
   startConversation,
   startNext,
@@ -49,7 +51,7 @@ async function open(page: Page, title: string) {
 }
 
 async function restart(anvil: ElectronApplication, launch: () => Promise<ElectronApplication>) {
-  await anvil.close()
+  await quitForShutdown(anvil)
   return (await launch()).firstWindow()
 }
 
@@ -73,7 +75,10 @@ test('shows nothing for a new session', async ({ page }) => {
 
 for (const [way, act] of [
   ['a keyboard shortcut', (page: Page) => page.keyboard.press('Meta+1')],
-  ['the close of the session next to it', (page: Page) => page.keyboard.press('Meta+w')],
+  ['the close of the session next to it', async (page: Page) => {
+    await page.keyboard.press('Meta+w')
+    await confirmClose(page)
+  }],
   ['its row in the sidebar', (page: Page) => rows(page).first().click()]
 ] as const) {
   test(`removes the green dot when the session opens with ${way}`, async ({ page, claude, second }) => {

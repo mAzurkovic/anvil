@@ -361,8 +361,37 @@ dialog {
   box-shadow: 0 16px 48px rgb(22 25 29 / 24%);
 }
 
+dialog:not([open]) {
+  display: none;
+}
+
 dialog::backdrop {
   background: rgb(22 25 29 / 25%);
+}
+
+.close-question {
+  width: 420px;
+  padding: 18px;
+}
+
+.close-question h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.close-question p {
+  margin: 0;
+  color: #5b6570;
+  white-space: pre-line;
+}
+
+.close-question :is(h2, p) {
+  overflow-wrap: anywhere;
+}
+
+.close-question .approval-buttons {
+  justify-content: flex-end;
 }
 
 .search input {

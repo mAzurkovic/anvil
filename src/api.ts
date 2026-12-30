@@ -99,6 +99,13 @@ interface Usage extends PlanUsage {
   failed: boolean
 }
 
+interface CloseQuestion {
+  id: string
+  title: string
+  text: string
+  button: string
+}
+
 interface StateEvent {
   type: 'state'
   workspaces: Workspace[]
@@ -108,6 +115,7 @@ interface StateEvent {
   usage: Usage
   front: string
   saveError: string | null
+  closeQuestion: CloseQuestion | null
 }
 
 interface ItemEvent {
@@ -139,6 +147,7 @@ interface AnvilApi {
   renameSession(sessionId: string, title: string): Promise<void>
   showSession(sessionId: string): Promise<void>
   closeSession(sessionId?: string): Promise<void>
+  answerCloseQuestion(id: string, confirmed: boolean): Promise<void>
   selectFolder(sessionId: string): Promise<void>
   setOptions(sessionId: string, patch: Partial<Options>): Promise<void>
   setDefaults(patch: Partial<Options>): Promise<void>

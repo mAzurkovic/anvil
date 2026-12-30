@@ -19,7 +19,7 @@
 </p>
 
 > [!WARNING]
-> **Anvil is pre-alpha.** It keeps your open sessions after a restart. If you close a tab or a workspace, Anvil deletes its chats, and you cannot open them again.
+> **Anvil is pre-alpha.** It keeps your open sessions after a restart. If you close a tab or a workspace, Anvil deletes its chats, and you cannot open them again. Anvil asks first if an agent works, also when you quit.
 
 ## Features
 

@@ -5,6 +5,7 @@ import {
   expect,
   expectOptions,
   modeControl,
+  quitForShutdown,
   selectEffort,
   selectFolder,
   selectModel,
@@ -323,7 +324,7 @@ test('a saved default effort that the default model does not have stays after a 
   await expectOptions(page, 'Default model, Default effort', 'Default')
   await startConversation(anvil, page, claude, folder)
   expect(startedWith(claude.starts[0].args)).toEqual([undefined, undefined, undefined])
-  await anvil.close()
+  await quitForShutdown(anvil)
   const after = new DatabaseSync(file)
   expect(after.prepare("SELECT value FROM setting WHERE key = 'effort'").get()!.value).toBe('xhigh')
   after.close()
@@ -337,7 +338,7 @@ test('a new conversation in a session that cannot continue keeps the options of 
   await setDefaults(page, { Model: 'Sonnet 5.6' })
   await startConversation(anvil, page, claude, folder)
   await setDefaults(page, { Model: 'Haiku 5.5', 'Permission mode': 'Plan' })
-  await anvil.close()
+  await quitForShutdown(anvil)
 
   anvil = await launch()
   page = await anvil.firstWindow()
