@@ -1546,7 +1546,7 @@ details[open] > summary::before,
 
 .answer a,
 .prompt a,
-.link-colors span {
+.draft-link {
   color: #2563eb;
 }
 
@@ -1739,14 +1739,14 @@ code {
   field-sizing: content;
 }
 
-.prompt-box .linked {
+.prompt-box .formatted {
   color: transparent;
   caret-color: #2b2e34;
 }
 
 /* The lines must break at the same places as in the text field.
    It is above the field, so a selection does not cover the text. */
-.link-colors {
+.draft {
   z-index: 1;
   pointer-events: none;
   min-width: 0;
@@ -1754,6 +1754,74 @@ code {
   font-size: 14px;
   white-space: pre-wrap;
   overflow-wrap: break-word;
+}
+
+.draft-sign {
+  color: #a3abb3;
+}
+
+/* Real bold text is wider, and then the cursor is not at its place. */
+.draft-bold {
+  -webkit-text-stroke: 0.45px currentColor;
+}
+
+/* Without its italic font, the browser slants the normal letters, and they keep their width. */
+@font-face {
+  font-family: 'IBM Plex Sans Slanted';
+  src: url('@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2') format('woff2');
+}
+
+.draft-italic {
+  font-family: 'IBM Plex Sans Slanted', 'IBM Plex Sans', system-ui, sans-serif;
+  font-style: italic;
+}
+
+.draft-mention,
+.sent-mention {
+  color: #7c3aed;
+}
+
+.draft-mention {
+  -webkit-text-stroke: 0.25px currentColor;
+}
+
+.sent-mention {
+  font-weight: 500;
+}
+
+.draft-code {
+  border-radius: 4px;
+  background: #f0f0f2;
+}
+
+.draft-number {
+  color: #5b6570;
+}
+
+.draft-bullet {
+  position: relative;
+  color: transparent;
+}
+
+.draft-bullet::before {
+  content: '•';
+  position: absolute;
+  inset: 0;
+  color: #2b2e34;
+  text-align: center;
+}
+
+.sent-item {
+  display: flex;
+}
+
+.sent-item > :first-child {
+  flex-shrink: 0;
+  margin-right: 3px;
+}
+
+.sent-item > :last-child {
+  min-width: 0;
 }
 
 .prompt-box .code,

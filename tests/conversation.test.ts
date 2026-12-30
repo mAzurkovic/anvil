@@ -121,11 +121,11 @@ test.describe('prompt', () => {
     await startConversation(anvil, page, claude, folder)
     claude.answer('Hi')
     await expect(working(page)).toHaveCount(0)
-    await message(page).pressSequentially('  **first**')
+    await message(page).pressSequentially('  _first_ 2*3*4 *.ts')
     await message(page).press('Shift+Enter')
     await message(page).pressSequentially('<b>second</b>')
     await sendButton(page).click()
-    const text = '  **first**\n<b>second</b>'
+    const text = '  _first_ 2*3*4 *.ts\n<b>second</b>'
     await expect.poll(() => claude.prompts.at(-1)!.text).toBe(text)
     await expect(page.locator('.prompt')).toHaveCount(2)
     expect(await page.locator('.prompt').last().evaluate((prompt: HTMLElement) => prompt.innerText)).toBe(text)
@@ -614,7 +614,7 @@ test.describe('formatted text', () => {
 
 test.describe('web links in a prompt', () => {
   const link = 'https://example.com/artifact/JSyPsNUpWJ8XKghfgMfn2n'
-  const colored = (page: Page) => page.locator('.link-colors span')
+  const colored = (page: Page) => page.locator('.draft-link')
 
   test('are blue in the prompt box, and open in the browser from the sent message', async ({ anvil, page, claude, folder }) => {
     const opened = await recordOpenedLinks(anvil)
@@ -653,7 +653,7 @@ test.describe('web links in a prompt', () => {
     await page.keyboard.insertText(`${`Some words before ${link}/${'long'.repeat(40)} and after.\n`.repeat(4)}\n`)
     await page.keyboard.type('End')
     const [text, colors] = await Promise.all(
-      [message(page), page.locator('.link-colors')].map((part) =>
+      [message(page), page.locator('.draft')].map((part) =>
         part.evaluate((element) => {
           const { x, y, width, height } = element.getBoundingClientRect()
           return { x, y, width, height, content: element.scrollHeight }
@@ -667,6 +667,84 @@ test.describe('web links in a prompt', () => {
       parts.scrollHeight - parts.scrollTop - parts.clientHeight < 2
     ])
     expect(view).toEqual([true, true])
+  })
+})
+
+test.describe('format of a prompt', () => {
+  const draft = (page: Page) => page.locator('.draft')
+
+  test('shows lists, bold text, italic text, code and titles, and Claude gets the text as typed', async ({ anvil, page, claude }) => {
+    const text = '# Plan\n* one **big** step\n  - *very* small\n2. run `a * b * c`\n\nEnd'
+    await message(page).fill(text)
+    await expect(draft(page).locator('.draft-bullet')).toHaveText(['*', '-'])
+    await expect(draft(page).locator('.draft-code')).toHaveText('`a * b * c`')
+    expect(await draft(page).textContent()).toBe(text)
+    await startConversation(anvil, page, claude, '/', text)
+    expect(claude.prompts[0].text).toBe(text)
+    await expect(page.locator('.tab-title')).toHaveText('Plan one big step *very*')
+    const sent = page.locator('.prompt')
+    await expect(sent.locator('.sent-item')).toHaveText(['• one big step', '  • very small', '2. run a * b * c'])
+    await expect(sent.locator('strong')).toHaveText(['Plan', 'big'])
+    await expect(sent.locator('em')).toHaveText('very')
+    await expect(sent.locator('code')).toHaveText('a * b * c')
+  })
+
+  test('continues a list with Shift and Enter, and ends it on an empty item', async ({ page }) => {
+    await message(page).pressSequentially('* one')
+    await message(page).press('Shift+Enter')
+    await message(page).pressSequentially('two')
+    await expect(message(page)).toHaveValue('* one\n* two')
+    await message(page).press('Shift+Enter')
+    await message(page).press('Shift+Enter')
+    await expect(message(page)).toHaveValue('* one\n* two\n')
+    await message(page).pressSequentially('9. nine')
+    await message(page).press('Shift+Enter')
+    await expect(message(page)).toHaveValue('* one\n* two\n9. nine\n10. ')
+    await message(page).press('ControlOrMeta+z')
+    await expect(message(page)).toHaveValue('* one\n* two\n9. nine')
+  })
+
+  test('shows each format while the user types, before the message is sent', async ({ page }) => {
+    await message(page).pressSequentially('* ')
+    await expect(draft(page).locator('.draft-bullet')).toHaveText('*')
+    await message(page).pressSequentially('*one*')
+    await expect(draft(page).locator('.draft-italic')).toHaveCSS('font-style', 'italic')
+    await message(page).pressSequentially(' **two**')
+    await expect(draft(page).locator('.draft-bold')).toHaveText('**two**')
+    await message(page).pressSequentially(' `three`')
+    await expect(draft(page).locator('.draft-code')).toHaveText('`three`')
+  })
+
+  test('shows a command at the start and files in color, with their signs', async ({ anvil, page, claude }) => {
+    const text = '/factory read @src/login.ts, not me@example.com\n/other'
+    await message(page).pressSequentially('/factory')
+    await expect(draft(page).locator('.draft-mention')).toHaveText('/factory')
+    await message(page).fill(text)
+    await expect(draft(page).locator('.draft-mention')).toHaveText(['/factory', '@src/login.ts'])
+    await startConversation(anvil, page, claude, '/', text)
+    expect(claude.prompts[0].text).toBe(text)
+    const sent = page.locator('.sent-mention')
+    await expect(sent).toHaveText(['/factory', '@src/login.ts'])
+    await expect(sent.first()).toHaveCSS('color', 'rgb(124, 58, 237)')
+    await message(page).fill('/usr/bin is a folder')
+    await expect(draft(page)).toHaveCount(0)
+  })
+
+  test('keeps each character at its place in the text field', async ({ page }) => {
+    await message(page).fill('* one **big** and *small italic words* `code` @src/a.ts https://a.example')
+    await page.evaluate(async () => void (await document.fonts.ready))
+    const [formatted, plain] = await draft(page).evaluate((draft) => {
+      const copy = draft.cloneNode() as HTMLElement
+      copy.textContent = draft.textContent
+      draft.after(copy)
+      return [draft, copy].map((element) => {
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        const { width } = range.getBoundingClientRect()
+        return width
+      })
+    })
+    expect(Math.abs(formatted - plain)).toBeLessThan(0.5)
   })
 })
 
