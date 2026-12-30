@@ -1751,7 +1751,9 @@ code {
 }
 
 .prompt-box .suggestion-key {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   width: auto;
   height: 20px;
   margin-left: 8px;
@@ -1764,6 +1766,10 @@ code {
   line-height: 20px;
   vertical-align: 1px;
   pointer-events: auto;
+}
+
+.prompt-box .suggestion-key path {
+  stroke: currentColor;
 }
 
 .prompt-box .suggestion-key:hover {
