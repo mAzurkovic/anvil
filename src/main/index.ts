@@ -1,11 +1,13 @@
 import type { ModelInfo } from '@anthropic-ai/claude-agent-sdk'
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, powerMonitor, protocol, shell } from 'electron'
+import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { homedir, userInfo } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { colors } from '../colors'
 import { fileTools, pictureType } from '../files'
+import { inboxState } from '../states'
 import {
   loadClaudeSettings,
   loadFolderSettings,
@@ -44,6 +46,7 @@ interface OpenSession extends Omit<Session, 'options'>, SavedSession {
   turnStartedAt?: number
 }
 
+const MIN_MS_BETWEEN_SOUNDS = 1000
 const defaultTitle = 'New session'
 const workspaces = new Map<string, SavedWorkspace>()
 const sessions = new Map<string, OpenSession>()
@@ -61,6 +64,9 @@ let usage: Usage = {
   updatedAt: null,
   failed: false
 }
+let sound = true
+let lastSoundAt = -Infinity
+let waiting = new Map<string, ReturnType<typeof inboxState>>()
 let usageUpdating = false
 let usageRequested = false
 
@@ -223,6 +229,7 @@ function stateEvent(): StateEvent {
       .filter(({ value }) => value !== 'default')
       .map(({ value, displayName }) => ({ value, name: displayName })),
     defaults: { ...shownOptions(defaults), ...defaults },
+    sound,
     claudeModel: shownOptions(noOptions).modelName,
     usage,
     front: front.front,
@@ -237,6 +244,7 @@ function openSavedData() {
     const storage = openStorage(file)
     const saved = storage.load()
     Object.assign(defaults, saved.defaults)
+    sound = saved.sound
     for (const { inFront, ...workspace } of saved.workspaces) {
       workspace.color = colors.find(({ old }) => old === workspace.color)?.value ?? workspace.color
       workspaces.set(workspace.id, workspace)
@@ -391,7 +399,7 @@ app.whenReady().then(() => {
       const items = [...sessions.values()].flatMap(({ id, items }) =>
         [...items.values()].map((item) => ({ sessionId: id, item }))
       )
-      save(() => storage!.saveState(workspaces.values(), sessions.values(), front, defaults, items))
+      save(() => storage!.saveState(workspaces.values(), sessions.values(), front, defaults, sound, items))
       for (const { sessionId, item } of items) {
         if (item.kind === 'user') savePictures(sessionId, item.pictures)
       }
@@ -400,7 +408,23 @@ app.whenReady().then(() => {
   }
 
   function emit(event: AnvilEvent) {
-    if (!window.isDestroyed()) window.webContents.send('event', event)
+    if (window.isDestroyed()) return
+    window.webContents.send('event', event)
+    if (event.type === 'state') updateAlerts(event)
+  }
+
+  function updateAlerts({ sessions, front }: StateEvent) {
+    const before = waiting
+    waiting = new Map(sessions.map((session) => [session.id, inboxState(session)]))
+    app.setBadgeCount([...waiting.values()].filter(Boolean).length)
+    const startsToWait = [...waiting].some(
+      ([id, state]) => state && id !== front && before.has(id) && before.get(id) !== state
+    )
+    if (!sound || !startsToWait || performance.now() - lastSoundAt < MIN_MS_BETWEEN_SOUNDS) return
+    lastSoundAt = performance.now()
+    execFile('/usr/bin/afplay', ['/System/Library/Sounds/Glass.aiff'], (error) => {
+      if (error) console.error(error)
+    })
   }
 
   function save(write: () => void) {
@@ -416,7 +440,7 @@ app.whenReady().then(() => {
 
   function changed() {
     sessions.get(front.front)!.unread = false
-    save(() => storage!.saveState(workspaces.values(), sessions.values(), front, defaults))
+    save(() => storage!.saveState(workspaces.values(), sessions.values(), front, defaults, sound))
     emit(stateEvent())
     loadClaudeOptions()
   }
@@ -740,6 +764,11 @@ app.whenReady().then(() => {
     changed()
   })
 
+  ipcMain.handle('settings.setSound', (_, on: boolean) => {
+    sound = on
+    changed()
+  })
+
   ipcMain.handle('usage.update', updateUsage)
 
   ipcMain.handle('session.load', (_, sessionId: string) => [
@@ -832,6 +861,7 @@ app.whenReady().then(() => {
     if (event.url !== window.webContents.getURL()) event.preventDefault()
   })
 
+  updateAlerts(stateEvent())
   loadModels(app.getPath('userData'), terminal)
     .then((loaded) => {
       models = loaded

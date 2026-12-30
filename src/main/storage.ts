@@ -84,6 +84,9 @@ export function openStorage(file: string) {
 
   return {
     load() {
+      const { sound, ...defaults } = Object.fromEntries(
+        database.prepare('SELECT key, value FROM setting').all().map(({ key, value }) => [key, value])
+      )
       return {
         workspaces: read<SavedWorkspace & { inFront: number }>('workspace'),
         sessions: read<Omit<SavedSession, 'chosen'> & { chosen: string | null }>('session').map((session) => ({
@@ -93,9 +96,8 @@ export function openStorage(file: string) {
             ? (JSON.parse(session.chosen) as SavedSession['chosen'])
             : optionNames.filter((name) => session[name] !== null)
         })),
-        defaults: Object.fromEntries(
-          database.prepare('SELECT key, value FROM setting').all().map(({ key, value }) => [key, value])
-        ) as Partial<Options>,
+        defaults: defaults as Partial<Options>,
+        sound: sound !== 0,
         items: read<{ sessionId: string; data: string }>('item').map(({ sessionId, data }) => ({
           sessionId,
           item: JSON.parse(data) as Item
@@ -107,6 +109,7 @@ export function openStorage(file: string) {
       sessions: Iterable<SavedSession>,
       front: SavedWorkspace,
       defaults: Options,
+      sound: boolean,
       items?: SavedItem[]
     ) {
       database.exec('BEGIN IMMEDIATE')
@@ -134,6 +137,7 @@ export function openStorage(file: string) {
           )
         }
         for (const name of optionNames) upsertSetting.run(name, defaults[name])
+        upsertSetting.run('sound', Number(sound))
         if (items) {
           database.exec('DELETE FROM item')
           for (const { sessionId, item } of items) saveItem(sessionId, item)

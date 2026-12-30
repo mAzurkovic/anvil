@@ -501,6 +501,10 @@ dialog::backdrop {
   border: 0;
 }
 
+.settings fieldset + fieldset {
+  margin-top: 14px;
+}
+
 .settings legend {
   padding: 0 0 6px;
   color: #5b6570;
@@ -528,6 +532,35 @@ dialog::backdrop {
 .settings select:hover,
 .settings select:focus-visible {
   background: #f4f4f5;
+}
+
+.settings input {
+  box-sizing: border-box;
+  width: 42px;
+  height: 24px;
+  margin: 0;
+  padding: 3px;
+  border-radius: 12px;
+  background: #7f8a94;
+  appearance: none;
+  cursor: pointer;
+}
+
+.settings input::before {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.settings input:checked {
+  background: #2563eb;
+}
+
+.settings input:checked::before {
+  margin-left: auto;
 }
 
 /* The buttons of a row show only when the user points at it or uses the keyboard. */

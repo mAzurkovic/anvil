@@ -18,6 +18,7 @@ const api: AnvilApi = {
   selectFolder: (sessionId) => ipcRenderer.invoke('folder.select', sessionId),
   setOptions: (sessionId, patch) => ipcRenderer.invoke('session.setOptions', sessionId, patch),
   setDefaults: (patch) => ipcRenderer.invoke('settings.update', patch),
+  setSound: (on) => ipcRenderer.invoke('settings.setSound', on),
   updateUsage: () => ipcRenderer.invoke('usage.update'),
   loadItems: (sessionId) => ipcRenderer.invoke('session.load', sessionId),
   readFile: (sessionId, itemId) => ipcRenderer.invoke('file.read', sessionId, itemId),

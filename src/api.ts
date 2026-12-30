@@ -137,6 +137,7 @@ interface StateEvent {
   sessions: Session[]
   models: Model[]
   defaults: ShownOptions
+  sound: boolean
   // The model that Claude Code uses without a selection.
   claudeModel: string | null
   usage: Usage
@@ -179,6 +180,7 @@ interface AnvilApi {
   selectFolder(sessionId: string): Promise<void>
   setOptions(sessionId: string, patch: Partial<Options>): Promise<void>
   setDefaults(patch: Partial<Options>): Promise<void>
+  setSound(on: boolean): Promise<void>
   updateUsage(): Promise<void>
   loadItems(sessionId: string): Promise<Item[]>
   readFile(sessionId: string, itemId: string): Promise<FileContent | undefined>

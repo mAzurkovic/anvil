@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, type MouseEvent } from 'react'
 import { EffortSelect, levelName, ModeSelect, modeName } from './Options'
 
-export function Settings({ defaults, claudeModel, models, onClose }: {
+export function Settings({ defaults, claudeModel, models, sound, onClose }: {
   defaults: ShownOptions
   claudeModel: string | null
   models: Model[]
+  sound: boolean
   onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -55,6 +56,18 @@ export function Settings({ defaults, claudeModel, models, onClose }: {
               isNew
               unselected={fromClaude(claude?.mode && modeName(claude.mode))}
               onChange={window.anvil.setDefaults}
+            />
+          </label>
+        </fieldset>
+        <fieldset>
+          <legend>Alerts</legend>
+          <label>
+            Sound when a session needs you or is ready
+            <input
+              type="checkbox"
+              role="switch"
+              checked={sound}
+              onChange={({ target }) => window.anvil.setSound(target.checked)}
             />
           </label>
         </fieldset>

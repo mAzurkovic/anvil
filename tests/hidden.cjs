@@ -1,4 +1,5 @@
 const { app, dialog } = require('electron')
+const childProcess = require('node:child_process')
 
 if (!app.commandLine.getSwitchValue('user-data-dir')) {
   console.error('The tests must start Anvil with --user-data-dir.')
@@ -9,6 +10,16 @@ if (!app.commandLine.getSwitchValue('user-data-dir')) {
 app.setActivationPolicy?.('prohibited')
 
 dialog.showErrorBox = (title, content) => console.error(`${title}\n${content}`)
+
+const alerts = { sounds: [], badges: [] }
+globalThis.alerts = alerts
+app.setBadgeCount = (count) => alerts.badges.push(count) > 0
+childProcess.execFile = new Proxy(childProcess.execFile, {
+  apply(execFile, self, [file, ...rest]) {
+    if (file === '/usr/bin/afplay') alerts.sounds.push(rest[0])
+    else return Reflect.apply(execFile, self, [file, ...rest])
+  }
+})
 
 app.on('browser-window-created', (_, window) => {
   // The real mouse pointer must not interrupt a test, for example in the middle of a drag.

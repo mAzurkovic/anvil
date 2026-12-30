@@ -9,8 +9,9 @@ import {
 } from 'react'
 import logo from '../../design/logo/logo.svg'
 import { colors } from '../colors'
+import { showsDot } from '../states'
 import { ColorPicker } from './ColorPicker'
-import { showsDot, StateDot } from './StateDot'
+import { StateDot } from './StateDot'
 import { CloseSession, IconButton, SidebarButton } from './Tabs'
 import { UsageRing } from './Usage'
 
