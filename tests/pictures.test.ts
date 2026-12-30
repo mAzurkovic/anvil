@@ -103,7 +103,7 @@ test('sends pasted and dropped pictures of each type with the text, and keeps th
   expect(image!.y + image!.height).toBeLessThan(bubble!.y + bubble!.height - 20)
   claude.answer('Because')
   await expect(visible(page, '.answer')).toHaveText('Because')
-  await anvil.close()
+  await quitForShutdown(anvil)
   const after = await (await launch()).firstWindow()
   await expect(sent(after)).toHaveCount(4)
   await expect.poll(() => loadedCount(after)).toBe(1)

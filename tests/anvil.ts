@@ -323,6 +323,13 @@ export async function quitForShutdown(anvil: ElectronApplication) {
   await closed
 }
 
+export function clickMenuItem(anvil: ElectronApplication) {
+  return anvil.evaluate(({ Menu }) => {
+    const items = Menu.getApplicationMenu()!.items[0].submenu!.items
+    items.find(({ label }) => label === 'Settings...')!.click()
+  })
+}
+
 export const closeQuestion = (page: Page) => page.locator('.close-question')
 
 export async function confirmClose(page: Page) {

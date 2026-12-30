@@ -372,6 +372,7 @@ dialog::backdrop {
 .close-question {
   width: 420px;
   padding: 18px;
+  overflow-y: auto;
 }
 
 .close-question h2 {

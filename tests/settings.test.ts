@@ -2,6 +2,7 @@ import type { ElectronApplication, Page } from '@playwright/test'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import {
+  clickMenuItem,
   expect,
   expectOptions,
   modeControl,
@@ -48,13 +49,6 @@ async function expectDefaults(page: Page, model: string, effort: string, mode: s
   await expect(setting(page, 'Effort').locator('option:checked')).toHaveText(effort)
   await expect(setting(page, 'Permission mode').locator('option:checked')).toHaveText(mode)
   await closeSettings(page)
-}
-
-function clickMenuItem(anvil: ElectronApplication) {
-  return anvil.evaluate(({ Menu }) => {
-    const items = Menu.getApplicationMenu()!.items[0].submenu!.items
-    items.find(({ label }) => label === 'Settings...')!.click()
-  })
 }
 
 test.describe('open and close', () => {

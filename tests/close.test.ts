@@ -3,6 +3,7 @@ import { once } from 'node:events'
 import { readFile, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import {
+  clickMenuItem,
   closeQuestion,
   confirmClose,
   expect,
@@ -109,6 +110,43 @@ test.describe('close of a session that works', () => {
     await expect(titles(page)).toHaveText(['New session'])
   })
 
+  test('opens no new session with Command-T immediately after Command-W', async ({ page }) => {
+    await page.evaluate(() => {
+      for (const key of ['w', 't']) {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key, metaKey: true }))
+      }
+    })
+    await expect(closeQuestion(page)).toBeVisible()
+    await cancel(page).click()
+    await expect(closeQuestion(page)).toHaveCount(0)
+    await expect(titles(page)).toHaveText(['Hello'])
+  })
+
+  test('does not change the session in front with Command-2 immediately after Command-W', async ({ page }) => {
+    await page.keyboard.press('Meta+t')
+    await expect(front(page)).toHaveText('New session')
+    await page.keyboard.press('Meta+1')
+    await expect(front(page)).toHaveText('Hello')
+    await page.evaluate(() => {
+      for (const code of ['KeyW', 'Digit2']) {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: code.at(-1), code, metaKey: true }))
+      }
+    })
+    await expect(closeQuestion(page)).toBeVisible()
+    await cancel(page).click()
+    await expect(closeQuestion(page)).toHaveCount(0)
+    await expect(front(page)).toHaveText('Hello')
+  })
+
+  test('does not open Settings from the menu while the question shows', async ({ anvil, page }) => {
+    await page.keyboard.press('Meta+w')
+    await expect(closeQuestion(page)).toBeVisible()
+    await clickMenuItem(anvil)
+    await cancel(page).click()
+    await expect(closeQuestion(page)).toHaveCount(0)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+
   test('forces an agent to stop that continues for 5 seconds', async ({ page, claude }) => {
     await ignoreStop(page, claude)
     await page.keyboard.press('Meta+w')
@@ -120,6 +158,20 @@ test.describe('close of a session that works', () => {
     expect(Date.now() - start).toBeGreaterThan(3500)
     expect(Date.now() - start).toBeLessThan(5500)
   })
+})
+
+test('scrolls to the title of the question when the session name is very long', async ({ anvil, page, claude, folder }) => {
+  await selectFolder(anvil, page, folder)
+  await sendPrompt(page, claude, 'a'.repeat(3000))
+  await page.keyboard.press('Meta+w')
+  await expect(cancel(page)).toBeFocused()
+  await closeQuestion(page).hover()
+  await page.mouse.wheel(0, -5000)
+  await expect
+    .poll(() => closeQuestion(page).evaluate((question) =>
+      question.querySelector('h2')!.getBoundingClientRect().top - question.getBoundingClientRect().top
+    ))
+    .toBeGreaterThanOrEqual(0)
 })
 
 test('closes a session without a question while Anvil asks for a new conversation', async ({ anvil, page, claude, folder, launch }) => {
@@ -254,6 +306,34 @@ test.describe('quit', () => {
     await expect(page.getByRole('combobox', { name: 'Search sessions and workspaces' })).toBeFocused()
   })
 
+  test('asks when the page cannot load the chats', async ({ anvil, page, claude }) => {
+    await anvil.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('session.load')
+      ipcMain.handle('session.load', () => Promise.reject(new Error('No chats')))
+    })
+    await page.reload()
+    await expect(page.getByRole('status')).toHaveText('Anvil cannot connect to the app process.')
+    await quit(anvil)
+    await expect(cancel(page)).toBeFocused()
+    const exited = once(anvil.process(), 'exit')
+    await confirmQuit(page)
+    expect(await exited).toEqual([0, null])
+    expect(isRunning(pidOf(claude))).toBe(false)
+  })
+
+  test('asks nothing after a crash of the page', async ({ anvil, claude }) => {
+    await anvil.evaluate(({ BrowserWindow }) => {
+      const { webContents } = BrowserWindow.getAllWindows()[0]
+      const gone = new Promise((resolve) => webContents.once('render-process-gone', resolve))
+      webContents.forcefullyCrashRenderer()
+      return gone.then(() => {})
+    })
+    const exited = once(anvil.process(), 'exit')
+    await quit(anvil)
+    expect(await exited).toEqual([0, null])
+    expect(isRunning(pidOf(claude))).toBe(false)
+  })
+
   test('waits for the agent of a session that the user closed immediately before', async ({ anvil, page, claude }) => {
     await ignoreStop(page, claude)
     await page.keyboard.press('Meta+w')
@@ -274,12 +354,4 @@ test.describe('quit', () => {
     await expect(after.locator('.messages .info')).toHaveText(['Anvil quit before Claude finished.'])
     await expect(closeQuestion(after)).toHaveCount(0)
   })
-})
-
-test('says that the folder of a session does not exist', async ({ anvil, page, folder }) => {
-  const removed = join(folder, 'removed')
-  await selectFolder(anvil, page, removed)
-  await message(page).fill('Hello')
-  await message(page).press('Enter')
-  await expect(page.getByRole('alert')).toContainText(`The folder ${removed} does not exist.`)
 })

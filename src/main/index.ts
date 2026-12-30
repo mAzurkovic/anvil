@@ -592,7 +592,7 @@ app.whenReady().then(() => {
 
   ipcMain.handle('session.create', (_, workspaceId: string = front.id) => {
     const workspace = workspaces.get(workspaceId)
-    if (!workspace) return
+    if (!workspace || closeQuestion) return
     front = workspace
     const unsent = sessionsOf(front).find(({ state }) => state === 'new')
     front.front = unsent?.id ?? addSession(front.id, front.folder)
@@ -609,7 +609,7 @@ app.whenReady().then(() => {
 
   ipcMain.handle('session.seen', (_, sessionId: string) => {
     const session = sessions.get(sessionId)
-    if (!session) return
+    if (!session || closeQuestion) return
     front = workspaces.get(session.workspaceId)!
     front.front = sessionId
     changed()

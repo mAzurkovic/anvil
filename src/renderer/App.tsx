@@ -592,7 +592,22 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [state])
 
-  if (failed) return <p role="status">Anvil cannot connect to the app process.</p>
+  const closeQuestion = state?.closeQuestion && (
+    <CloseQuestion
+      key={state.closeQuestion.id}
+      {...state.closeQuestion}
+      onAnswer={answerCloseQuestion}
+    />
+  )
+
+  if (failed) {
+    return (
+      <>
+        <p role="status">Anvil cannot connect to the app process.</p>
+        {closeQuestion}
+      </>
+    )
+  }
   if (!state) return <p role="status" />
 
   return (
@@ -641,13 +656,7 @@ export function App() {
       {dialog === 'settings' && (
         <Settings defaults={state.defaults} models={state.models} onClose={closeDialog} />
       )}
-      {state.closeQuestion && (
-        <CloseQuestion
-          key={state.closeQuestion.id}
-          {...state.closeQuestion}
-          onAnswer={answerCloseQuestion}
-        />
-      )}
+      {closeQuestion}
     </main>
   )
 }

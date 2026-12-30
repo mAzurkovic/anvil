@@ -18,7 +18,7 @@ export function CloseQuestion({ title, text, button, onAnswer }: Omit<CloseQuest
       <h2 id="close-question-title">{title}</h2>
       <p id="close-question-text">{text}</p>
       <form method="dialog" className="approval-buttons">
-        <button autoFocus>Cancel</button>
+        <button>Cancel</button>
         <button value="confirm" className="allow">{button}</button>
       </form>
     </dialog>
