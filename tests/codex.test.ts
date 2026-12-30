@@ -339,6 +339,43 @@ test.describe('with Codex', () => {
     expect(codex.settings.sandboxPolicy).toEqual(readOnly)
   })
 
+  test('a prompt that waits for a refused change keeps the old mode', async ({
+    anvil, page, codex, folder
+  }) => {
+    await begin(anvil, page, codex, folder)
+    codex.answer('Hi')
+    await expect(working(page)).toHaveCount(0)
+    const { promise, reject } = Promise.withResolvers<object>()
+    codex.replies['thread/settings/update'] = () => promise
+    await modeControl(page).selectOption('Accept edits')
+    await send(page, 'Next')
+    await expect(working(page)).toBeVisible()
+    expect(codex.prompts).toEqual(['Hello'])
+    reject(new Error('The sandbox is not allowed'))
+    await expect(alert(page)).toHaveText('The sandbox is not allowed')
+    await expect.poll(() => codex.prompts).toEqual(['Hello', 'Next'])
+    expect(codex.settings.sandboxPolicy).toEqual(readOnly)
+    await expectOptions(page, 'GPT-6.1 Sol, Medium effort', 'Ask')
+  })
+
+  test('shows the old mode when a turn starts before Codex refuses the change', async ({
+    anvil, page, codex, folder
+  }) => {
+    codex.replies['turn/start'] = () => ({ turn: { id: 'turn-1' } })
+    await prepare(anvil, page, folder)
+    await sendToCodex(page, codex, 'Hello')
+    const { promise, reject } = Promise.withResolvers<object>()
+    codex.replies['thread/settings/update'] = () => promise
+    await modeControl(page).selectOption('Accept edits')
+    await expect.poll(() => codex.sent('thread/settings/update')).toHaveLength(2)
+    codex.beginTurn('turn-1')
+    codex.say('Hi')
+    await expect(answers(page)).toHaveText('Hi')
+    reject(new Error('The sandbox is not allowed'))
+    await expect(alert(page)).toHaveText('The sandbox is not allowed')
+    await expectOptions(page, 'GPT-6.1 Sol, Medium effort', 'Ask')
+  })
+
   test('a new model and effort do not change the mode', async ({ anvil, page, codex, folder }) => {
     await begin(anvil, page, codex, folder)
     await selectEffort(page, 'Ultra')
@@ -688,6 +725,39 @@ test.describe('with Codex', () => {
     await expect(answers(page)).toHaveText('Hi')
     expect(codex.sent('thread/start')).toHaveLength(1)
   })
+
+  for (const during of [false, true]) {
+    test(`Stop cancels a prompt that waits for a change ${during ? 'during' : 'between'} turns`, async ({
+      anvil, page, codex, folder
+    }) => {
+      await begin(anvil, page, codex, folder)
+      if (!during) {
+        codex.answer('Hi')
+        await expect(working(page)).toHaveCount(0)
+      }
+      const update = codex.replies['thread/settings/update']
+      const { promise, resolve } = Promise.withResolvers<void>()
+      codex.replies['thread/settings/update'] = async (params) => {
+        await promise
+        return update(params)
+      }
+      await modeControl(page).selectOption('Accept edits')
+      await send(page, 'Delete the old files')
+      await page.getByRole('button', { name: 'Stop' }).click()
+      if (during) {
+        await expect.poll(() => codex.sent('turn/interrupt')).toHaveLength(1)
+        codex.end()
+      }
+      await expect(working(page)).toHaveCount(0)
+      resolve()
+      await expectOptions(page, 'GPT-6.1 Sol, Medium effort', 'Accept edits')
+      await sendToCodex(page, codex, 'Next')
+      expect(codex.prompts).toEqual(['Hello', 'Next'])
+      codex.answer('Done')
+      await expect(answers(page).last()).toHaveText('Done')
+      await expect(working(page)).toHaveCount(0)
+    })
+  }
 
   test('Stop works before the turn has an ID', async ({ anvil, page, codex, folder }) => {
     codex.replies['turn/start'] = () => new Promise(() => {})

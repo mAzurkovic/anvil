@@ -544,6 +544,7 @@ export function start(
   onEvent: (event: CodexEvent) => void
 ) {
   const unanswered = new Map<string, string | null>()
+  const waiting = new Set<string>()
   const endedTurns = new Set<string>()
   const texts = new Map<string, string>()
   const running = new Map<string, ToolItem>()
@@ -834,6 +835,7 @@ export function start(
       })
     } catch (error) {
       mode = before
+      if (opened) onEvent({ type: 'mode', mode })
       throw error
     }
   }
@@ -903,6 +905,7 @@ export function start(
   return {
     async send(uuid: string, text: string, pictures: Uint8Array[]) {
       unanswered.set(uuid, null)
+      waiting.add(uuid)
       const input = [
         ...pictures.map((data) => ({
           type: 'image',
@@ -911,7 +914,7 @@ export function start(
         ...(text.trim() ? [{ type: 'text', text, text_elements: [] }] : [])
       ]
       await lastChange
-      if (opened && !closed) startTurn(uuid, input)
+      if (waiting.delete(uuid) && opened && !closed) startTurn(uuid, input)
     },
     answer(itemId: string, allow: boolean) {
       settle(itemId, allow ? 'allow' : 'deny')
@@ -923,6 +926,9 @@ export function start(
     },
     stop() {
       if (!opened) return close()
+      for (const uuid of waiting) unanswered.delete(uuid)
+      waiting.clear()
+      if (!activeTurn && !unanswered.size) return reportTurnEnd()
       codex.request('turn/interrupt', { threadId, turnId: activeTurn ?? '' }).catch(console.error)
     },
     close: () => close()
