@@ -280,6 +280,30 @@ function SessionRow({ session, current, firstClick, onPoint, focusPrompt }: {
   )
 }
 
+function ColorPicker({ color, onPick }: { color: string; onPick: (color: string) => void }) {
+  const input = useRef<HTMLInputElement>(null)
+  const own = !colors.some(({ value }) => value === color)
+
+  // The change event of React comes for each movement in the picker. This one comes for the final color.
+  useEffect(() => {
+    const { current } = input
+    const pick = () => onPick(current!.value)
+    current!.addEventListener('change', pick)
+    return () => current!.removeEventListener('change', pick)
+  }, [onPick])
+
+  return (
+    <label className={own ? 'picker own' : 'picker'} style={own ? { background: color } : undefined}>
+      <input key={color} ref={input} type="color" aria-label="Other color" title="Other color" defaultValue={color} />
+      {!own && (
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+          <path d="M9 4.5L11.5 7M10.2 5.8L4.5 11.5 3 13l1.5-.3L10.9 6.4M8.2 3.8l4 4M10 4.6l1.2-1.4a1.3 1.3 0 0 1 1.8 1.8L11.5 6.2" />
+        </svg>
+      )}
+    </label>
+  )
+}
+
 function WorkspaceGroup({ workspace, isFirst, isLast, sessions, front, firstClick, onPoint, focusPrompt }: {
   workspace: Workspace
   isFirst: boolean
@@ -328,7 +352,7 @@ function WorkspaceGroup({ workspace, isFirst, isLast, sessions, front, firstClic
   // The keys operate only while the menu is open.
   function onKeyDown(event: KeyboardEvent) {
     if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return
-    if (!menu.current?.matches(':popover-open')) return
+    if (!menu.current?.matches(':popover-open') || event.target instanceof HTMLInputElement) return
     const key = event.key.length === 1 ? event.key.toUpperCase() : event.key
     const button = [...menu.current.querySelectorAll<HTMLButtonElement>('[aria-keyshortcuts]')].find(
       ({ ariaKeyShortcuts }) => ariaKeyShortcuts === key
@@ -413,6 +437,7 @@ function WorkspaceGroup({ workspace, isFirst, isLast, sessions, front, firstClic
                 onClick={() => window.anvil.setWorkspaceColor(id, value)}
               />
             ))}
+            <ColorPicker color={color} onPick={(value) => window.anvil.setWorkspaceColor(id, value)} />
           </div>
           <hr />
           {item('Move up', 'U', () => move(-1), isFirst)}

@@ -699,6 +699,34 @@ li.usage-line > :last-child {
   border-radius: 50%;
 }
 
+.picker {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+
+.picker input {
+  position: absolute;
+  inset: -3px;
+  width: auto;
+  height: auto;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.picker:hover {
+  color: #2b2e34;
+}
+
+.picker:has(:focus-visible) {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.picker.own,
 .menu .colors [aria-pressed='true'] {
   box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #2b2e34;
 }

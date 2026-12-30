@@ -537,6 +537,28 @@ test.describe('color', () => {
     expect(claude.promptsBeforeStop).toEqual([])
   })
 
+  test('can be one that the user picks, and stays after a reload', async ({ page }) => {
+    const picker = page.getByLabel('Other color')
+    const open = () => page.getByRole('button', { name: 'Options for New workspace' }).click()
+    await open()
+    await expect(picker).toHaveValue('#00e0b8')
+    await picker.fill('#ff8800')
+    await expect.poll(() => colors(page)).toEqual(['rgb(255, 136, 0)'])
+    await expect(page.locator('.picker')).toHaveCSS('box-shadow', /rgb\(43, 46, 52\)/)
+    await expect(swatches(page).and(page.locator('[aria-pressed="true"]'))).toHaveCount(0)
+    await picker.focus()
+    await page.keyboard.press('Backspace')
+    await expect(names(page)).toHaveText(['New workspace'])
+    await page.reload()
+    await expect.poll(() => colors(page)).toEqual(['rgb(255, 136, 0)'])
+    await open()
+    await expect(picker).toHaveValue('#ff8800')
+    await swatch(page, 'Pink').click()
+    await expect.poll(() => colors(page)).toEqual([pink])
+    await picker.fill('#123456')
+    await expect.poll(() => colors(page)).toEqual(['rgb(18, 52, 86)'])
+  })
+
   test('counts for the color of the next workspace', async ({ anvil, page, claude, folder }) => {
     await startConversation(anvil, page, claude, folder)
     await page.getByRole('button', { name: `Options for ${basename(folder)}`, exact: true }).click()
