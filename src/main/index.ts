@@ -225,6 +225,7 @@ function openSavedData() {
     const saved = storage.load()
     Object.assign(defaults, saved.defaults)
     for (const { inFront, ...workspace } of saved.workspaces) {
+      workspace.color = colors.find(({ old }) => old === workspace.color)?.value ?? workspace.color
       workspaces.set(workspace.id, workspace)
       if (inFront) front = workspace
     }
@@ -570,6 +571,17 @@ app.whenReady().then(() => {
     const name = patch.name?.trim()
     if (name && name !== nameOf(workspace)) workspace.name = name
     if (patch.color) workspace.color = patch.color
+    changed()
+  })
+
+  ipcMain.handle('workspace.move', (_, workspaceId: string, step: -1 | 1) => {
+    const order = [...workspaces.values()]
+    const from = order.findIndex(({ id }) => id === workspaceId)
+    const to = from + step
+    if (from < 0 || !order[to]) return
+    ;[order[from], order[to]] = [order[to], order[from]]
+    workspaces.clear()
+    for (const workspace of order) workspaces.set(workspace.id, workspace)
     changed()
   })
 

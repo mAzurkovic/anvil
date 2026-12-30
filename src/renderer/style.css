@@ -282,9 +282,9 @@ main {
 .color {
   flex: none;
   position: absolute;
-  left: 0;
-  width: 3px;
-  height: 16px;
+  left: -7px;
+  width: 4px;
+  height: 22px;
   border-radius: 2px;
 }
 
@@ -642,17 +642,61 @@ li.usage-line > :last-child {
   text-align: right;
 }
 
+.workspace-menu {
+  width: 190px;
+  padding: 6px;
+  border-radius: 12px;
+}
+
+.workspace-menu > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #2b2e34;
+}
+
+.workspace-menu > button:disabled {
+  background: transparent;
+  color: #a3abb3;
+}
+
+.shortcut {
+  color: #6b7480;
+  font-size: 12px;
+}
+
+:disabled > .shortcut,
+.danger > .shortcut {
+  color: inherit;
+}
+
+.workspace-menu > .danger {
+  color: #c9251a;
+}
+
+.workspace-menu > .danger:hover,
+.workspace-menu > .danger:focus-visible {
+  background: #fdeae8;
+  color: #b42318;
+}
+
+.workspace-menu hr {
+  margin: 6px 10px;
+  border: 0;
+  border-top: 1px solid #e3e6e9;
+}
+
 .colors {
   display: flex;
   justify-content: space-between;
-  padding: 7px 10px;
+  padding: 5px 10px;
 }
 
 .menu .colors button {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   padding: 0;
-  border-radius: 5px;
+  border-radius: 50%;
 }
 
 .menu .colors [aria-pressed='true'] {

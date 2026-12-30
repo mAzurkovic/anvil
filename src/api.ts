@@ -146,6 +146,7 @@ interface AnvilApi {
   createWorkspace(): Promise<void>
   renameWorkspace(workspaceId: string, name: string): Promise<void>
   setWorkspaceColor(workspaceId: string, color: string): Promise<void>
+  moveWorkspace(workspaceId: string, step: -1 | 1): Promise<void>
   closeWorkspace(workspaceId: string): Promise<void>
   createSession(workspaceId?: string): Promise<void>
   renameSession(sessionId: string, title: string): Promise<void>
