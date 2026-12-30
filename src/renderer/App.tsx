@@ -237,6 +237,7 @@ function PromptBox({ session, models, sent, promptRef }: {
   const recalled = useRef(0)
   const [draft, setDraft] = useState(emptyDraft)
   const [adding, setAdding] = useState(0)
+  const lastAddition = useRef(Promise.resolve())
   const { question } = session
   const { pictures } = question ?? draft
   const empty = text.trim() === '' && !pictures.length
@@ -253,9 +254,11 @@ function PromptBox({ session, models, sent, promptRef }: {
 
   async function add(files: File[]) {
     if (question !== null) return
+    const run = async () => setDraft(await addPictures(files))
     setAdding((count) => count + 1)
+    lastAddition.current = lastAddition.current.then(run, run)
     try {
-      setDraft(await addPictures(files))
+      await lastAddition.current
     } finally {
       setAdding((count) => count - 1)
     }

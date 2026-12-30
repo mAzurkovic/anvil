@@ -176,6 +176,30 @@ test('adds only pictures in the limits, and says why until the next change', asy
   await expect(problem(page)).toHaveText(tooMany)
 })
 
+test('keeps the order of a slow and a quick picture', async ({ anvil, page, claude, folder }) => {
+  await startConversation(anvil, page, claude, folder)
+  await Promise.all([
+    give(page, 'paste', [picture('large.png', 4_900_000)]),
+    give(page, 'paste', [{ name: 'small.gif', data: starts.gif }])
+  ])
+  await expect(unsent(page)).toHaveCount(2)
+  await sendPrompt(page, claude, 'Look')
+  expect(claude.prompts.at(-1)!.text).toMatchObject([
+    { source: { media_type: 'image/png' } },
+    { source: { media_type: 'image/gif' } },
+    { text: 'Look' }
+  ])
+})
+
+test('says why it refused a file that came after a slow picture', async ({ page }) => {
+  await Promise.all([
+    give(page, 'paste', [picture('large.png', 4_900_000)]),
+    give(page, 'paste', [{ name: 'notes.txt', data: Buffer.from('text') }])
+  ])
+  await expect(unsent(page)).toHaveCount(1)
+  await expect(problem(page)).toHaveText('Anvil can add only PNG, JPEG, GIF and WebP pictures.')
+})
+
 test('does nothing with a file that the user drops outside the prompt box', async ({ page }) => {
   await give(page, 'drop', [picture()], '', 'h1')
   expect(await wasHandled(page)).toBe(false)
