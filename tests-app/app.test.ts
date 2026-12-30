@@ -4,7 +4,16 @@ import { access, chmod, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFi
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
-import { expect, isRunning, selectFolder, sendPrompt, startConversation, test as base } from '../tests/anvil'
+import {
+  confirmClose,
+  expect,
+  isRunning,
+  quitForShutdown,
+  selectFolder,
+  sendPrompt,
+  startConversation,
+  test as base
+} from '../tests/anvil'
 
 const run = promisify(execFile)
 const app = resolve(__dirname, '../dist/Anvil.app')
@@ -67,7 +76,7 @@ const test = base.extend<
     await anvil.firstWindow()
     const pid = await anvil.evaluate(() => process.pid)
     await use(anvil)
-    await anvil.close()
+    if (isRunning(pid)) await quitForShutdown(anvil)
     await expect.poll(() => isRunning(pid)).toBe(false)
   }
 })
@@ -150,6 +159,7 @@ test.describe('while the shell is slow', () => {
     await typeAndSend(page, 'First')
     await expect(page.getByRole('status')).toHaveText('Working')
     await page.locator('.tabs').getByRole('button', { name: 'Close First' }).click()
+    await confirmClose(page)
     await expect(page.getByRole('status')).toHaveCount(0)
     await typeAndSend(page, 'Second')
     await writeFile(join(home, 'ready'), '')

@@ -613,6 +613,64 @@ test.describe('formatted text', () => {
   })
 })
 
+test.describe('web links in a prompt', () => {
+  const link = 'https://example.com/artifact/JSyPsNUpWJ8XKghfgMfn2n'
+  const colored = (page: Page) => page.locator('.link-colors span')
+
+  test('are blue in the prompt box, and open in the browser from the sent message', async ({ anvil, page, claude, folder }) => {
+    const opened = await recordOpenedLinks(anvil)
+    await startConversation(anvil, page, claude, folder)
+    claude.answer('Hi')
+    await message(page).focus()
+    await page.keyboard.insertText(`test link: ${link}`)
+    await expect(colored(page)).toHaveText([link])
+    await expect(colored(page)).toHaveCSS('color', 'rgb(37, 99, 235)')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => claude.prompts.at(-1)!.text).toBe(`test link: ${link}`)
+    await expect(colored(page)).toHaveCount(0)
+    const sent = page.locator('.prompt').last().getByRole('link')
+    await expect(sent).toHaveText(link)
+    await expect(sent).toHaveCSS('color', 'rgb(37, 99, 235)')
+    // The link stays on the line of the text before it.
+    expect(await page.locator('.prompt').last().evaluate((prompt: HTMLElement) => prompt.innerText)).toBe(`test link: ${link}`)
+    const heights = await page.locator('.prompt').evaluateAll((prompts) => prompts.map((prompt) => prompt.clientHeight))
+    expect(heights[1]).toBe(heights[0])
+    await sent.click()
+    await expect.poll(opened).toEqual([link])
+  })
+
+  test('end before punctuation, and are not found in code', async ({ anvil, page, claude }) => {
+    const text = '(see https://a.example/b_(c)), [x](http://b.example/?q=1&r=2) https://c.example/x_. file:///etc/hosts https://'
+    const links = ['https://a.example/b_(c)', 'http://b.example/?q=1&r=2', 'https://c.example/x_']
+    await message(page).fill(text)
+    await expect(colored(page)).toHaveText(links)
+    await startConversation(anvil, page, claude, '/', `${text}\n\`\`\`\nhttps://d.example\n\`\`\``)
+    await expect(page.locator('.prompt pre')).toHaveText('https://d.example')
+    await expect(page.locator('.prompt').getByRole('link')).toHaveText(links)
+  })
+
+  test('have their color at the same place as the text, also in a long text', async ({ page }) => {
+    await message(page).focus()
+    await page.keyboard.insertText(`${`Some words before ${link}/${'long'.repeat(40)} and after.\n`.repeat(4)}\n`)
+    await page.keyboard.type('End')
+    const [text, colors] = await Promise.all(
+      [message(page), page.locator('.link-colors')].map((part) =>
+        part.evaluate((element) => {
+          const { x, y, width, height } = element.getBoundingClientRect()
+          return { x, y, width, height, content: element.scrollHeight }
+        })
+      )
+    )
+    expect(colors).toEqual(text)
+    // The end of the text, with the cursor, is in view.
+    const view = await page.locator('.parts').evaluate((parts) => [
+      parts.scrollTop > 0,
+      parts.scrollHeight - parts.scrollTop - parts.clientHeight < 2
+    ])
+    expect(view).toEqual([true, true])
+  })
+})
+
 test('opens web links in the browser and never in the window', async ({ anvil, page, claude, folder }) => {
   const opened = await recordOpenedLinks(anvil)
   await startConversation(anvil, page, claude, folder)
@@ -803,7 +861,7 @@ test.describe('failure', () => {
     await expect(page.getByRole('button', { name: '/no-such-folder' })).toBeVisible()
     await message(page).fill('Hello')
     await message(page).press('Enter')
-    await expect(page.getByRole('alert')).toContainText('/no-such-folder')
+    await expect(page.getByRole('alert')).toContainText('The folder /no-such-folder does not exist.')
     await expect(working(page)).toHaveCount(0)
   })
 })

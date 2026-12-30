@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import {
+  confirmClose,
   expect,
   FakeUsage,
   sendPrompt,
@@ -213,6 +214,7 @@ test.describe('updates', () => {
     await startNext(page, claudes, 'Second')
     usage.reply = usage.withLimits({ five_hour: limit(20) })
     await page.keyboard.press('Meta+w')
+    await confirmClose(page)
     await expect(page.locator('.tab-title')).toHaveText(['Hello'])
     await expectRing(page, 20)
   })

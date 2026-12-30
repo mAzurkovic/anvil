@@ -13,6 +13,8 @@ const api: AnvilApi = {
   renameSession: (sessionId, title) => ipcRenderer.invoke('session.update', sessionId, { title }),
   showSession: (sessionId) => ipcRenderer.invoke('session.seen', sessionId),
   closeSession: (sessionId) => ipcRenderer.invoke('session.close', sessionId),
+  answerCloseQuestion: (id, confirmed) =>
+    ipcRenderer.invoke('closeQuestion.answer', id, confirmed),
   selectFolder: (sessionId) => ipcRenderer.invoke('folder.select', sessionId),
   setOptions: (sessionId, patch) => ipcRenderer.invoke('session.setOptions', sessionId, patch),
   setDefaults: (patch) => ipcRenderer.invoke('settings.update', patch),

@@ -48,7 +48,8 @@ test('shows the first screen after the state event arrives', async ({ page }) =>
     claudeModel: null,
     usage: expect.any(Object),
     front: expect.any(String),
-    saveError: null
+    saveError: null,
+    closeQuestion: null
   })
 })
 

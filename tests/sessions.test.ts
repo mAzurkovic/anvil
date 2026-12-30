@@ -2,6 +2,8 @@ import type { ElectronApplication, Page } from '@playwright/test'
 import type { MenuItem } from 'electron'
 import {
   chooseInFolderWindow,
+  confirmClose,
+  endTurns,
   expect,
   FakeClaude,
   isRunning,
@@ -278,6 +280,7 @@ test.describe('change of tab', () => {
     await page.keyboard.press('Meta+2')
     await expect(frontTab(page)).toHaveText('Session 2')
     await closeButton(page, 'Hello').click()
+    await confirmClose(page)
     await expect(tabs(page)).toHaveCount(9)
     await page.keyboard.press('Meta+2')
     await expect(frontTab(page)).toHaveText('Session 3')
@@ -286,6 +289,7 @@ test.describe('change of tab', () => {
   test('follows the position of the tab immediately after a tab closes', async ({ page, claudes }) => {
     await startNext(page, claudes, 'Second')
     await startNext(page, claudes, 'Third')
+    await endTurns(page, claudes)
     await page.evaluate(() => {
       const observer = new MutationObserver(() => {
         if (document.querySelectorAll('.tab-name').length !== 2) return
@@ -360,9 +364,11 @@ test.describe('close', () => {
     second.askToRun('a', 'Bash', { command: 'ls' })
     await expect(page.locator('.approval')).toHaveCount(1)
     await closeButton(page, 'Second').click()
+    await confirmClose(page)
     await expect(titles(page)).toHaveText(['Hello', 'Third'])
     await expect(frontTab(page)).toHaveText('Third')
     await closeButton(page, 'Hello').click()
+    await confirmClose(page)
     await expect(titles(page)).toHaveText(['Third'])
     await expect.poll(() => isRunning(second.starts[0].pid)).toBe(false)
     await expect.poll(() => isRunning(claude.starts[0].pid)).toBe(false)
@@ -378,9 +384,11 @@ test.describe('close', () => {
     await startNext(page, claudes, 'Third')
     await tabs(page).nth(1).click()
     await closeButton(page, 'Second').click()
+    await confirmClose(page)
     await expect(frontTab(page)).toHaveText('Third')
     await expect(message(page)).toBeFocused()
     await page.keyboard.press('Meta+w')
+    await confirmClose(page)
     await expect(titles(page)).toHaveText(['Hello'])
     await expect(frontTab(page)).toHaveText('Hello')
     await expect(message(page)).toBeFocused()
@@ -389,6 +397,7 @@ test.describe('close', () => {
   test('replaces the last tab with an empty session in the same folder', async ({ page, claude, folder }) => {
     await message(page).fill('Unsent')
     await page.keyboard.press('Meta+w')
+    await confirmClose(page)
     await expect(titles(page)).toHaveText(['New session'])
     await expect(page.getByRole('heading')).toHaveText('What should we work on?')
     await expect(page.getByRole('button', { name: folder })).toBeVisible()
@@ -401,6 +410,7 @@ test.describe('close', () => {
   test('closes one tab for a double click and leaves the focus in the prompt box', async ({ page, claudes }) => {
     await startNext(page, claudes, 'Second')
     await startNext(page, claudes, 'Third')
+    await endTurns(page, claudes)
     await tabs(page).first().click()
     const { x, y } = (await closeButton(page, 'Hello').boundingBox())!
     await page.mouse.move(x + 5, y + 5)
@@ -419,6 +429,7 @@ test.describe('close', () => {
   test('keeps the front tab when the second click of a double click hits the name of a wider tab', async ({ page, claudes }) => {
     await startNext(page, claudes, 'Second session with longer name')
     await startNext(page, claudes, 'Third')
+    await endTurns(page, claudes)
     const { x, y } = (await closeButton(page, 'Hello').boundingBox())!
     await page.mouse.move(x + 5, y + 5)
     await page.mouse.down()
@@ -433,6 +444,7 @@ test.describe('close', () => {
 
   test('closes the tab that Command and a number selected immediately before Command-W', async ({ page, claudes }) => {
     await startNext(page, claudes, 'Second')
+    await endTurns(page, claudes)
     await tabs(page).first().click()
     await expect(frontTab(page)).toHaveText('Hello')
     await page.evaluate(() => {
@@ -457,6 +469,7 @@ test.describe('close', () => {
   test('closes one tab while Command-W is held down, and keeps the window open', async ({ anvil, page, claudes }) => {
     await startNext(page, claudes, 'Second')
     await startNext(page, claudes, 'Third')
+    await endTurns(page, claudes)
     await page.keyboard.down('Meta')
     await page.keyboard.down('w')
     await expect(titles(page)).toHaveText(['Hello', 'Second'])

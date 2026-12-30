@@ -10,6 +10,7 @@ import {
   modelControl,
   modelMenu,
   offeredModels,
+  quitForShutdown,
   selectEffort,
   selectFolder,
   selectModel,
@@ -166,7 +167,7 @@ test('each session keeps its own options after a restart', async ({
   await expectOptions(page, 'Opus 5.6, Default effort', 'Ask')
   await page.keyboard.press('Meta+t')
   await expectOptions(page, 'Default model, Default effort', 'Default')
-  await anvil.close()
+  await quitForShutdown(anvil)
 
   anvil = await launch()
   page = await anvil.firstWindow()
@@ -198,7 +199,7 @@ test('a model typed in the chat after a selection stays after a restart', async 
   await sendPrompt(page, claude, '/model opus')
   claude.begin('claude-opus-5-6')
   await expectOptions(page, 'Opus 5.6, Default effort', 'Ask')
-  await anvil.close()
+  await quitForShutdown(anvil)
 
   anvil = await launch()
   page = await anvil.firstWindow()
@@ -212,7 +213,7 @@ test('a session saved before the options shows default until the next prompt', a
 }) => {
   let anvil = await launch()
   await startConversation(anvil, await anvil.firstWindow(), claude, folder)
-  await anvil.close()
+  await quitForShutdown(anvil)
   const database = new DatabaseSync(join(dataFolder, 'anvil-dev.db'))
   for (const column of ['model', 'effort', 'mode', 'reportedModel', 'reportedMode']) {
     database.exec(`ALTER TABLE session DROP COLUMN ${column}`)

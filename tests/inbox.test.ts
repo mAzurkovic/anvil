@@ -1,6 +1,15 @@
 import type { Page } from '@playwright/test'
 import { basename, join } from 'node:path'
-import { expect, FakeClaude, startConversation, startIn, startNext, test } from './anvil'
+import {
+  confirmClose,
+  expect,
+  FakeClaude,
+  quitForShutdown,
+  startConversation,
+  startIn,
+  startNext,
+  test
+} from './anvil'
 
 const inbox = (page: Page) => page.getByRole('list', { name: 'Inbox' })
 const entries = (page: Page) => inbox(page).getByRole('button')
@@ -132,6 +141,10 @@ test.describe('sessions in two workspaces', () => {
   })
 
   test('do not open with the second click of a double click on "Close" in a menu', async ({ page }) => {
+    fourth.end()
+    third.end()
+    await expectInbox(page, ['Ready | Third | api'])
+    await workspaces(page).getByText('Third').click()
     await workspaces(page).getByText('Hello').click()
     await expect(front(page)).toHaveText('Hello')
     second.answer('Hi')
@@ -199,9 +212,11 @@ test.describe('sessions in two workspaces', () => {
       'Needs your answer | Login bug | Billing'
     ])
     await workspaces(page).getByRole('button', { name: 'Close Login bug' }).click()
+    await confirmClose(page)
     await expect(entries(page)).toHaveCount(2)
     await page.getByRole('button', { name: `Options for ${home}` }).click()
     await page.locator('.menu:popover-open').getByRole('button', { name: 'Close' }).click()
+    await confirmClose(page)
     await expectInbox(page, [])
   })
 
@@ -209,7 +224,7 @@ test.describe('sessions in two workspaces', () => {
     claude.answer('Hi')
     askToRun(third)
     await expect(entries(page)).toHaveCount(2)
-    await anvil.close()
+    await quitForShutdown(anvil)
     await expectInbox(await (await launch()).firstWindow(), [
       `Ready | Hello | ${home}`,
       `Ready | Second | ${home}`,

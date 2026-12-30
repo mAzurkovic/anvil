@@ -2,7 +2,17 @@ import type { Page } from '@playwright/test'
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { expect, selectFolder, sendPrompt, startConversation, startNext, test, type FakeClaude } from './anvil'
+import {
+  confirmClose,
+  expect,
+  quitForShutdown,
+  selectFolder,
+  sendPrompt,
+  startConversation,
+  startNext,
+  test,
+  type FakeClaude
+} from './anvil'
 
 const visible = (page: Page, selector: string) => page.locator(selector).filter({ visible: true })
 const message = (page: Page) => page.getByRole('textbox', { name: 'Message' }).filter({ visible: true })
@@ -93,7 +103,7 @@ test('sends pasted and dropped pictures of each type with the text, and keeps th
   expect(image!.y + image!.height).toBeLessThan(bubble!.y + bubble!.height - 20)
   claude.answer('Because')
   await expect(visible(page, '.answer')).toHaveText('Because')
-  await anvil.close()
+  await quitForShutdown(anvil)
   const after = await (await launch()).firstWindow()
   await expect(sent(after)).toHaveCount(4)
   await expect.poll(() => loadedCount(after)).toBe(1)
@@ -297,6 +307,7 @@ test('deletes the pictures of a closed session from all files', async ({ anvil, 
   expect(await isSaved()).toBe(true)
   await startNext(page, claudes, 'Second')
   await page.locator('.tabs').getByRole('button', { name: 'Close Hello' }).click()
+  await confirmClose(page)
   await expect(page.locator('.tab-title')).toHaveText(['Second'])
   expect(await isSaved()).toBe(false)
 })
@@ -311,7 +322,7 @@ test('sends and shows a picture that it cannot save, and saves it when Anvil qui
   expect(claude.prompts.at(-1)!.text).toEqual([contentOf('png'), { type: 'text', text: 'Look' }])
   await expect.poll(() => loadedCount(page)).toBe(1)
   other.close()
-  await anvil.close()
+  await quitForShutdown(anvil)
   const after = await (await launch()).firstWindow()
   await expect.poll(() => loadedCount(after)).toBe(1)
 })
