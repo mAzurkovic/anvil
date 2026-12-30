@@ -643,7 +643,7 @@ li.usage-line > :last-child {
 }
 
 .workspace-menu {
-  width: 190px;
+  width: 204px;
   padding: 6px;
   border-radius: 12px;
 }
@@ -699,34 +699,91 @@ li.usage-line > :last-child {
   border-radius: 50%;
 }
 
-.picker {
-  position: relative;
+.menu .colors .pick-color {
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  border-radius: 5px;
+}
+
+.color-picker {
+  position-area: bottom span-right;
+  position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  box-sizing: border-box;
+  width: 220px;
+  margin: 8px 0;
+  padding: 10px;
+  border: 1px solid #d5d9dd;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(22 25 29 / 12%);
+}
+
+.shades {
+  position: relative;
+  height: 130px;
+  border-radius: 8px;
+  background-image: linear-gradient(transparent, #000), linear-gradient(90deg, #fff, transparent);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.shades span,
+.color-picker [type='range']::-webkit-slider-thumb {
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 2.5px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(22 25 29 / 30%), 0 1px 4px rgb(22 25 29 / 30%);
+}
+
+.shades span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.sidebar .color-picker [type='range'] {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin: 14px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  appearance: none;
+  background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+}
+
+.color-picker [type='range']::-webkit-slider-thumb {
+  appearance: none;
+}
+
+.color-code {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.color-code span {
+  flex: none;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
 }
 
-.picker input {
-  position: absolute;
-  inset: -3px;
-  width: auto;
-  height: auto;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.picker:hover {
+.sidebar .color-code input {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 30px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid #d5d9dd;
+  border-radius: 8px;
   color: #2b2e34;
+  font: 13px 'IBM Plex Mono', monospace;
 }
 
-.picker:has(:focus-visible) {
-  outline: 2px solid #2563eb;
-  outline-offset: 2px;
-}
-
-.picker.own,
 .menu .colors [aria-pressed='true'] {
   box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #2b2e34;
 }
