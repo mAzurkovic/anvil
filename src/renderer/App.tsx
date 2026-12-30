@@ -756,7 +756,7 @@ export function App() {
       </div>
       {dialog === 'search' && <Search state={state} onClose={closeDialog} />}
       {dialog === 'settings' && (
-        <Settings defaults={state.defaults} models={state.models} onClose={closeDialog} />
+        <Settings defaults={state.defaults} claudeModel={state.claudeModel} models={state.models} onClose={closeDialog} />
       )}
     </main>
   )

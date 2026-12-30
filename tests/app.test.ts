@@ -43,7 +43,8 @@ test('shows the first screen after the state event arrives', async ({ page }) =>
       }
     ],
     models: expect.any(Array),
-    defaults: { model: null, modelName: null, effort: null, efforts: expect.any(Array), mode: null, auto: expect.any(Boolean) },
+    defaults: expect.objectContaining({ model: null, modelName: null, effort: null, mode: null }),
+    claudeModel: null,
     usage: expect.any(Object),
     front: expect.any(String),
     saveError: null

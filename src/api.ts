@@ -71,6 +71,8 @@ interface Options {
 }
 
 interface ShownOptions extends Options {
+  // What Claude Code uses without a selection. Undefined while it loads, null if Claude Code does not say it.
+  claude?: Options | null
   modelName: string | null
   efforts: string[] | null
   auto: boolean
@@ -113,6 +115,8 @@ interface StateEvent {
   sessions: Session[]
   models: Model[]
   defaults: ShownOptions
+  // The model that Claude Code uses without a selection.
+  claudeModel: string | null
   usage: Usage
   front: string
   saveError: string | null

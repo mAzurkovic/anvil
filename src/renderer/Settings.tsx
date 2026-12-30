@@ -1,13 +1,15 @@
 import { useLayoutEffect, useRef, type MouseEvent } from 'react'
-import { EffortSelect, ModeSelect } from './Options'
+import { EffortSelect, levelName, ModeSelect, modeName } from './Options'
 
-export function Settings({ defaults, models, onClose }: {
+export function Settings({ defaults, claudeModel, models, onClose }: {
   defaults: ShownOptions
+  claudeModel: string | null
   models: Model[]
   onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const { model, modelName, effort, efforts } = defaults
+  const { claude, model, modelName, effort, efforts } = defaults
+  const fromClaude = (name?: string | null) => (name ? `${name} (from Claude Code)` : 'Default')
   const listed = model === null || models.some(({ value }) => value === model)
 
   useLayoutEffect(() => dialog.current!.showModal(), [])
@@ -30,7 +32,7 @@ export function Settings({ defaults, models, onClose }: {
               value={model ?? ''}
               onChange={({ target }) => window.anvil.setDefaults({ model: target.value || null })}
             >
-              <option value="">Default</option>
+              <option value="">{fromClaude(claudeModel)}</option>
               {models.map(({ value, name }) => <option key={value} value={value}>{name}</option>)}
               {!listed && <option value={model}>{modelName}</option>}
             </select>
@@ -38,12 +40,22 @@ export function Settings({ defaults, models, onClose }: {
           {efforts && (
             <label>
               Effort
-              <EffortSelect effort={effort} efforts={efforts} onChange={window.anvil.setDefaults} />
+              <EffortSelect
+                effort={effort}
+                efforts={efforts}
+                unselected={fromClaude(claude?.effort && levelName(claude.effort))}
+                onChange={window.anvil.setDefaults}
+              />
             </label>
           )}
           <label>
             Permission mode
-            <ModeSelect options={defaults} isNew onChange={window.anvil.setDefaults} />
+            <ModeSelect
+              options={defaults}
+              isNew
+              unselected={fromClaude(claude?.mode && modeName(claude.mode))}
+              onChange={window.anvil.setDefaults}
+            />
           </label>
         </fieldset>
       </div>

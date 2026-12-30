@@ -50,8 +50,10 @@ const newNotice = 'A new conversation started.'
 
 const getState = (page: Page) =>
   page.evaluate(async () => {
-    const { usage, ...saved } = await window.anvil.getState()
-    return saved
+    const { usage, defaults, sessions, ...saved } = await window.anvil.getState()
+    // Anvil asks Claude Code for its own settings again after a restart.
+    for (const options of [defaults, ...sessions.map(({ options }) => options)]) delete options.claude
+    return { ...saved, defaults, sessions }
   })
 
 async function getChats(page: Page) {
