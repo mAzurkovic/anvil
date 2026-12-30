@@ -847,3 +847,12 @@ test('stops Claude when the window closes during a turn', async ({ anvil, page, 
   expect(await exited).toBe(0)
   await expect.poll(() => isRunning(pid)).toBe(false)
 })
+
+test('an answer is as wide as the prompt box', async ({ anvil, page, claude }) => {
+  await startConversation(anvil, page, claude, '/')
+  claude.answer('long text '.repeat(60))
+  const box = (selector: string) => page.locator(selector).boundingBox()
+  await expect(page.locator('.answer')).toBeVisible()
+  const [answer, prompt] = [(await box('.answer'))!, (await box('.prompt-box'))!]
+  expect([answer.x, answer.width]).toEqual([prompt.x, prompt.width])
+})
