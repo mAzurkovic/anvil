@@ -9,13 +9,21 @@ if (process.argv.includes('--no-session-persistence')) {
   const model = models.find(({ value }) => value === chosen)?.resolvedModel ?? chosen
   const applied = settings && { model, effort: settings.efforts[model] ?? null }
   const effective = { permissions: { defaultMode: settings?.mode } }
+  const commands = [
+    { name: 'compact', description: 'Free up context', argumentHint: '<instructions>', aliases: ['shorten'] },
+    { name: 'my-ship', description: 'Check, then ship', argumentHint: '' },
+    { name: 'ship', description: `Ship ${process.cwd()}`, argumentHint: '' }
+  ]
+  const files = ['src/', 'src/login.ts', 'src/logout.ts', 'my notes.md']
   for await (const line of createInterface({ input: process.stdin })) {
     const { type, request_id, request } = JSON.parse(line)
     if (type !== 'control_request') throw new Error(`Anvil sent ${type} without a session`)
     const reply =
       request.subtype === 'get_usage'
         ? await (await fetch(`http://127.0.0.1:${process.env.FAKE_USAGE_PORT}`)).json()
-        : { subtype: 'success', response: { commands: [], models, ...(applied && { applied, effective }) } }
+        : request.subtype === 'file_suggestions'
+          ? { subtype: 'success', response: { suggestions: files.filter((path) => path.includes(request.query)).map((path) => ({ path })) } }
+        : { subtype: 'success', response: { commands, models, ...(applied && { applied, effective }) } }
     const response = { ...reply, request_id }
     process.stdout.write(JSON.stringify({ type: 'control_response', response }) + '\n')
   }

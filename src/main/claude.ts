@@ -44,15 +44,11 @@ const responses: Record<'allow' | 'deny' | 'closed', PermissionResult> = {
   closed: { behavior: 'deny', message: 'The request closed before the user answered.' }
 }
 
-async function ask<T>(
-  cwd: string,
-  terminal: Promise<Terminal> | undefined,
-  request: (messages: Query) => Promise<T>,
-  model?: string
-) {
+// A Claude Code without a conversation. It only answers questions of Anvil.
+export async function openHelper(cwd: string, terminal?: Promise<Terminal>, model?: string) {
   const found = await terminal
   if (found && !found.claude) throw new Error('Anvil cannot find Claude Code.')
-  const messages = query({
+  return query({
     prompt: new PassThrough({ objectMode: true }),
     options: {
       cwd,
@@ -65,6 +61,15 @@ async function ask<T>(
       pathToClaudeCodeExecutable: found ? found.claude : process.env.ANVIL_CLAUDE_PATH
     }
   })
+}
+
+async function ask<T>(
+  cwd: string,
+  terminal: Promise<Terminal> | undefined,
+  request: (messages: Query) => Promise<T>,
+  model?: string
+) {
+  const messages = await openHelper(cwd, terminal, model)
   const timer = setTimeout(() => messages.close(), REPLY_TIMEOUT_MS)
   try {
     return await request(messages)
@@ -259,6 +264,10 @@ export function start(
       message.prevent_continuation
     ) {
       showNotice(message.content)
+    } else if (message.type === 'system' && message.subtype === 'local_command_output') {
+      show({ id: randomUUID(), kind: 'text', text: message.content })
+    } else if (message.type === 'conversation_reset') {
+      show({ id: randomUUID(), kind: 'info', text: 'A new conversation started.' })
     } else if (message.type === 'stream_event') {
       const { event } = message
       if (event.type === 'content_block_start' && event.content_block.type === 'text') {

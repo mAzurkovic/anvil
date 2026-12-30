@@ -21,6 +21,7 @@ const api: AnvilApi = {
   updateUsage: () => ipcRenderer.invoke('usage.update'),
   loadItems: (sessionId) => ipcRenderer.invoke('session.load', sessionId),
   readFile: (sessionId, itemId) => ipcRenderer.invoke('file.read', sessionId, itemId),
+  complete: (sessionId, word) => ipcRenderer.invoke('session.complete', sessionId, word),
   isOnDisk: (file) => webUtils.getPathForFile(file) !== '',
   addPicture: (data) => ipcRenderer.invoke('picture.add', data),
   send: (sessionId, text, pictures) =>
