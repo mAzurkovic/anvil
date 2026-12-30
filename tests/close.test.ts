@@ -203,6 +203,9 @@ test('scrolls to the title of the question when the session name is very long', 
 
 test('closes a session without a question while Anvil asks for a new conversation', async ({ anvil, page, claude, folder, launch }) => {
   await startConversation(anvil, page, claude, folder)
+  // Anvil can continue the conversation only after it knows the ID.
+  claude.answer('Hi')
+  await expect(page.locator('.answer')).toHaveText('Hi')
   await quitForShutdown(anvil)
   const after = await (await launch()).firstWindow()
   await sendPrompt(after, claude, 'Next')
