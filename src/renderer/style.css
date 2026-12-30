@@ -389,8 +389,6 @@ dialog::backdrop {
 
 .close-question h2 {
   margin: 0 0 6px;
-  font-size: 16px;
-  font-weight: 500;
 }
 
 .close-question p {
@@ -490,6 +488,9 @@ dialog::backdrop {
 
 .settings h2 {
   margin: 0 0 14px;
+}
+
+:is(.settings, .close-question) h2 {
   font-size: 14px;
   font-weight: 500;
 }

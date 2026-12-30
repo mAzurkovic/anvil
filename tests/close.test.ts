@@ -172,6 +172,21 @@ test.describe('close of a session that works', () => {
   })
 })
 
+test('has the text sizes of Settings', async ({ anvil, page, claude, folder }) => {
+  const sizes = (selector: string) =>
+    page.locator(selector).first().evaluate((element) => {
+      const { fontSize, fontWeight } = getComputedStyle(element)
+      return [fontSize, fontWeight]
+    })
+  await startConversation(anvil, page, claude, folder)
+  await page.keyboard.press('Meta+,')
+  const settings = [await sizes('.settings h2'), await sizes('.settings label')]
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.keyboard.press('Meta+w')
+  expect([await sizes('.close-question h2'), await sizes('.close-question p')]).toEqual(settings)
+})
+
 test('scrolls to the title of the question when the session name is very long', async ({ anvil, page, claude, folder }) => {
   await selectFolder(anvil, page, folder)
   await sendPrompt(page, claude, 'a'.repeat(3000))
