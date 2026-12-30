@@ -2,10 +2,12 @@ import type { ModelInfo } from '@anthropic-ai/claude-agent-sdk'
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, shell } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { homedir, userInfo } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { colors } from '../colors'
+import { fileTools, pictureType } from '../files'
 import { loadModels, loadUsage, start, type AgentEvent } from './claude'
+import { readContent } from './files'
 import { openStorage, optionNames, type SavedSession, type SavedWorkspace } from './storage'
 import { readTerminal } from './terminal'
 
@@ -35,6 +37,7 @@ interface OpenSession extends Omit<Session, 'options'>, SavedSession {
 const defaultTitle = 'New session'
 const workspaces = new Map<string, SavedWorkspace>()
 const sessions = new Map<string, OpenSession>()
+const unsavedPictures = new Map<string, Uint8Array<ArrayBuffer>>()
 let front: SavedWorkspace
 let saveError: string | null = null
 let models: ModelInfo[] = []
@@ -234,7 +237,13 @@ app.whenReady().then(() => {
   if (!app.isPackaged) app.dock?.setIcon(join(__dirname, '../../resources/icon.png'))
 
   protocol.handle('anvil', (request) => {
-    const file = join(__dirname, '../renderer', new URL(request.url).pathname)
+    const { host, pathname } = new URL(request.url)
+    if (host === 'picture') {
+      const data = loadPicture(pathname.slice(1))
+      if (!data) return new Response(null, { status: 404 })
+      return new Response(data, { headers: { 'content-type': pictureType(data)! } })
+    }
+    const file = join(__dirname, '../renderer', pathname)
     return net.fetch(pathToFileURL(file).href)
   })
 
@@ -302,6 +311,9 @@ app.whenReady().then(() => {
         [...items.values()].map((item) => ({ sessionId: id, item }))
       )
       save(() => storage.saveState(workspaces.values(), sessions.values(), front, defaults, items))
+      for (const { sessionId, item } of items) {
+        if (item.kind === 'user') savePictures(sessionId, item.pictures)
+      }
     }
     storage.close()
   })
@@ -351,6 +363,21 @@ app.whenReady().then(() => {
     emit({ type: 'item', sessionId: session.id, item })
   }
 
+  function loadPicture(id: string) {
+    return unsavedPictures.get(id) ?? storage!.loadPicture(id)
+  }
+
+  function savePictures(sessionId: string, ids: string[] = []) {
+    for (const id of ids) {
+      const data = unsavedPictures.get(id)
+      if (!data) continue
+      save(() => {
+        storage!.savePicture(sessionId, id, data)
+        unsavedPictures.delete(id)
+      })
+    }
+  }
+
   function closeWorkspace(workspace: SavedWorkspace) {
     const closed = sessionsOf(workspace)
     const { folder } = sessions.get(workspace.front)!
@@ -372,7 +399,10 @@ app.whenReady().then(() => {
 
   function askForNewConversation(session: OpenSession, promptIds: string[]) {
     const prompts = promptIds.map((id) => session.items.get(id) as TextItem)
-    session.question = prompts.map(({ text }) => text).join('\n\n')
+    session.question = {
+      text: prompts.flatMap(({ text }) => (text.trim() ? text : [])).join('\n\n'),
+      pictures: prompts.flatMap(({ pictures = [] }) => pictures)
+    }
     removeItems(session, promptIds)
   }
 
@@ -544,11 +574,27 @@ app.whenReady().then(() => {
     ...(sessions.get(sessionId)?.items.values() ?? [])
   ])
 
-  function send(sessionId: string, text: string) {
+  ipcMain.handle('file.read', (_, sessionId: string, itemId: string) => {
     const session = sessions.get(sessionId)
-    if (!session?.folder || session.question !== null || !text.trim()) return
+    const item = session?.items.get(itemId)
+    if (!session?.folder || item?.kind !== 'tool') return
+    if (item.summary && fileTools.includes(item.name)) {
+      return readContent(resolve(session.folder, item.summary))
+    }
+  })
+
+  ipcMain.handle('picture.add', (_, data: Uint8Array<ArrayBuffer>) => {
+    const id = randomUUID()
+    unsavedPictures.set(id, data)
+    return id
+  })
+
+  function send(sessionId: string, { text, pictures }: Prompt) {
+    const session = sessions.get(sessionId)
+    if (!session?.folder || session.question !== null) return
+    if (!text.trim() && !pictures.length) return
     if (session.state === 'new' && session.title === defaultTitle) {
-      session.title = text.trim().split(/\s+/).slice(0, 5).join(' ')
+      session.title = text.trim().split(/\s+/).slice(0, 5).join(' ') || 'Picture'
     }
     if (session.state === 'new' && lacksEffort(session)) session.effort = null
     workspaces.get(session.workspaceId)!.folder ??= session.folder
@@ -556,13 +602,15 @@ app.whenReady().then(() => {
     session.suggestion = null
     session.updatedAt = Date.now()
     const id = randomUUID()
-    setItem(session, { id, kind: 'user', text })
+    const pictureData = pictures.flatMap((picture) => loadPicture(picture) ?? [])
+    savePictures(sessionId, pictures)
+    setItem(session, { id, kind: 'user', text, pictures })
     changed()
     session.agent ??= start(
       { folder: session.folder, resumeId: session.resumeId, options: session, terminal },
       (event) => onAgentEvent(session, event)
     )
-    session.agent.send(id, text)
+    session.agent.send(id, text, pictureData)
   }
 
   ipcMain.handle('session.removeNotice', (_, sessionId: string, itemId: string) => {
@@ -570,17 +618,19 @@ app.whenReady().then(() => {
     if (session?.items.get(itemId)?.kind === 'notice') removeItems(session, [itemId])
   })
 
-  ipcMain.handle('session.send', (_, sessionId: string, text: string) => send(sessionId, text))
+  ipcMain.handle('session.send', (_, sessionId: string, text: string, pictures: string[] = []) =>
+    send(sessionId, { text, pictures })
+  )
 
   ipcMain.handle('session.answerQuestion', (_, sessionId: string, start: boolean) => {
     const session = sessions.get(sessionId)
     if (!session || session.question === null) return
-    const text = session.question
+    const prompt = session.question
     session.question = null
     if (!start) return changed()
     session.resumeId = null
     setItem(session, { id: randomUUID(), kind: 'info', text: 'A new conversation started.' })
-    send(sessionId, text)
+    send(sessionId, prompt)
   })
 
   ipcMain.handle('session.answer', (_, sessionId: string, itemId: string, allow: boolean) =>

@@ -11,6 +11,7 @@ import {
 } from '@anthropic-ai/claude-agent-sdk'
 import { randomUUID, type UUID } from 'node:crypto'
 import { PassThrough } from 'node:stream'
+import { pictureType } from '../files'
 import { completeAction, startAction } from './actions'
 import { createApproval } from './approvals'
 import type { Terminal } from './terminal'
@@ -302,12 +303,23 @@ export function start(
   run()
 
   return {
-    send(uuid: UUID, text: string) {
+    send(uuid: UUID, text: string, pictures: Uint8Array[]) {
       unanswered.add(uuid)
+      const content = [
+        ...pictures.map((data) => ({
+          type: 'image',
+          source: {
+            type: 'base64',
+            media_type: pictureType(data),
+            data: Buffer.from(data).toString('base64')
+          }
+        })),
+        ...(text.trim() ? [{ type: 'text', text }] : [])
+      ]
       prompts.write({
         type: 'user',
         uuid,
-        message: { role: 'user', content: text },
+        message: { role: 'user', content: pictures.length ? content : text },
         parent_tool_use_id: null
       })
     },

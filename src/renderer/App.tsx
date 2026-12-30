@@ -6,15 +6,20 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
+  type ClipboardEvent,
+  type DragEvent,
   type KeyboardEvent,
   type MouseEvent,
   type RefObject
 } from 'react'
 import { Action } from './Action'
 import { Approval } from './Approval'
+import { FilePanel, PanelSize, type OpenFile } from './FilePanel'
 import { Markdown } from './Markdown'
 import { Options } from './Options'
-import { Resizer, useSidebarWidth } from './Resizer'
+import { addPictures, emptyDraft, Pictures } from './Pictures'
+import { Resizer, usePanelWidth, useSidebarWidth } from './Resizer'
 import { Search } from './Search'
 import { Settings } from './Settings'
 import { isRenaming, Sidebar } from './Sidebar'
@@ -56,6 +61,16 @@ async function connect() {
   }
 }
 
+function useWindowWidth() {
+  return useSyncExternalStore(
+    (onChange) => {
+      window.addEventListener('resize', onChange)
+      return () => window.removeEventListener('resize', onChange)
+    },
+    () => window.innerWidth
+  )
+}
+
 function mergeItems(older: Item[], newer: Item[]) {
   return [...new Map([...older, ...newer].map((item) => [item.id, item])).values()]
 }
@@ -95,7 +110,14 @@ function groupTitle(actions: ToolItem[]) {
 }
 
 function Message({ sessionId, item }: { sessionId: string; item: TextItem }) {
-  if (item.kind === 'user') return <div className="prompt">{item.text}</div>
+  if (item.kind === 'user') {
+    return (
+      <div className="prompt">
+        {item.pictures?.length ? <Pictures ids={item.pictures} /> : null}
+        {item.text}
+      </div>
+    )
+  }
   if (item.kind === 'notice') {
     return (
       <div className="notice" role="alert">
@@ -108,10 +130,11 @@ function Message({ sessionId, item }: { sessionId: string; item: TextItem }) {
   return <div className="answer"><Markdown text={item.text} /></div>
 }
 
-function Chat({ sessionId, items, working }: {
+function Chat({ sessionId, items, working, onOpenFile }: {
   sessionId: string
   items: Item[]
   working: boolean
+  onOpenFile: (item: ToolItem) => void
 }) {
   const chat = useRef<HTMLDivElement>(null)
   const following = useRef(true)
@@ -145,6 +168,7 @@ function Chat({ sessionId, items, working }: {
         open={openActions.has(item.id)}
         grouped={grouped}
         onToggle={toggleAction}
+        onOpenFile={onOpenFile}
       />
     ))
     if (!grouped) return actions
@@ -211,16 +235,50 @@ function PromptBox({ session, models, sent, promptRef }: {
 }) {
   const [text, setText] = useState('')
   const recalled = useRef(0)
-  const empty = text.trim() === ''
+  const [draft, setDraft] = useState(emptyDraft)
+  const [adding, setAdding] = useState(0)
   const { question } = session
+  const { pictures } = question ?? draft
+  const empty = text.trim() === '' && !pictures.length
   const suggestion = question === null && text === '' ? session.suggestion : null
-  const canSend = session.folder !== null && question === null && !empty
+  const canSend = session.folder !== null && question === null && !empty && !adding
   const canStop = ['working', 'needs'].includes(session.state) && question === null && empty
 
   function send() {
     if (!canSend) return
-    window.anvil.send(session.id, text)
+    window.anvil.send(session.id, text, pictures)
     setText('')
+    setDraft(emptyDraft)
+  }
+
+  async function add(files: File[]) {
+    if (question !== null) return
+    setAdding((count) => count + 1)
+    try {
+      setDraft(await addPictures(files))
+    } finally {
+      setAdding((count) => count - 1)
+    }
+  }
+
+  function removePicture(id: string) {
+    setDraft({ pictures: pictures.filter((picture) => picture !== id), problems: [] })
+    promptRef?.current?.focus()
+  }
+
+  function onPaste(event: ClipboardEvent) {
+    const files = [...event.clipboardData.files]
+    const copiedInFinder = files.some((file) => window.anvil.isOnDisk(file))
+    if (!files.length || (event.clipboardData.getData('text/plain') && !copiedInFinder)) return
+    event.preventDefault()
+    add(files)
+  }
+
+  function onDrop(event: DragEvent) {
+    const files = [...event.dataTransfer.files]
+    if (!files.length) return
+    event.preventDefault()
+    add(files)
   }
 
   function recall(step: number, { selectionStart, selectionEnd }: HTMLTextAreaElement) {
@@ -250,7 +308,10 @@ function PromptBox({ session, models, sent, promptRef }: {
 
   function answer(event: MouseEvent, start: boolean) {
     if (event.detail > 1) return
-    if (!start) setText(empty ? question! : `${question}\n\n${text}`)
+    if (!start) {
+      setText([question!.text, text].filter((part) => part.trim()).join('\n\n'))
+      setDraft({ ...draft, pictures: [...question!.pictures, ...draft.pictures] })
+    }
     window.anvil.answerQuestion(session.id, start)
     promptRef?.current?.focus()
   }
@@ -269,7 +330,17 @@ function PromptBox({ session, models, sent, promptRef }: {
           </div>
         </section>
       )}
-      <div className="prompt-box">
+      <div
+        className="prompt-box"
+        onPaste={onPaste}
+        onDragOver={(event) => {
+          if (event.dataTransfer.types.includes('Files')) event.preventDefault()
+        }}
+        onDrop={onDrop}
+      >
+        {pictures.length > 0 && (
+          <Pictures ids={pictures} onRemove={question === null ? removePicture : undefined} />
+        )}
         <div className="prompt-text">
           <textarea
             ref={promptRef}
@@ -279,7 +350,7 @@ function PromptBox({ session, models, sent, promptRef }: {
             placeholder={
               suggestion ?? (session.state === 'new' ? 'Describe a task or ask a question' : 'Reply')
             }
-            value={question ?? text}
+            value={question?.text ?? text}
             readOnly={question !== null}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={onKeyDown}
@@ -318,6 +389,9 @@ function PromptBox({ session, models, sent, promptRef }: {
           </svg>
         </button>
       </div>
+      {draft.problems.length > 0 && (
+        <div className="picture-problems" role="alert">{draft.problems.join('\n')}</div>
+      )}
       <div className="below-prompt">
         {session.state === 'new' ? (
           <button
@@ -356,22 +430,46 @@ const SessionView = memo(function SessionView({
 }) {
   const shown = useRef(front)
   if (front || pointed) shown.current = true
+  const [file, setFile] = useState<OpenFile | null>(null)
+  const openFile = useCallback((item: ToolItem) => setFile({ item, view: 'File' }), [])
+
+  function closeFile() {
+    setFile(null)
+    frontPrompt.current?.focus()
+  }
 
   return (
-    <div className={session.state === 'new' ? 'session first-screen' : 'session'} hidden={!front}>
-      {session.state === 'new' ? (
-        <h1>What should we work on?</h1>
-      ) : (
-        shown.current && (
-          <Chat sessionId={session.id} items={items} working={session.state === 'working'} />
-        )
+    <div className="session" hidden={!front}>
+      <div className={session.state === 'new' ? 'conversation first-screen' : 'conversation'}>
+        {session.state === 'new' ? (
+          <h1>What should we work on?</h1>
+        ) : (
+          shown.current && (
+            <Chat
+              sessionId={session.id}
+              items={items}
+              working={session.state === 'working'}
+              onOpenFile={openFile}
+            />
+          )
+        )}
+        <PromptBox
+          session={session}
+          models={models}
+          sent={items.flatMap((item) => (item.kind === 'user' ? item.text : []))}
+          promptRef={front ? frontPrompt : undefined}
+        />
+      </div>
+      {file && (
+        <FilePanel
+          sessionId={session.id}
+          items={items}
+          file={file}
+          front={front}
+          onShow={setFile}
+          onClose={closeFile}
+        />
       )}
-      <PromptBox
-        session={session}
-        models={models}
-        sent={items.flatMap((item) => (item.kind === 'user' ? item.text : []))}
-        promptRef={front ? frontPrompt : undefined}
-      />
     </div>
   )
 })
@@ -379,7 +477,8 @@ const SessionView = memo(function SessionView({
 export function App() {
   const [failed, setFailed] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(true)
-  const [sidebarWidth, resizeSidebar] = useSidebarWidth()
+  const sidebarSize = useSidebarWidth()
+  const panelSize = usePanelWidth(useWindowWidth() - (sidebarOpen ? sidebarSize.width : 0))
   const [dialog, setDialog] = useState<'search' | 'settings' | null>(null)
   const [pointedId, setPointedId] = useState<string>()
   const [state, setState] = useState<StateEvent>()
@@ -494,14 +593,14 @@ export function App() {
       <Sidebar
         state={state}
         open={sidebarOpen}
-        width={sidebarWidth}
+        width={sidebarSize.width}
         onHide={toggleSidebar}
         onSearch={() => setDialog('search')}
         onSettings={() => setDialog('settings')}
         onPoint={(id) => startTransition(() => setPointedId(id))}
         focusPrompt={focusPrompt}
       />
-      {sidebarOpen && <Resizer width={sidebarWidth} onResize={resizeSidebar} />}
+      {sidebarOpen && <Resizer label="Sidebar width" size={sidebarSize} />}
       <div className="workspace">
         <Tabs
           sessions={frontSessions(state)}
@@ -511,17 +610,19 @@ export function App() {
           onClick={focusPrompt}
         />
         <div className="sessions">
-          {state.sessions.map((session) => (
-            <SessionView
-              key={session.id}
-              session={session}
-              models={state.models}
-              items={items.get(session.id) ?? noItems}
-              front={session.id === state.front}
-              pointed={session.id === pointedId}
-              frontPrompt={frontPrompt}
-            />
-          ))}
+          <PanelSize value={panelSize}>
+            {state.sessions.map((session) => (
+              <SessionView
+                key={session.id}
+                session={session}
+                models={state.models}
+                items={items.get(session.id) ?? noItems}
+                front={session.id === state.front}
+                pointed={session.id === pointedId}
+                frontPrompt={frontPrompt}
+              />
+            ))}
+          </PanelSize>
         </div>
       </div>
       {dialog === 'search' && <Search state={state} onClose={closeDialog} />}

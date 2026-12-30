@@ -1,4 +1,5 @@
 import { memo, useLayoutEffect, useRef, useState } from 'react'
+import { fileTools } from '../files'
 
 const lineClasses: Record<string, string> = { '+': 'added', '-': 'removed' }
 
@@ -47,11 +48,12 @@ function Command({ text, full, onMeasure }: {
   )
 }
 
-export const Action = memo(function Action({ item, open, grouped, onToggle }: {
+export const Action = memo(function Action({ item, open, grouped, onToggle, onOpenFile }: {
   item: ToolItem
   open: boolean
   grouped: boolean
   onToggle: (id: string, grouped: boolean) => void
+  onOpenFile: (item: ToolItem) => void
 }) {
   const [shortened, setShortened] = useState(false)
   const changes = item.changes?.length ? <ChangeBox changes={item.changes} /> : null
@@ -65,7 +67,24 @@ export const Action = memo(function Action({ item, open, grouped, onToggle }: {
       {item.name === 'Bash' ? (
         <Command text={item.summary} full={open && canOpen} onMeasure={setShortened} />
       ) : (
-        item.summary && <span className="action-summary">{item.summary}</span>
+        item.summary && (
+          <span className="action-summary">
+            {fileTools.includes(item.name) ? (
+              <button
+                type="button"
+                className="file-name"
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onOpenFile(item)
+                }}
+              >
+                {item.summary}
+              </button>
+            ) : (
+              item.summary
+            )}
+          </span>
+        )
       )}
       <span className="action-result">{result(item)}</span>
     </>

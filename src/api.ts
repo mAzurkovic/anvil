@@ -2,6 +2,7 @@ interface TextItem {
   id: string
   kind: 'user' | 'text' | 'notice' | 'info'
   text: string
+  pictures?: string[]
 }
 
 interface ToolItem {
@@ -30,6 +31,17 @@ type Item = TextItem | ToolItem | ApprovalItem
 
 interface Change {
   lines: string[]
+}
+
+interface FileContent {
+  text?: string
+  picture?: string
+  problem?: string
+}
+
+interface Prompt {
+  text: string
+  pictures: string[]
 }
 
 interface Workspace {
@@ -64,7 +76,7 @@ interface Session {
   state: 'new' | 'working' | 'needs' | 'ready'
   unread: boolean
   updatedAt: number | null
-  question: string | null
+  question: Prompt | null
   suggestion: string | null
   options: ShownOptions
 }
@@ -132,7 +144,10 @@ interface AnvilApi {
   setDefaults(patch: Partial<Options>): Promise<void>
   updateUsage(): Promise<void>
   loadItems(sessionId: string): Promise<Item[]>
-  send(sessionId: string, text: string): Promise<void>
+  readFile(sessionId: string, itemId: string): Promise<FileContent | undefined>
+  isOnDisk(file: File): boolean
+  addPicture(data: Uint8Array): Promise<string>
+  send(sessionId: string, text: string, pictures?: string[]): Promise<void>
   answer(sessionId: string, itemId: string, allow: boolean): Promise<void>
   answerQuestion(sessionId: string, start: boolean): Promise<void>
   stop(sessionId: string): Promise<void>

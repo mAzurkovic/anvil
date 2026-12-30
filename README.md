@@ -35,6 +35,8 @@
 | **Usage:** see how much of your Claude plan is used, and when each limit resets | ✅ Available |
 | **Workspaces:** group related sessions | 🚧 Planned |
 | **History:** continue your open sessions after a restart | ✅ Available |
+| **File panel:** read a file and its changes next to the chat | ✅ Available |
+| **Pictures:** paste or drag a picture into a prompt | ✅ Available |
 | **Codex:** use a different agent | 🚧 Planned, after the first version |
 
 Anvil is an Agentic Development Environment (ADE): a window around Claude Code. It uses your Claude Code sign-in and settings.

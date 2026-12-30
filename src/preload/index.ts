@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
 const api: AnvilApi = {
   getState: () => ipcRenderer.invoke('state'),
@@ -17,7 +17,11 @@ const api: AnvilApi = {
   setDefaults: (patch) => ipcRenderer.invoke('settings.update', patch),
   updateUsage: () => ipcRenderer.invoke('usage.update'),
   loadItems: (sessionId) => ipcRenderer.invoke('session.load', sessionId),
-  send: (sessionId, text) => ipcRenderer.invoke('session.send', sessionId, text),
+  readFile: (sessionId, itemId) => ipcRenderer.invoke('file.read', sessionId, itemId),
+  isOnDisk: (file) => webUtils.getPathForFile(file) !== '',
+  addPicture: (data) => ipcRenderer.invoke('picture.add', data),
+  send: (sessionId, text, pictures) =>
+    ipcRenderer.invoke('session.send', sessionId, text, pictures),
   answer: (sessionId, itemId, allow) =>
     ipcRenderer.invoke('session.answer', sessionId, itemId, allow),
   answerQuestion: (sessionId, start) =>

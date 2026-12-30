@@ -1,44 +1,62 @@
 import { useState } from 'react'
 
-const MIN_WIDTH = 240
-const MAX_WIDTH = 480
-const DEFAULT_WIDTH = 296
 const STEP = 16
-const SAVED = 'sidebar-width'
+const MIN_PANEL_WIDTH = 320
 
-export function useSidebarWidth() {
-  const [width, setWidth] = useState(() => Number(localStorage.getItem(SAVED)) || DEFAULT_WIDTH)
-
-  function resize(newWidth: number) {
-    const allowed = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(newWidth)))
-    setWidth(allowed)
-    localStorage.setItem(SAVED, String(allowed))
-  }
-
-  return [width, resize] as const
+export interface Size {
+  width: number
+  min: number
+  max: number
+  resize: (width: number) => void
 }
 
-export function Resizer({ width, onResize }: { width: number; onResize: (width: number) => void }) {
+function useSavedWidth(key: string, min: number, max: number, initial: number): Size {
+  const [chosen, setChosen] = useState(() => Number(localStorage.getItem(key)) || null)
+  const allow = (width: number) => Math.round(Math.min(max, Math.max(min, width)))
+
+  function resize(width: number) {
+    setChosen(allow(width))
+    localStorage.setItem(key, String(allow(width)))
+  }
+
+  return { width: allow(chosen ?? initial), min, max, resize }
+}
+
+export function useSidebarWidth() {
+  return useSavedWidth('sidebar-width', 240, 480, 296)
+}
+
+export function usePanelWidth(space: number) {
+  const min = Math.min(MIN_PANEL_WIDTH, space / 2)
+  return useSavedWidth('panel-width', min, space - min, space / 2)
+}
+
+export function Resizer({ label, size: { width, min, max, resize }, fromRight = false }: {
+  label: string
+  size: Size
+  fromRight?: boolean
+}) {
   return (
     <div
       className="resizer"
       role="separator"
-      aria-label="Sidebar width"
+      aria-label={label}
       aria-orientation="vertical"
       aria-valuenow={width}
-      aria-valuemin={MIN_WIDTH}
-      aria-valuemax={MAX_WIDTH}
+      aria-valuemin={min}
+      aria-valuemax={max}
       tabIndex={0}
       onMouseDown={(event) => event.preventDefault()}
       onPointerDown={({ button, currentTarget, pointerId }) => {
         if (button === 0) currentTarget.setPointerCapture(pointerId)
       }}
       onPointerMove={({ clientX, currentTarget, pointerId }) => {
-        if (currentTarget.hasPointerCapture(pointerId)) onResize(clientX)
+        if (!currentTarget.hasPointerCapture(pointerId)) return
+        resize(fromRight ? window.innerWidth - clientX : clientX)
       }}
       onKeyDown={({ key }) => {
-        if (key === 'ArrowLeft') onResize(width - STEP)
-        if (key === 'ArrowRight') onResize(width + STEP)
+        if (key === (fromRight ? 'ArrowRight' : 'ArrowLeft')) resize(width - STEP)
+        if (key === (fromRight ? 'ArrowLeft' : 'ArrowRight')) resize(width + STEP)
       }}
     />
   )
