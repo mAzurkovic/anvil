@@ -1,5 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 
+export const optionNames = ['model', 'effort', 'mode'] as const
+
 export interface SavedWorkspace {
   id: string
   name: string | null
@@ -18,6 +20,7 @@ export interface SavedSession extends Options {
   updatedAt: number | null
   reportedModel: string | null
   reportedMode: string | null
+  chosen: (keyof Options)[]
 }
 
 export interface SavedItem {
@@ -38,10 +41,11 @@ export function openStorage(file: string) {
     CREATE TABLE IF NOT EXISTS item(
       position INTEGER PRIMARY KEY, sessionId, id, data, UNIQUE(sessionId, id)
     );
+    CREATE TABLE IF NOT EXISTS setting(key PRIMARY KEY, value);
   `)
   const hasColumn = database.prepare("SELECT 1 FROM pragma_table_info('session') WHERE name = ?")
   const addedColumns = [
-    'unread', 'updatedAt', 'model', 'effort', 'mode', 'reportedModel', 'reportedMode'
+    'unread', 'updatedAt', 'model', 'effort', 'mode', 'reportedModel', 'reportedMode', 'chosen'
   ]
   for (const column of addedColumns) {
     if (!hasColumn.get(column)) database.exec(`ALTER TABLE session ADD COLUMN ${column}`)
@@ -52,9 +56,10 @@ export function openStorage(file: string) {
   const insertSession = database.prepare(
     `INSERT INTO session(
        id, workspaceId, title, folder, resumeId, unread, updatedAt,
-       model, effort, mode, reportedModel, reportedMode
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       model, effort, mode, reportedModel, reportedMode, chosen
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
+  const upsertSetting = database.prepare('INSERT OR REPLACE INTO setting(key, value) VALUES (?, ?)')
   const upsertItem = database.prepare(
     `INSERT INTO item(sessionId, id, data) VALUES (?, ?, ?)
      ON CONFLICT(sessionId, id) DO UPDATE SET data = excluded.data`
@@ -73,10 +78,16 @@ export function openStorage(file: string) {
     load() {
       return {
         workspaces: read<SavedWorkspace & { inFront: number }>('workspace'),
-        sessions: read<SavedSession>('session').map((session) => ({
+        sessions: read<Omit<SavedSession, 'chosen'> & { chosen: string | null }>('session').map((session) => ({
           ...session,
-          unread: Boolean(session.unread)
+          unread: Boolean(session.unread),
+          chosen: session.chosen
+            ? (JSON.parse(session.chosen) as SavedSession['chosen'])
+            : optionNames.filter((name) => session[name] !== null)
         })),
+        defaults: Object.fromEntries(
+          database.prepare('SELECT key, value FROM setting').all().map(({ key, value }) => [key, value])
+        ) as Partial<Options>,
         items: read<{ sessionId: string; data: string }>('item').map(({ sessionId, data }) => ({
           sessionId,
           item: JSON.parse(data) as Item
@@ -87,6 +98,7 @@ export function openStorage(file: string) {
       workspaces: Iterable<SavedWorkspace>,
       sessions: Iterable<SavedSession>,
       front: SavedWorkspace,
+      defaults: Options,
       items?: SavedItem[]
     ) {
       database.exec('BEGIN IMMEDIATE')
@@ -109,9 +121,11 @@ export function openStorage(file: string) {
             session.effort,
             session.mode,
             session.reportedModel,
-            session.reportedMode
+            session.reportedMode,
+            JSON.stringify(session.chosen)
           )
         }
+        for (const name of optionNames) upsertSetting.run(name, defaults[name])
         if (items) {
           database.exec('DELETE FROM item')
           for (const { sessionId, item } of items) saveItem(sessionId, item)

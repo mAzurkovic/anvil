@@ -1,44 +1,26 @@
 import type { Page } from '@playwright/test'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
-import { expect, offeredModels, selectFolder, sendPrompt, startConversation, startNext, test } from './anvil'
-
-const visible = { visible: true }
-const modeControl = (page: Page) =>
-  page.getByRole('combobox', { name: 'Permission mode' }).filter(visible)
-const modelControl = (page: Page) =>
-  page.getByRole('button', { name: /^Model and effort: / }).filter(visible)
-const modelMenu = (page: Page) => page.getByRole('group', { name: 'Model' })
-const effortControl = (page: Page) => page.getByRole('combobox', { name: 'Effort' })
-const message = (page: Page) => page.getByRole('textbox', { name: 'Message' }).filter(visible)
-
-async function selectModel(page: Page, name: string) {
-  await modelControl(page).click()
-  await modelMenu(page).getByRole('button', { name }).click()
-}
-
-async function selectEffort(page: Page, name: string) {
-  await modelControl(page).click()
-  await effortControl(page).selectOption(name)
-  await page.keyboard.press('Escape')
-  await expect(modelMenu(page)).toHaveCount(0)
-}
-
-async function expectOptions(page: Page, modelAndEffort: string, mode: string) {
-  await expect(modelControl(page)).toHaveAccessibleName(`Model and effort: ${modelAndEffort}`)
-  await expect(modeControl(page).locator('option:checked')).toHaveText(mode)
-}
+import {
+  effortControl,
+  expect,
+  expectOptions,
+  modeControl,
+  modelControl,
+  modelMenu,
+  offeredModels,
+  selectEffort,
+  selectFolder,
+  selectModel,
+  sendPrompt,
+  startConversation,
+  startedWith,
+  startNext,
+  test
+} from './anvil'
 
 const listedModes = (page: Page) => modeControl(page).locator('option:not([hidden])')
-
-function argument(args: string[], name: string) {
-  return args.find((arg) => arg.startsWith(`${name}=`))?.slice(name.length + 1) ??
-    (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
-}
-
-function startedWith(args: string[]) {
-  return ['--model', '--effort', '--permission-mode'].map((name) => argument(args, name))
-}
+const message = (page: Page) => page.getByRole('textbox', { name: 'Message' }).filter({ visible: true })
 
 test('without a selection, Claude Code uses its own settings and Anvil shows what it reports', async ({
   anvil, page, claude, folder

@@ -6,7 +6,7 @@ import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { colors } from '../colors'
 import { loadModels, start, type AgentEvent } from './claude'
-import { openStorage, type SavedSession, type SavedWorkspace } from './storage'
+import { openStorage, optionNames, type SavedSession, type SavedWorkspace } from './storage'
 import { readTerminal } from './terminal'
 
 if (app.isPackaged && !app.requestSingleInstanceLock()) app.exit()
@@ -38,6 +38,9 @@ const sessions = new Map<string, OpenSession>()
 let front: SavedWorkspace
 let saveError: string | null = null
 let models: ModelInfo[] = []
+const defaults: Options = { model: null, effort: null, mode: null }
+
+type ReportedOptions = Options & Partial<Pick<SavedSession, 'reportedModel' | 'reportedMode'>>
 
 function addWorkspace(folder: string | null) {
   const id = randomUUID()
@@ -68,11 +71,10 @@ function addSession(workspaceId: string, folder: string | null) {
     resumeId: null,
     unread: false,
     updatedAt: null,
-    model: null,
-    effort: null,
-    mode: null,
+    ...defaults,
     reportedModel: null,
     reportedMode: null,
+    chosen: [],
     items: new Map(),
     agent: null
   })
@@ -103,7 +105,7 @@ function shortFolder(folder: string | null) {
   return folder && `${folder}/`.startsWith(`${home}/`) ? `~${folder.slice(home.length)}` : folder
 }
 
-function modelOf({ model, reportedModel }: SavedSession) {
+function modelOf({ model, reportedModel }: ReportedOptions) {
   const matches = models.filter(({ value, resolvedModel }) =>
     reportedModel
       ? [value, resolvedModel].includes(reportedModel)
@@ -116,19 +118,34 @@ function modelOf({ model, reportedModel }: SavedSession) {
   )
 }
 
-function listedModel(session: SavedSession) {
-  const info = modelOf(session)
+function listedModel(options: ReportedOptions) {
+  const info = modelOf(options)
   return info?.value === 'default' ? undefined : info
 }
 
-function shownOptions(session: OpenSession): ShownOptions {
-  const { model, effort, mode, reportedModel, reportedMode } = session
-  const info = modelOf(session)
-  const listed = listedModel(session)
+function lacksEffort(options: ReportedOptions) {
+  const info = modelOf(options)
+  const levels: string[] = info?.supportedEffortLevels ?? []
+  return info !== undefined && options.effort !== null && !levels.includes(options.effort)
+}
+
+function applyDefaults() {
+  for (const session of sessions.values()) {
+    if (session.state !== 'new') continue
+    for (const name of optionNames) {
+      if (!session.chosen.includes(name)) session[name] = defaults[name]
+    }
+  }
+}
+
+function shownOptions(options: ReportedOptions): ShownOptions {
+  const { model, effort, mode, reportedModel, reportedMode } = options
+  const info = modelOf(options)
+  const listed = listedModel(options)
   return {
     model: listed?.value ?? model,
     modelName: listed?.displayName ?? reportedModel ?? model,
-    effort,
+    effort: lacksEffort(options) ? null : effort,
     efforts: info ? (info.supportedEffortLevels ?? null) : effort ? [effort] : [],
     mode: reportedMode ?? mode,
     auto: info?.supportsAutoMode ?? false
@@ -159,6 +176,7 @@ function stateEvent(): StateEvent {
     models: models
       .filter(({ value }) => value !== 'default')
       .map(({ value, displayName }) => ({ value, name: displayName })),
+    defaults: { ...shownOptions(defaults), effort: defaults.effort },
     front: front.front,
     saveError
   }
@@ -169,6 +187,7 @@ function openSavedData() {
   try {
     const storage = openStorage(file)
     const saved = storage.load()
+    Object.assign(defaults, saved.defaults)
     for (const { inFront, ...workspace } of saved.workspaces) {
       workspaces.set(workspace.id, workspace)
       if (inFront) front = workspace
@@ -210,7 +229,22 @@ app.whenReady().then(() => {
 
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
-      { role: 'appMenu' },
+      {
+        role: 'appMenu',
+        submenu: [
+          { role: 'about' },
+          { type: 'separator' },
+          { label: 'Settings...', accelerator: 'CommandOrControl+,', click: openSettings },
+          { type: 'separator' },
+          { role: 'services' },
+          { type: 'separator' },
+          { role: 'hide' },
+          { role: 'hideOthers' },
+          { role: 'unhide' },
+          { type: 'separator' },
+          { role: 'quit' }
+        ]
+      },
       { role: 'editMenu' },
       { role: 'viewMenu' },
       { role: 'windowMenu' }
@@ -234,6 +268,12 @@ app.whenReady().then(() => {
     app.focus({ steal: true })
   }
 
+  function openSettings() {
+    const minimized = window.isMinimized()
+    if (minimized) showWindow()
+    emit({ type: 'settings', toggle: !minimized })
+  }
+
   app.on('second-instance', showWindow)
   app.on('activate', showWindow)
 
@@ -250,7 +290,7 @@ app.whenReady().then(() => {
       const items = [...sessions.values()].flatMap(({ id, items }) =>
         [...items.values()].map((item) => ({ sessionId: id, item }))
       )
-      save(() => storage.saveState(workspaces.values(), sessions.values(), front, items))
+      save(() => storage.saveState(workspaces.values(), sessions.values(), front, defaults, items))
     }
     storage.close()
   })
@@ -272,7 +312,7 @@ app.whenReady().then(() => {
 
   function changed() {
     sessions.get(front.front)!.unread = false
-    save(() => storage!.saveState(workspaces.values(), sessions.values(), front))
+    save(() => storage!.saveState(workspaces.values(), sessions.values(), front, defaults))
     emit(stateEvent())
   }
 
@@ -318,6 +358,13 @@ app.whenReady().then(() => {
   }
 
   async function setOptions(session: OpenSession, patch: Partial<Options>) {
+    if (session.state === 'new') {
+      session.chosen = optionNames.filter((name) => name in patch || session.chosen.includes(name))
+      Object.assign(session, patch)
+      if ('model' in patch && lacksEffort(session)) session.effort = null
+      applyDefaults()
+      return changed()
+    }
     try {
       Object.assign(session, patch, await session.agent?.change(patch))
     } catch (error) {
@@ -331,11 +378,7 @@ app.whenReady().then(() => {
   }
 
   async function fitEffort(session: OpenSession) {
-    const info = modelOf(session)
-    const levels: string[] = info?.supportedEffortLevels ?? []
-    if (info && session.effort && !levels.includes(session.effort)) {
-      await setOptions(session, { effort: null })
-    }
+    if (lacksEffort(session)) await setOptions(session, { effort: null })
   }
 
   function reportModel(session: OpenSession, model: string) {
@@ -456,6 +499,13 @@ app.whenReady().then(() => {
     if (session) return setOptions(session, patch)
   })
 
+  ipcMain.handle('settings.update', (_, patch: Partial<Options>) => {
+    Object.assign(defaults, patch)
+    if ('model' in patch && lacksEffort(defaults)) defaults.effort = null
+    applyDefaults()
+    changed()
+  })
+
   ipcMain.handle('session.load', (_, sessionId: string) => [
     ...(sessions.get(sessionId)?.items.values() ?? [])
   ])
@@ -466,6 +516,7 @@ app.whenReady().then(() => {
     if (session.state === 'new' && session.title === defaultTitle) {
       session.title = text.trim().split(/\s+/).slice(0, 5).join(' ')
     }
+    if (session.state === 'new' && lacksEffort(session)) session.effort = null
     workspaces.get(session.workspaceId)!.folder ??= session.folder
     session.state = 'working'
     session.suggestion = null
@@ -516,6 +567,7 @@ app.whenReady().then(() => {
   loadModels(app.getPath('userData'), terminal)
     .then((loaded) => {
       models = loaded
+      applyDefaults()
       emit(stateEvent())
     })
     .catch(console.error)

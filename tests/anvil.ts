@@ -335,3 +335,36 @@ export async function startIn(
   claude.begin()
   return claude
 }
+
+export const modeControl = (page: Page) =>
+  page.locator('.session-options').getByRole('combobox', { name: 'Permission mode' }).filter({ visible: true })
+export const modelControl = (page: Page) =>
+  page.getByRole('button', { name: /^Model and effort: / }).filter({ visible: true })
+export const modelMenu = (page: Page) => page.getByRole('group', { name: 'Model' })
+export const effortControl = (page: Page) => page.getByRole('combobox', { name: 'Effort' })
+
+export async function selectModel(page: Page, name: string) {
+  await modelControl(page).click()
+  await modelMenu(page).getByRole('button', { name }).click()
+}
+
+export async function selectEffort(page: Page, name: string) {
+  await modelControl(page).click()
+  await effortControl(page).selectOption(name)
+  await page.keyboard.press('Escape')
+  await expect(modelMenu(page)).toHaveCount(0)
+}
+
+export async function expectOptions(page: Page, modelAndEffort: string, mode: string) {
+  await expect(modelControl(page)).toHaveAccessibleName(`Model and effort: ${modelAndEffort}`)
+  await expect(modeControl(page).locator('option:checked')).toHaveText(mode)
+}
+
+function argument(args: string[], name: string) {
+  return args.find((arg) => arg.startsWith(`${name}=`))?.slice(name.length + 1) ??
+    (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
+}
+
+export function startedWith(args: string[]) {
+  return ['--model', '--effort', '--permission-mode'].map((name) => argument(args, name))
+}

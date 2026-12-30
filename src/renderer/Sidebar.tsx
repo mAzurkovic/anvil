@@ -26,12 +26,13 @@ export function isRenaming() {
   return document.activeElement?.matches('.sidebar input')
 }
 
-export function Sidebar({ state, open, width, onHide, onSearch, onPoint, focusPrompt }: {
+export function Sidebar({ state, open, width, onHide, onSearch, onSettings, onPoint, focusPrompt }: {
   state: StateEvent
   open: boolean
   width: number
   onHide: () => void
   onSearch: () => void
+  onSettings: () => void
   onPoint: (sessionId: string) => void
   focusPrompt: () => void
 }) {
@@ -114,6 +115,16 @@ export function Sidebar({ state, open, width, onHide, onSearch, onPoint, focusPr
         ))}
       </nav>
       <Inbox state={state} onPoint={onPoint} focusPrompt={focusPrompt} />
+      <div className="settings-row">
+        <button type="button" onClick={onSettings}>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+            <path d="M2 5h6M12 5h2M2 11h2M8 11h6" />
+            <circle cx="10" cy="5" r="2" />
+            <circle cx="6" cy="11" r="2" />
+          </svg>
+          Settings
+        </button>
+      </div>
     </div>
   )
 }
