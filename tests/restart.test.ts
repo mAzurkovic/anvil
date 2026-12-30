@@ -152,10 +152,12 @@ test('keeps each kind of item, closes the outputs and shows the end of the chat'
   claude.completeText('line\n\n'.repeat(80))
   claude.fail('API Error: overloaded')
   await expect(notices(page)).toHaveText('API Error: overloaded')
+  await page.locator('.turn').click()
+  await page.locator('.group').click()
   await page.locator('.action-line').first().click()
   await expect(page.locator('.action-box').filter({ hasText: 'file.txt' })).toBeVisible()
   const before = await getChats(page)
-  expect(new Set(before[0].map(({ kind }) => kind)).size).toBe(5)
+  expect(new Set(before[0].map(({ kind }) => kind)).size).toBe(6)
 
   const { page: after } = await restart()
   await expect(notices(after)).toHaveText('API Error: overloaded')
