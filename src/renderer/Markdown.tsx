@@ -6,7 +6,7 @@ import remarkGfm from 'remark-gfm'
 
 const InsideLink = createContext(false)
 
-function Link({ href, children }: ComponentProps<'a'>) {
+export function Link({ href, children }: ComponentProps<'a'>) {
   if (!href || !/^https?:\/\//i.test(href)) return children
   return (
     <a

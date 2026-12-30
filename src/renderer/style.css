@@ -1456,7 +1456,9 @@ details[open] > summary::before,
   font-size: 15px;
 }
 
-.answer a {
+.answer a,
+.prompt a,
+.link-colors span {
   color: #2563eb;
 }
 
@@ -1626,12 +1628,14 @@ code {
 
 .parts {
   display: grid;
+  height: 3lh;
+  overflow-y: auto;
 }
 
 .with-code {
   gap: 6px;
+  height: auto;
   max-height: 40vh;
-  overflow-y: auto;
 }
 
 .prompt-box textarea {
@@ -1641,13 +1645,27 @@ code {
   resize: none;
   background: transparent;
   font-size: 14px;
-}
-
-.with-code textarea {
   box-sizing: border-box;
   min-width: 0;
   overflow-y: hidden;
   field-sizing: content;
+}
+
+.prompt-box .linked {
+  color: transparent;
+  caret-color: #2b2e34;
+}
+
+/* The lines must break at the same places as in the text field.
+   It is above the field, so a selection does not cover the text. */
+.link-colors {
+  z-index: 1;
+  pointer-events: none;
+  min-width: 0;
+  padding: 0 2px;
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
 }
 
 .prompt-box .code,
