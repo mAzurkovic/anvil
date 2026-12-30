@@ -72,7 +72,7 @@ export class FakeCodex {
     this.sockets.add(socket)
     socket.on('error', () => {})
     socket.on('close', () => this.sockets.delete(socket))
-    createInterface({ input: socket }).on('line', async (line) => {
+    createInterface({ input: socket }).on('error', () => {}).on('line', async (line) => {
       const { pid, args, id, method, params, result, error } = JSON.parse(line)
       if (pid) {
         processId = pid

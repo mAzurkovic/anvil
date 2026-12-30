@@ -57,7 +57,7 @@ export class FakeClaude {
   connect(socket: Socket) {
     this.socket = socket
     socket.on('error', () => {})
-    createInterface({ input: socket }).on('line', (line) => {
+    createInterface({ input: socket }).on('error', () => {}).on('line', (line) => {
       const message = JSON.parse(line)
       if (message.pid) {
         this.starts.push(message)
