@@ -594,7 +594,8 @@ app.whenReady().then(() => {
     if (!session?.folder || session.question !== null) return
     if (!text.trim() && !pictures.length) return
     if (session.state === 'new' && session.title === defaultTitle) {
-      session.title = text.trim().split(/\s+/).slice(0, 5).join(' ') || 'Picture'
+      const words = text.replace(/^`{3,}.*$/gm, '').trim()
+      session.title = words.split(/\s+/).slice(0, 5).join(' ') || 'Picture'
     }
     if (session.state === 'new' && lacksEffort(session)) session.effort = null
     workspaces.get(session.workspaceId)!.folder ??= session.folder

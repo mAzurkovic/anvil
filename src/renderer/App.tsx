@@ -13,12 +13,14 @@ import {
   type MouseEvent,
   type RefObject
 } from 'react'
+import { flushSync } from 'react-dom'
 import { Action } from './Action'
 import { Approval } from './Approval'
 import { FilePanel, PanelSize, type OpenFile } from './FilePanel'
 import { Markdown } from './Markdown'
 import { Options } from './Options'
 import { addPictures, emptyDraft, Pictures } from './Pictures'
+import { PromptText, SentText, toDraft, toText } from './PromptText'
 import { Resizer, usePanelWidth, useSidebarWidth } from './Resizer'
 import { Search } from './Search'
 import { Settings } from './Settings'
@@ -114,7 +116,7 @@ function Message({ sessionId, item }: { sessionId: string; item: TextItem }) {
     return (
       <div className="prompt">
         {item.pictures?.length ? <Pictures ids={item.pictures} /> : null}
-        {item.text}
+        <SentText text={item.text} />
       </div>
     )
   }
@@ -233,7 +235,9 @@ function PromptBox({ session, models, sent, promptRef }: {
   sent: string[]
   promptRef?: RefObject<HTMLTextAreaElement | null>
 }) {
-  const [text, setText] = useState('')
+  const [parts, setParts] = useState(() => toDraft(''))
+  const text = toText(parts)
+  const setText = (text: string) => setParts(toDraft(text))
   const recalled = useRef(0)
   const [draft, setDraft] = useState(emptyDraft)
   const [adding, setAdding] = useState(0)
@@ -241,15 +245,19 @@ function PromptBox({ session, models, sent, promptRef }: {
   const { question } = session
   const { pictures } = question ?? draft
   const empty = text.trim() === '' && !pictures.length
-  const suggestion = question === null && text === '' ? session.suggestion : null
+  const suggestion = question === null && text === '' && parts.length === 1 ? session.suggestion : null
   const canSend = session.folder !== null && question === null && !empty && !adding
   const canStop = ['working', 'needs'].includes(session.state) && question === null && empty
 
   function send() {
     if (!canSend) return
     window.anvil.send(session.id, text, pictures)
-    setText('')
-    setDraft(emptyDraft)
+    flushSync(() => {
+      setText('')
+      setDraft(emptyDraft)
+    })
+    // The field with the focus can be gone.
+    if (parts.length > 1) promptRef?.current?.focus()
   }
 
   async function add(files: File[]) {
@@ -284,12 +292,17 @@ function PromptBox({ session, models, sent, promptRef }: {
     add(files)
   }
 
-  function recall(step: number, { selectionStart, selectionEnd }: HTMLTextAreaElement) {
-    if (text === '') recalled.current = sent.length
-    else if (text !== sent[recalled.current] || selectionStart !== text.length) return false
-    if (selectionStart !== selectionEnd) return false
+  function recall(step: number, field: HTMLTextAreaElement) {
+    const fields = field.parentElement!
+    const atEnd = field === fields.lastElementChild && field.selectionStart === field.value.length
+    if (text === '' && parts.length === 1) recalled.current = sent.length
+    else if (text !== sent[recalled.current] || !atEnd) return false
+    if (field.selectionStart !== field.selectionEnd) return false
     recalled.current = Math.min(Math.max(recalled.current + step, 0), sent.length)
-    setText(sent[recalled.current] ?? '')
+    flushSync(() => setText(sent[recalled.current] ?? ''))
+    const last = fields.lastElementChild as HTMLTextAreaElement
+    last.focus()
+    last.setSelectionRange(last.value.length, last.value.length)
     return true
   }
 
@@ -345,17 +358,15 @@ function PromptBox({ session, models, sent, promptRef }: {
           <Pictures ids={pictures} onRemove={question === null ? removePicture : undefined} />
         )}
         <div className="prompt-text">
-          <textarea
-            ref={promptRef}
-            aria-label="Message"
-            aria-description={suggestion ? 'Press Tab to use the suggestion' : undefined}
-            rows={3}
+          <PromptText
+            parts={question ? toDraft(question.text) : parts}
+            promptRef={promptRef}
+            description={suggestion ? 'Press Tab to use the suggestion' : undefined}
             placeholder={
               suggestion ?? (session.state === 'new' ? 'Describe a task or ask a question' : 'Reply')
             }
-            value={question?.text ?? text}
             readOnly={question !== null}
-            onChange={(event) => setText(event.target.value)}
+            onChange={setParts}
             onKeyDown={onKeyDown}
           />
           {suggestion && (

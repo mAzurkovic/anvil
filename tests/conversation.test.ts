@@ -133,6 +133,103 @@ test.describe('prompt', () => {
   })
 })
 
+test('a first prompt that starts with code names the session after the code', async ({ anvil, page, claude }) => {
+  await startConversation(anvil, page, claude, '/', '```ts\nconst a = 1\n```')
+  await expect(page.locator('.tab-title')).toHaveText('const a = 1')
+})
+
+test.describe('code in a prompt', () => {
+  const code = (page: Page) => page.getByLabel('Code', { exact: true })
+
+  test.beforeEach(async ({ anvil, page, claude, folder }) => {
+    await startConversation(anvil, page, claude, folder)
+    claude.answer('Hi')
+    await expect(working(page)).toHaveCount(0)
+  })
+
+  test('has a box after ``` and Enter, and goes to Claude as Markdown', async ({ page, claude }) => {
+    await message(page).pressSequentially('Why?')
+    await message(page).press('Shift+Enter')
+    await message(page).pressSequentially('```ts')
+    await page.keyboard.press('Enter')
+    await expect(code(page)).toBeFocused()
+    await expect(code(page)).toHaveCSS('font-family', /IBM Plex Mono/)
+    await page.keyboard.insertText('const a = 1\n  b()')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('c()')
+    await expect(code(page)).toHaveValue('const a = 1\n  b()\nc()')
+    await page.keyboard.press('ArrowDown')
+    await expect(message(page).last()).toBeFocused()
+    await page.keyboard.type('Thanks')
+    expect(claude.prompts).toHaveLength(1)
+    await page.keyboard.press('Enter')
+    await expect.poll(() => claude.prompts.at(-1)!.text).toBe('Why?\n```ts\nconst a = 1\n  b()\nc()\n```\nThanks')
+    await expect(code(page)).toHaveCount(0)
+    await expect(message(page)).toHaveValue('')
+    await expect(message(page)).toBeFocused()
+    const sent = page.locator('.prompt').last()
+    await expect(sent.locator('pre')).toHaveText('const a = 1\n  b()\nc()')
+    await expect(sent).not.toContainText('```')
+  })
+
+  test('ends with ``` and Enter, and can have more than one box', async ({ page, claude }) => {
+    await message(page).focus()
+    for (const text of ['one', 'two']) {
+      await page.keyboard.type('```')
+      await page.keyboard.press('Enter')
+      await page.keyboard.type(text)
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('```')
+      await page.keyboard.press('Enter')
+    }
+    await expect(code(page)).toHaveCount(2)
+    await expect(message(page).last()).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect.poll(() => claude.prompts.at(-1)!.text).toBe('```\none\n```\n```\ntwo\n```')
+  })
+
+  test('is sent with Command and Enter from the box, also when it has ``` inside', async ({ page, claude }) => {
+    await message(page).pressSequentially('```')
+    await page.keyboard.press('Enter')
+    await page.keyboard.insertText('a\n```\nb')
+    await page.keyboard.press('Meta+Enter')
+    await expect.poll(() => claude.prompts.at(-1)!.text).toBe('````\na\n```\nb\n````')
+    await expect(page.locator('.prompt').last().locator('pre')).toHaveText('a\n```\nb')
+  })
+
+  test('goes away with Backspace in an empty box, and keeps the text around it', async ({ page }) => {
+    await message(page).fill('Before\n```\nAfter')
+    await message(page).press('ArrowUp')
+    await message(page).press('End')
+    await page.keyboard.press('Enter')
+    await expect(code(page)).toBeFocused()
+    await page.keyboard.type('x')
+    await page.keyboard.press('Backspace')
+    await expect(code(page)).toHaveCount(1)
+    await page.keyboard.press('Backspace')
+    await expect(code(page)).toHaveCount(0)
+    await expect(message(page)).toHaveValue('Before\nAfter')
+    await page.keyboard.type('!')
+    await expect(message(page)).toHaveValue('Before!\nAfter')
+  })
+
+  test('comes back in a box with the up arrow', async ({ page, claude }) => {
+    await sendPrompt(page, claude, 'Look:\n```\nx = 1\n```')
+    claude.answer('Hi')
+    await expect(page.locator('.prompt pre')).toHaveText('x = 1')
+    await message(page).press('ArrowUp')
+    await expect(code(page)).toHaveValue('x = 1')
+    await expect(message(page).last()).toBeFocused()
+    await page.keyboard.press('ArrowUp')
+    await expect(message(page)).toHaveValue('Hello')
+    await page.keyboard.press('ArrowDown')
+    await expect(code(page)).toHaveValue('x = 1')
+    await page.keyboard.press('ArrowDown')
+    await expect(code(page)).toHaveCount(0)
+    await expect(message(page)).toHaveValue('')
+  })
+})
+
 test.describe('sent messages', () => {
   test.beforeEach(async ({ anvil, page, claude, folder }) => {
     await startConversation(anvil, page, claude, folder)

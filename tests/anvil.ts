@@ -337,10 +337,11 @@ export async function startConversation(
   anvil: ElectronApplication,
   page: Page,
   claude: FakeClaude,
-  folder: string
+  folder: string,
+  text = 'Hello'
 ) {
   await selectFolder(anvil, page, folder)
-  await sendPrompt(page, claude, 'Hello')
+  await sendPrompt(page, claude, text)
   claude.begin()
 }
 
