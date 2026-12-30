@@ -250,7 +250,9 @@ test('starts at half of the space, and keeps the chat and the panel in view', as
   await expect.poll(space).toBeLessThan(450)
   await expect.poll(async () => (await widthOf('.chat')) / (await space())).toBeCloseTo(0.5, 1)
   await expect(panel(page)).toBeInViewport({ ratio: 1 })
-  expect((await page.locator('.chat').boundingBox())!.height).toBeGreaterThan(400)
+  const heightOf = async (selector: string) => (await page.locator(selector).boundingBox())!.height
+  // The prompt box and its options take the rest. This works for each height of the window.
+  expect((await heightOf('.sessions')) - (await heightOf('.chat'))).toBeLessThan(400)
   const options = (await page.locator('.session-options').boundingBox())!
   expect(options.x + options.width).toBeLessThanOrEqual((await panel(page).boundingBox())!.x)
 })
