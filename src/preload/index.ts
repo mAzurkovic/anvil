@@ -21,6 +21,8 @@ const api: AnvilApi = {
   answerQuestion: (sessionId, start) =>
     ipcRenderer.invoke('session.answerQuestion', sessionId, start),
   stop: (sessionId) => ipcRenderer.invoke('session.stop', sessionId),
+  removeNotice: (sessionId, itemId) =>
+    ipcRenderer.invoke('session.removeNotice', sessionId, itemId),
   onEvent: (listener) => {
     ipcRenderer.on('event', (_, event) => listener(event))
   }

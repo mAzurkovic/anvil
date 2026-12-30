@@ -17,7 +17,7 @@ import { Options } from './Options'
 import { Resizer, useSidebarWidth } from './Resizer'
 import { Search } from './Search'
 import { isRenaming, Sidebar } from './Sidebar'
-import { Tabs } from './Tabs'
+import { CloseButton, Tabs } from './Tabs'
 
 const REPLY_TIMEOUT_MS = 5000
 const END_TOLERANCE_PX = 2
@@ -93,9 +93,16 @@ function groupTitle(actions: ToolItem[]) {
   return title[0].toUpperCase() + title.slice(1)
 }
 
-function Message({ item }: { item: TextItem }) {
+function Message({ sessionId, item }: { sessionId: string; item: TextItem }) {
   if (item.kind === 'user') return <div className="prompt">{item.text}</div>
-  if (item.kind === 'notice') return <div className="notice" role="alert">{item.text}</div>
+  if (item.kind === 'notice') {
+    return (
+      <div className="notice" role="alert">
+        <span>{item.text}</span>
+        <CloseButton label="Dismiss" onClick={() => window.anvil.removeNotice(sessionId, item.id)} />
+      </div>
+    )
+  }
   if (item.kind === 'info') return <div className="info">{item.text}</div>
   return <div className="answer"><Markdown text={item.text} /></div>
 }
@@ -128,7 +135,7 @@ function Chat({ sessionId, items, working }: {
   }
 
   function renderRow(row: TextItem | ToolItem[]) {
-    if (!Array.isArray(row)) return <Message key={row.id} item={row} />
+    if (!Array.isArray(row)) return <Message key={row.id} sessionId={sessionId} item={row} />
     const grouped = row.length > 1
     const actions = row.map((item) => (
       <Action

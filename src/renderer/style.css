@@ -580,6 +580,7 @@ kbd {
 }
 
 .tabs svg,
+.notice svg,
 .sidebar svg {
   fill: none;
   stroke: currentColor;
@@ -644,8 +645,7 @@ h1 {
 }
 
 .prompt,
-.answer,
-.notice {
+.answer {
   font-size: 15px;
 }
 
@@ -660,11 +660,36 @@ h1 {
 }
 
 .notice {
-  padding: 10px 14px;
-  border: 1px solid #b42318;
-  border-radius: 10px;
+  padding: 6px 12px;
+  border: 1px solid #f3cfca;
+  border-radius: 8px;
+  background: #fef4f3;
   color: #b42318;
+  font-size: 14px;
   white-space: pre-wrap;
+}
+
+.messages .notice {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.notice > span {
+  min-width: 0;
+}
+
+.notice > .close {
+  width: 22px;
+  height: 22px;
+  margin-right: -5px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.notice > .close:hover {
+  background: rgb(180 35 24 / 10%);
 }
 
 .info {

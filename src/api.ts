@@ -109,6 +109,7 @@ interface AnvilApi {
   answer(sessionId: string, itemId: string, allow: boolean): Promise<void>
   answerQuestion(sessionId: string, start: boolean): Promise<void>
   stop(sessionId: string): Promise<void>
+  removeNotice(sessionId: string, itemId: string): Promise<void>
   onEvent(listener: (event: AnvilEvent) => void): void
 }
 

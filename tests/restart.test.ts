@@ -163,6 +163,24 @@ test('keeps each kind of item, closes the outputs and shows the end of the chat'
   expect(await visible(after, '.chat').evaluate((chat) => chat.scrollTop)).toBeGreaterThan(0)
 })
 
+test('removes only the error that the user dismisses, also after a restart', async ({ anvil, page, claude, folder, restart }) => {
+  await answerFirst(anvil, page, claude, folder)
+  for (const error of ['You have reached your usage limit', 'API Error: overloaded']) {
+    await sendPrompt(page, claude, 'Next')
+    claude.fail(error)
+    await expect(notices(page).last()).toHaveText(error)
+  }
+  const dismiss = notices(page).first().getByRole('button', { name: 'Dismiss' })
+  await expect(dismiss.locator('svg')).toHaveCSS('stroke', 'rgb(180, 35, 24)')
+  await dismiss.click()
+  await expect(notices(page)).toHaveText(['API Error: overloaded'])
+  await expect(prompts(page)).toHaveText(['Hello', 'Next', 'Next'])
+
+  const { page: after } = await restart()
+  await expect(notices(after)).toHaveText(['API Error: overloaded'])
+  await expect(prompts(after)).toHaveText(['Hello', 'Next', 'Next'])
+})
+
 test('starts Claude Code only for the next prompt, and continues the conversation', async ({ anvil, page, claude, folder, restart }) => {
   await answerFirst(anvil, page, claude, folder)
   const { page: after } = await restart()
