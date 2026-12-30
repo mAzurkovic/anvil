@@ -459,7 +459,7 @@ const SessionView = memo(function SessionView({
         <PromptBox
           session={session}
           models={models}
-          sent={items.flatMap((item) => (item.kind === 'user' ? item.text : []))}
+          sent={items.flatMap((item) => (item.kind === 'user' && item.text) || [])}
           promptRef={front ? frontPrompt : undefined}
         />
       </div>

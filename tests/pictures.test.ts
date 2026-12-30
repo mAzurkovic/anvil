@@ -36,24 +36,33 @@ const contentOf = (type: keyof typeof starts) => ({
   source: { type: 'base64', media_type: `image/${type}`, data: starts[type].toString('base64') }
 })
 
-async function give(page: Page, event: 'paste' | 'drop', files: Added[], text = '', selector = '.prompt-box textarea') {
-  await visible(page, selector).evaluate((target, { event, files, text }) => {
-    const transfer = new DataTransfer()
-    for (const { name, data, size } of files) {
-      const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0))
-      const rest = new Uint8Array(Math.max(0, (size ?? 0) - bytes.length))
-      transfer.items.add(new File([bytes, rest], name))
+async function giveInTurn(page: Page, event: 'paste' | 'drop', batches: Added[][], text = '', selector = '.prompt-box textarea') {
+  await visible(page, selector).evaluate((target, { event, batches, text }) => {
+    for (const files of batches) {
+      const transfer = new DataTransfer()
+      for (const { name, data, size } of files) {
+        const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0))
+        const rest = new Uint8Array(Math.max(0, (size ?? 0) - bytes.length))
+        transfer.items.add(new File([bytes, rest], name))
+      }
+      if (text) transfer.setData('text/plain', text)
+      const options = { bubbles: true, cancelable: true }
+      const handled = !target.dispatchEvent(
+        event === 'paste'
+          ? new ClipboardEvent(event, { ...options, clipboardData: transfer })
+          : new DragEvent(event, { ...options, dataTransfer: transfer })
+      )
+      document.body.dataset.handled = String(handled)
     }
-    if (text) transfer.setData('text/plain', text)
-    const options = { bubbles: true, cancelable: true }
-    const handled = !target.dispatchEvent(
-      event === 'paste'
-        ? new ClipboardEvent(event, { ...options, clipboardData: transfer })
-        : new DragEvent(event, { ...options, dataTransfer: transfer })
-    )
-    document.body.dataset.handled = String(handled)
-  }, { event, text, files: files.map((file) => ({ ...file, data: file.data.toString('base64') })) })
+  }, {
+    event,
+    text,
+    batches: batches.map((files) => files.map((file) => ({ ...file, data: file.data.toString('base64') })))
+  })
 }
+
+const give = (page: Page, event: 'paste' | 'drop', files: Added[], text?: string, selector?: string) =>
+  giveInTurn(page, event, [files], text, selector)
 
 const wasHandled = (page: Page) => page.evaluate(() => document.body.dataset.handled === 'true')
 
@@ -178,9 +187,9 @@ test('adds only pictures in the limits, and says why until the next change', asy
 
 test('keeps the order of a slow and a quick picture', async ({ anvil, page, claude, folder }) => {
   await startConversation(anvil, page, claude, folder)
-  await Promise.all([
-    give(page, 'paste', [picture('large.png', 4_900_000)]),
-    give(page, 'paste', [{ name: 'small.gif', data: starts.gif }])
+  await giveInTurn(page, 'paste', [
+    [picture('large.png', 4_900_000)],
+    [{ name: 'small.gif', data: starts.gif }]
   ])
   await expect(unsent(page)).toHaveCount(2)
   await sendPrompt(page, claude, 'Look')
@@ -192,12 +201,44 @@ test('keeps the order of a slow and a quick picture', async ({ anvil, page, clau
 })
 
 test('says why it refused a file that came after a slow picture', async ({ page }) => {
-  await Promise.all([
-    give(page, 'paste', [picture('large.png', 4_900_000)]),
-    give(page, 'paste', [{ name: 'notes.txt', data: Buffer.from('text') }])
+  await giveInTurn(page, 'paste', [
+    [picture('large.png', 4_900_000)],
+    [{ name: 'notes.txt', data: Buffer.from('text') }]
   ])
   await expect(unsent(page)).toHaveCount(1)
   await expect(problem(page)).toHaveText('Anvil can add only PNG, JPEG, GIF and WebP pictures.')
+})
+
+test('brings back older messages past a sent picture with no text', async ({ anvil, page, claude, folder }) => {
+  await startConversation(anvil, page, claude, folder)
+  await give(page, 'paste', [picture()])
+  await send(page).click()
+  await expect(sent(page)).toHaveCount(1)
+  await sendPrompt(page, claude, 'Last')
+  await expect(visible(page, '.prompt').last()).toHaveText('Last')
+  for (const text of ['Last', 'Hello']) {
+    await message(page).press('ArrowUp')
+    await expect(message(page)).toHaveValue(text)
+  }
+  for (const text of ['Last', '']) {
+    await message(page).press('ArrowDown')
+    await expect(message(page)).toHaveValue(text)
+  }
+})
+
+test('keeps sent and unsent pictures and their message when the user dismisses an error', async ({ anvil, page, claude, folder }) => {
+  await startConversation(anvil, page, claude, folder)
+  await give(page, 'paste', [picture()])
+  await expect(unsent(page)).toHaveCount(1)
+  await sendPrompt(page, claude, 'Look')
+  claude.fail('API Error: overloaded')
+  await give(page, 'paste', [picture(), { name: 'notes.txt', data: Buffer.from('text') }])
+  await expect(problem(page)).toBeVisible()
+  await page.getByRole('button', { name: 'Dismiss' }).click()
+  await expect(visible(page, '.notice')).toHaveCount(0)
+  await expect(problem(page)).toBeVisible()
+  await expect(unsent(page)).toHaveCount(1)
+  await expect.poll(() => loadedCount(page)).toBe(1)
 })
 
 test('does nothing with a file that the user drops outside the prompt box', async ({ page }) => {
