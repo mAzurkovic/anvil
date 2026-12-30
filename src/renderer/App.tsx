@@ -22,6 +22,7 @@ import { Markdown } from './Markdown'
 import { Options } from './Options'
 import { addPictures, emptyDraft, Pictures } from './Pictures'
 import { PromptText, SentText, toDraft, toText } from './PromptText'
+import { Questions } from './Questions'
 import { Resizer, usePanelWidth, useSidebarWidth } from './Resizer'
 import { Search } from './Search'
 import { Settings } from './Settings'
@@ -134,7 +135,8 @@ const kindsOfWork = [
   { tools: ['Read'], verb: 'read', unit: 'file' },
   { tools: ['Grep', 'Glob', 'WebSearch'], verb: 'searched', unit: 'time' },
   { tools: ['Edit', 'Write', 'NotebookEdit'], verb: 'edited', unit: 'file' },
-  { tools: ['Bash'], verb: 'ran', unit: 'command' }
+  { tools: ['Bash'], verb: 'ran', unit: 'command' },
+  { tools: ['AskUserQuestion'], verb: 'asked', unit: 'time' }
 ]
 
 // "mcp__claude_ai_Slack__read_thread" is a tool of Slack.
@@ -337,7 +339,13 @@ function Chat({ sessionId, items, working, onOpenFile }: {
     >
       <div className="messages">
         {rows.flatMap(renderRow)}
-        {approvals.map((item) => <Approval key={item.id} sessionId={sessionId} item={item} />)}
+        {approvals.map((item) =>
+          item.questions ? (
+            <Questions key={item.id} sessionId={sessionId} item={item} questions={item.questions} />
+          ) : (
+            <Approval key={item.id} sessionId={sessionId} item={item} />
+          )
+        )}
         {working && !approvals.length && <div className="working" role="status">Working</div>}
       </div>
     </div>

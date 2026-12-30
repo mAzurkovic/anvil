@@ -16,6 +16,12 @@ interface ToolItem {
   output?: string
 }
 
+interface Question {
+  question: string
+  options: { label: string; description: string }[]
+  multiSelect: boolean
+}
+
 interface ApprovalItem {
   id: string
   kind: 'approval'
@@ -24,6 +30,8 @@ interface ApprovalItem {
   detail: string
   changes?: Change[]
   reason?: string
+  // Claude asks the user, and no action waits.
+  questions?: Question[]
   answer: 'allow' | 'deny' | 'closed' | null
 }
 
@@ -170,7 +178,13 @@ interface AnvilApi {
   isOnDisk(file: File): boolean
   addPicture(data: Uint8Array): Promise<string>
   send(sessionId: string, text: string, pictures?: string[]): Promise<void>
-  answer(sessionId: string, itemId: string, allow: boolean): Promise<void>
+  // The answers have the text of the question as their key.
+  answer(
+    sessionId: string,
+    itemId: string,
+    allow: boolean,
+    answers?: Record<string, string>
+  ): Promise<void>
   answerQuestion(sessionId: string, start: boolean): Promise<void>
   stop(sessionId: string): Promise<void>
   removeNotice(sessionId: string, itemId: string): Promise<void>

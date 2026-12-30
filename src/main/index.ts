@@ -806,8 +806,10 @@ app.whenReady().then(() => {
     send(sessionId, prompt)
   })
 
-  ipcMain.handle('session.answer', (_, sessionId: string, itemId: string, allow: boolean) =>
-    sessions.get(sessionId)?.agent?.answer(itemId, allow)
+  ipcMain.handle(
+    'session.answer',
+    (_, sessionId: string, itemId: string, allow: boolean, answers?: Record<string, string>) =>
+      sessions.get(sessionId)?.agent?.answer(itemId, allow, answers)
   )
 
   ipcMain.handle('session.stop', (_, sessionId: string) => sessions.get(sessionId)?.agent?.stop())

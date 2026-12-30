@@ -170,7 +170,11 @@ export function start(
   const running = new Map<string, ToolItem>()
   const approvals = new Map<
     string,
-    { item: ApprovalItem; respond: (response: PermissionResult) => void }
+    {
+      item: ApprovalItem
+      input: Record<string, unknown>
+      respond: (response: PermissionResult) => void
+    }
   >()
 
   function show(item: Item) {
@@ -184,15 +188,19 @@ export function start(
   const canUseTool: CanUseTool = (name, input, { signal, toolUseID, decisionReason }) =>
     new Promise((respond) => {
       const item = createApproval(name, input, root ?? folder, toolUseID, decisionReason)
-      approvals.set(item.id, { item, respond })
+      approvals.set(item.id, { item, input, respond })
       signal.addEventListener('abort', () => settle(item.id, 'closed'))
       show(item)
     })
 
-  function settle(itemId: string, answer: keyof typeof responses) {
+  function settle(
+    itemId: string,
+    answer: keyof typeof responses,
+    answers?: Record<string, string>
+  ) {
     const approval = approvals.get(itemId)
     if (!approval) return
-    const { item, respond } = approval
+    const { item, input, respond } = approval
     approvals.delete(itemId)
     const action = running.get(item.actionId)
     if (answer === 'deny' && action) {
@@ -200,7 +208,9 @@ export function start(
       show({ ...action, state: 'denied' })
     }
     show({ ...item, answer })
-    respond(responses[answer])
+    respond(
+      answers ? { behavior: 'allow', updatedInput: { ...input, answers } } : responses[answer]
+    )
   }
 
   function closeOpenActions() {
@@ -326,7 +336,6 @@ export function start(
           model: options.model ?? undefined,
           effort: (options.effort as EffortLevel | null) ?? undefined,
           permissionMode: (options.mode as PermissionMode | null) ?? undefined,
-          disallowedTools: ['AskUserQuestion'],
           canUseTool,
           includePartialMessages: true,
           promptSuggestions: true,
@@ -373,8 +382,8 @@ export function start(
         parent_tool_use_id: null
       })
     },
-    answer(itemId: string, allow: boolean) {
-      settle(itemId, allow ? 'allow' : 'deny')
+    answer(itemId: string, allow: boolean, answers?: Record<string, string>) {
+      settle(itemId, allow ? 'allow' : 'deny', answers)
     },
     async change({ model, effort, mode }: Partial<Options>): Promise<Partial<Options>> {
       if (!messages) return {}

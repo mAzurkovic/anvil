@@ -477,12 +477,11 @@ test.describe('message during a turn', () => {
   })
 })
 
-test('blocks only the question cards and sets no permission mode, in the selected folder', async ({ anvil, page, claude, folder }) => {
+test('blocks no tools and sets no permission mode, in the selected folder', async ({ anvil, page, claude, folder }) => {
   await startConversation(anvil, page, claude, folder)
   const { args, cwd } = claude.starts[0]
   expect(cwd).toBe(folder)
-  expect(args).toContain('--disallowedTools=AskUserQuestion')
-  expect(args.join(' ')).not.toMatch(/--(tools|permission-mode|model|setting-sources|allowedTools|resume)\b/)
+  expect(args.join(' ')).not.toMatch(/--(tools|permission-mode|model|setting-sources|allowedTools|disallowedTools|resume)\b/)
 })
 
 test.describe('formatted text', () => {
