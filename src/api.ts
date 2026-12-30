@@ -52,6 +52,13 @@ interface Prompt {
   pictures: string[]
 }
 
+// A command or a file name that the user can put in the prompt.
+interface Completion {
+  text: string
+  name: string
+  description: string
+}
+
 interface Workspace {
   id: string
   name: string
@@ -167,6 +174,7 @@ interface AnvilApi {
   updateUsage(): Promise<void>
   loadItems(sessionId: string): Promise<Item[]>
   readFile(sessionId: string, itemId: string): Promise<FileContent | undefined>
+  complete(sessionId: string, word: string): Promise<Completion[]>
   isOnDisk(file: File): boolean
   addPicture(data: Uint8Array): Promise<string>
   send(sessionId: string, text: string, pictures?: string[]): Promise<void>

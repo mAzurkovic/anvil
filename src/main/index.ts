@@ -14,6 +14,7 @@ import {
   start,
   type AgentEvent
 } from './claude'
+import { complete } from './completions'
 import { readContent } from './files'
 import { endProcesses } from './processes'
 import { openStorage, optionNames, type SavedSession, type SavedWorkspace } from './storage'
@@ -752,6 +753,12 @@ app.whenReady().then(() => {
     if (item.summary && fileTools.includes(item.name)) {
       return readContent(resolve(session.folder, item.summary))
     }
+  })
+
+  ipcMain.handle('session.complete', (_, sessionId: string, word: string) => {
+    const folder = sessions.get(sessionId)?.folder
+    if (!folder && word[0] === '@') return []
+    return complete(folder ?? app.getPath('userData'), word, terminal)
   })
 
   ipcMain.handle('picture.add', (_, data: Uint8Array<ArrayBuffer>) => {

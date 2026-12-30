@@ -17,6 +17,7 @@ import { flushSync } from 'react-dom'
 import { Action } from './Action'
 import { Approval } from './Approval'
 import { CloseQuestion } from './CloseQuestion'
+import { useCompletions } from './Completions'
 import { FilePanel, PanelSize, type OpenFile } from './FilePanel'
 import { Markdown } from './Markdown'
 import { Options } from './Options'
@@ -356,6 +357,8 @@ function PromptBox({ session, models, sent, promptRef }: {
   const recalled = useRef(0)
   const [draft, setDraft] = useState(emptyDraft)
   const [adding, setAdding] = useState(0)
+  const box = useRef<HTMLDivElement>(null)
+  const completions = useCompletions(session.id, box)
   const lastAddition = useRef(Promise.resolve())
   const { question } = session
   const { pictures } = question ?? draft
@@ -367,6 +370,7 @@ function PromptBox({ session, models, sent, promptRef }: {
   function send() {
     if (!canSend) return
     window.anvil.send(session.id, text, pictures)
+    completions.close()
     flushSync(() => {
       setText('')
       setDraft(emptyDraft)
@@ -422,6 +426,7 @@ function PromptBox({ session, models, sent, promptRef }: {
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (completions.onKeyDown(event)) return
     const { shiftKey, ctrlKey, altKey, metaKey } = event
     const plain = !(shiftKey || ctrlKey || altKey || metaKey || event.nativeEvent.isComposing)
     if (event.key === 'Tab' && suggestion && plain) {
@@ -461,8 +466,11 @@ function PromptBox({ session, models, sent, promptRef }: {
           </div>
         </section>
       )}
+      {completions.menu}
       <div
         className="prompt-box"
+        ref={box}
+        {...completions.fieldEvents}
         onPaste={onPaste}
         onDragOver={(event) => {
           if (event.dataTransfer.types.includes('Files')) event.preventDefault()
