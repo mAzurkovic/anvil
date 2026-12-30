@@ -907,7 +907,7 @@ h1 {
 
 .prompt,
 .answer {
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .prompt {
@@ -1230,17 +1230,17 @@ details[open] > summary::before,
 
 .answer h1 {
   margin: 20px 0 12px;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 600;
   text-align: left;
 }
 
 .answer h2 {
-  font-size: 17px;
+  font-size: 16px;
 }
 
 .answer h3 {
-  font-size: 16px;
+  font-size: 15px;
 }
 
 .answer a {
@@ -1382,7 +1382,7 @@ code {
   inset: 0;
   padding: 0 2px;
   overflow: hidden;
-  font-size: 16px;
+  font-size: 14px;
   white-space: pre-wrap;
   overflow-wrap: break-word;
   pointer-events: none;
@@ -1412,13 +1412,46 @@ code {
   background: #d5e2fc;
 }
 
+.parts {
+  display: grid;
+}
+
+.with-code {
+  gap: 6px;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
 .prompt-box textarea {
   padding: 0 2px;
   border: 0;
   outline: 0;
   resize: none;
   background: transparent;
-  font-size: 16px;
+  font-size: 14px;
+}
+
+.with-code textarea {
+  box-sizing: border-box;
+  min-width: 0;
+  overflow-y: hidden;
+  field-sizing: content;
+}
+
+.prompt-box .code,
+.prompt pre {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #dde1e5;
+  border-radius: 8px;
+  background: #fff;
+  font: 13px/1.45 'IBM Plex Mono', monospace;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.prompt-box .code:focus {
+  border-color: #b4bcc4;
 }
 
 .prompt-box button {
