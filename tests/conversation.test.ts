@@ -1,7 +1,7 @@
 import type { ElectronApplication, Page } from '@playwright/test'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { chooseInFolderWindow, expect, isRunning, sendPrompt, startConversation, test } from './anvil'
+import { chooseInFolderWindow, expect, expectOptions, isRunning, sendPrompt, startConversation, test } from './anvil'
 
 const working = (page: Page) => page.getByRole('status')
 const answer = (page: Page) => page.locator('.answer').last()
@@ -326,6 +326,7 @@ test.describe('turn', () => {
 test.describe('stop', () => {
   test('has one button that is Stop only while Claude works and the prompt box is empty', async ({ anvil, page, claude, folder }) => {
     await startConversation(anvil, page, claude, folder)
+    await expectOptions(page, 'Opus 5.6, Default effort', 'Ask')
     const button = page.locator('.prompt-box button')
     await expect(button).toHaveAccessibleName('Stop')
     await expect(button).toBeEnabled()
