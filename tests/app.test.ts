@@ -8,7 +8,9 @@ test('opens one window with the title and start size', async ({ anvil, page }) =
   const sizes = await anvil.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows().map((window) => window.getSize())
   )
-  expect(sizes).toEqual([[Math.min(1440, area.width), Math.min(900, area.height)]])
+  expect(sizes).toEqual([[Math.min(1440, area.width), expect.any(Number)]])
+  // On a small screen, macOS sometimes makes the window one pixel lower than the free area.
+  expect(Math.abs(sizes[0][1] - Math.min(900, area.height))).toBeLessThanOrEqual(1)
 })
 
 test('shows the first screen after the state event arrives', async ({ page }) => {
@@ -41,7 +43,8 @@ test('shows the first screen after the state event arrives', async ({ page }) =>
       }
     ],
     models: expect.any(Array),
-    defaults: { model: null, modelName: null, effort: null, efforts: expect.any(Array), mode: null, auto: expect.any(Boolean) },
+    defaults: expect.objectContaining({ model: null, modelName: null, effort: null, mode: null }),
+    claudeModel: null,
     usage: expect.any(Object),
     front: expect.any(String),
     saveError: null,

@@ -13,6 +13,7 @@ import {
   type MouseEvent,
   type RefObject
 } from 'react'
+import { flushSync } from 'react-dom'
 import { Action } from './Action'
 import { Approval } from './Approval'
 import { CloseQuestion } from './CloseQuestion'
@@ -20,6 +21,7 @@ import { FilePanel, PanelSize, type OpenFile } from './FilePanel'
 import { Markdown } from './Markdown'
 import { Options } from './Options'
 import { addPictures, emptyDraft, Pictures } from './Pictures'
+import { PromptText, SentText, toDraft, toText } from './PromptText'
 import { Resizer, usePanelWidth, useSidebarWidth } from './Resizer'
 import { Search } from './Search'
 import { Settings } from './Settings'
@@ -76,19 +78,47 @@ function mergeItems(older: Item[], newer: Item[]) {
   return [...new Map([...older, ...newer].map((item) => [item.id, item])).values()]
 }
 
-const groupedTools = ['Read', 'Grep', 'Glob']
+type ChatItem = TextItem | ToolItem
 
-function toRows(items: (TextItem | ToolItem)[], waiting: Set<string>) {
-  const rows: (TextItem | ToolItem[])[] = []
+interface Turn {
+  id: string
+  startedAt: number
+  endedAt: number
+  // The tool calls, and the text before the last of them.
+  work: Set<string>
+}
+
+function finishedTurns(items: Item[]) {
+  const turns: Turn[] = []
+  let current: Item[] = []
+  for (const item of items) {
+    if (item.kind !== 'turn') {
+      current.push(item)
+      continue
+    }
+    const work = current
+      .slice(0, current.findLastIndex(({ kind }) => kind === 'tool') + 1)
+      .filter(({ kind }) => kind === 'tool' || kind === 'text')
+    if (work.length) turns.push({ ...item, work: new Set(work.map(({ id }) => id)) })
+    current = []
+  }
+  return turns
+}
+
+function toRows(items: ChatItem[], turns: Turn[], isOpen: (turn: Turn) => boolean) {
+  const rows: (TextItem | ToolItem[] | Turn)[] = []
+  const shown = new Set<Turn>()
   let group: ToolItem[] | null = null
   for (const item of items) {
-    if (waiting.has(item.id)) {
+    const turn = turns.find(({ work }) => work.has(item.id))
+    if (turn && !shown.has(turn)) {
+      shown.add(turn)
+      rows.push(turn)
       group = null
-    } else if (item.kind !== 'tool') {
+    }
+    if (turn && !isOpen(turn)) continue
+    if (item.kind !== 'tool') {
       rows.push(item)
-      group = null
-    } else if (item.state !== 'done' || !groupedTools.includes(item.name)) {
-      rows.push([item])
       group = null
     } else if (group) {
       group.push(item)
@@ -100,14 +130,55 @@ function toRows(items: (TextItem | ToolItem)[], waiting: Set<string>) {
   return rows
 }
 
+const kindsOfWork = [
+  { tools: ['Read'], verb: 'read', unit: 'file' },
+  { tools: ['Grep', 'Glob', 'WebSearch'], verb: 'searched', unit: 'time' },
+  { tools: ['Edit', 'Write', 'NotebookEdit'], verb: 'edited', unit: 'file' },
+  { tools: ['Bash'], verb: 'ran', unit: 'command' }
+]
+
+// "mcp__claude_ai_Slack__read_thread" is a tool of Slack.
+function providerOf(name: string) {
+  const server = /^mcp__(?:claude_ai_)?(.+?)__/.exec(name)?.[1]
+  return server?.replaceAll('_', ' ') ?? name
+}
+
 function groupTitle(actions: ToolItem[]) {
-  const reads = actions.filter(({ name }) => name === 'Read')
-  const files = new Set(reads.map(({ summary }) => summary)).size
-  const searches = actions.length - reads.length
-  const read = files > 0 && `Read ${files} ${files === 1 ? 'file' : 'files'}`
-  const searched = searches > 0 && `searched ${searches} ${searches === 1 ? 'time' : 'times'}`
-  const title = [read, searched].filter(Boolean).join(', ')
+  const count = (total: number, unit: string) => `${total} ${unit}${total === 1 ? '' : 's'}`
+  const known = kindsOfWork.flatMap(({ tools, verb, unit }) => {
+    const used = actions.filter(({ name }) => tools.includes(name))
+    const total = unit === 'file' ? new Set(used.map(({ summary }) => summary)).size : used.length
+    return total ? `${verb} ${count(total, unit)}` : []
+  })
+  const others = Map.groupBy(
+    actions.filter(({ name }) => !kindsOfWork.some(({ tools }) => tools.includes(name))),
+    ({ name }) => providerOf(name)
+  )
+  const used = [...others].map(([name, { length }]) => `used ${name} ${count(length, 'time')}`)
+  const title = [...known, ...used].join(', ')
   return title[0].toUpperCase() + title.slice(1)
+}
+
+function groupState(actions: ToolItem[]) {
+  const running = actions.findLast(({ state }) => state === 'running')
+  if (running) return `${providerOf(running.name)} ${running.summary}`.trim()
+  const failed = actions.filter(({ state }) => state === 'failed').length
+  const denied = actions.filter(({ state }) => state === 'denied').length
+  return [failed && `${failed} failed`, denied && `${denied} denied`].filter(Boolean).join(', ')
+}
+
+function duration(turn: Turn) {
+  const seconds = Math.max(1, Math.round((turn.endedAt - turn.startedAt) / 1000))
+  const minutes = Math.floor(seconds / 60)
+  if (minutes >= 60) return `${Math.floor(minutes / 60)}h ${minutes % 60}m`
+  return minutes ? `${minutes}m ${seconds % 60}s` : `${seconds}s`
+}
+
+function endTime({ endedAt }: Turn) {
+  const end = new Date(endedAt)
+  const time = end.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+  if (end.toDateString() === new Date().toDateString()) return time
+  return `${end.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${time}`
 }
 
 function Message({ sessionId, item }: { sessionId: string; item: TextItem }) {
@@ -115,7 +186,7 @@ function Message({ sessionId, item }: { sessionId: string; item: TextItem }) {
     return (
       <div className="prompt">
         {item.pictures?.length ? <Pictures ids={item.pictures} /> : null}
-        {item.text}
+        <SentText text={item.text} />
       </div>
     )
   }
@@ -140,26 +211,69 @@ function Chat({ sessionId, items, working, onOpenFile }: {
   const chat = useRef<HTMLDivElement>(null)
   const following = useRef(true)
   const lastTop = useRef(0)
+  const latestItems = useRef(items)
+  latestItems.current = items
   const [openActions, setOpenActions] = useState<ReadonlySet<string>>(new Set())
   const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set())
+  const [openTurns, setOpenTurns] = useState<ReadonlySet<string>>(new Set())
 
   const approvals = items
     .filter((item) => item.kind === 'approval')
     .filter(({ answer }) => answer === null)
   const waiting = new Set(approvals.map(({ actionId }) => actionId))
-  const rows = toRows(items.filter((item) => item.kind !== 'approval'), waiting)
+  const chatItems = items
+    .filter((item) => item.kind !== 'approval' && item.kind !== 'turn')
+    .filter(({ id }) => !waiting.has(id))
+  const isOpen = (ids: Set<string>) =>
+    !ids.isDisjointFrom(openActions) || !ids.isDisjointFrom(openGroups)
+  const isTurnOpen = ({ id, work }: Turn) => openTurns.has(id) || isOpen(work)
+  const rows = toRows(chatItems, finishedTurns(items), isTurnOpen)
+
+  // A turn stays open when the user closes the last open part of it.
+  const keepTurnOpen = useCallback((id: string) => {
+    const turn = finishedTurns(latestItems.current).find(({ work }) => work.has(id))
+    if (turn) setOpenTurns((current) => current.union(new Set([turn.id])))
+  }, [])
 
   const toggleAction = useCallback((id: string, grouped: boolean) => {
+    keepTurnOpen(id)
     setOpenActions((current) => current.symmetricDifference(new Set([id])))
     if (grouped) setOpenGroups((current) => current.union(new Set([id])))
   }, [])
 
-  function toggleGroup(ids: Set<string>, open: boolean) {
+  function toggleGroup(row: ToolItem[], open: boolean) {
+    const ids = new Set(row.map(({ id }) => id))
+    keepTurnOpen(row[0].id)
     if (open) setOpenActions((current) => current.difference(ids))
     setOpenGroups((current) => (open ? current.difference(ids) : current.union(ids)))
   }
 
-  function renderRow(row: TextItem | ToolItem[]) {
+  function toggleTurn(turn: Turn) {
+    const open = isTurnOpen(turn)
+    if (open) {
+      setOpenActions((current) => current.difference(turn.work))
+      setOpenGroups((current) => current.difference(turn.work))
+    }
+    setOpenTurns((current) =>
+      open ? current.difference(new Set([turn.id])) : current.union(new Set([turn.id]))
+    )
+  }
+
+  function renderRow(row: TextItem | ToolItem[] | Turn) {
+    if ('work' in row) {
+      return (
+        <button
+          key={row.id}
+          type="button"
+          className="turn"
+          aria-expanded={isTurnOpen(row)}
+          onClick={() => toggleTurn(row)}
+        >
+          <span className="turn-title">Worked for {duration(row)}</span>
+          <span className="turn-time">{endTime(row)}</span>
+        </button>
+      )
+    }
     if (!Array.isArray(row)) return <Message key={row.id} sessionId={sessionId} item={row} />
     const grouped = row.length > 1
     const actions = row.map((item) => (
@@ -174,16 +288,18 @@ function Chat({ sessionId, items, working, onOpenFile }: {
     ))
     if (!grouped) return actions
     const ids = new Set(row.map(({ id }) => id))
-    const open = !ids.isDisjointFrom(openActions) || !ids.isDisjointFrom(openGroups)
+    const open = isOpen(ids)
+    const state = groupState(row)
     return [
       <button
         key={`group-${row[0].id}`}
         type="button"
-        className="group action-line"
+        className="group"
         aria-expanded={open}
-        onClick={() => toggleGroup(ids, open)}
+        onClick={() => toggleGroup(row, open)}
       >
-        {groupTitle(row)}
+        <span className="group-title">{groupTitle(row)}</span>
+        {state && <span className="group-state">{state}</span>}
       </button>,
       ...(open ? actions : [])
     ]
@@ -201,7 +317,7 @@ function Chat({ sessionId, items, working, onOpenFile }: {
   }
 
   useLayoutEffect(follow, [items, working])
-  useLayoutEffect(() => { following.current = atEnd() }, [openActions, openGroups])
+  useLayoutEffect(() => { following.current = atEnd() }, [openActions, openGroups, openTurns])
 
   useLayoutEffect(() => {
     const observer = new ResizeObserver(follow)
@@ -234,7 +350,9 @@ function PromptBox({ session, models, sent, promptRef }: {
   sent: string[]
   promptRef?: RefObject<HTMLTextAreaElement | null>
 }) {
-  const [text, setText] = useState('')
+  const [parts, setParts] = useState(() => toDraft(''))
+  const text = toText(parts)
+  const setText = (text: string) => setParts(toDraft(text))
   const recalled = useRef(0)
   const [draft, setDraft] = useState(emptyDraft)
   const [adding, setAdding] = useState(0)
@@ -242,15 +360,19 @@ function PromptBox({ session, models, sent, promptRef }: {
   const { question } = session
   const { pictures } = question ?? draft
   const empty = text.trim() === '' && !pictures.length
-  const suggestion = question === null && text === '' ? session.suggestion : null
+  const suggestion = question === null && text === '' && parts.length === 1 ? session.suggestion : null
   const canSend = session.folder !== null && question === null && !empty && !adding
   const canStop = ['working', 'needs'].includes(session.state) && question === null && empty
 
   function send() {
     if (!canSend) return
     window.anvil.send(session.id, text, pictures)
-    setText('')
-    setDraft(emptyDraft)
+    flushSync(() => {
+      setText('')
+      setDraft(emptyDraft)
+    })
+    // The field with the focus can be gone.
+    if (parts.length > 1) promptRef?.current?.focus()
   }
 
   async function add(files: File[]) {
@@ -285,12 +407,17 @@ function PromptBox({ session, models, sent, promptRef }: {
     add(files)
   }
 
-  function recall(step: number, { selectionStart, selectionEnd }: HTMLTextAreaElement) {
-    if (text === '') recalled.current = sent.length
-    else if (text !== sent[recalled.current] || selectionStart !== text.length) return false
-    if (selectionStart !== selectionEnd) return false
+  function recall(step: number, field: HTMLTextAreaElement) {
+    const fields = field.parentElement!
+    const atEnd = field === fields.lastElementChild && field.selectionStart === field.value.length
+    if (text === '' && parts.length === 1) recalled.current = sent.length
+    else if (text !== sent[recalled.current] || !atEnd) return false
+    if (field.selectionStart !== field.selectionEnd) return false
     recalled.current = Math.min(Math.max(recalled.current + step, 0), sent.length)
-    setText(sent[recalled.current] ?? '')
+    flushSync(() => setText(sent[recalled.current] ?? ''))
+    const last = fields.lastElementChild as HTMLTextAreaElement
+    last.focus()
+    last.setSelectionRange(last.value.length, last.value.length)
     return true
   }
 
@@ -346,17 +473,15 @@ function PromptBox({ session, models, sent, promptRef }: {
           <Pictures ids={pictures} onRemove={question === null ? removePicture : undefined} />
         )}
         <div className="prompt-text">
-          <textarea
-            ref={promptRef}
-            aria-label="Message"
-            aria-description={suggestion ? 'Press Tab to use the suggestion' : undefined}
-            rows={3}
+          <PromptText
+            parts={question ? toDraft(question.text) : parts}
+            promptRef={promptRef}
+            description={suggestion ? 'Press Tab to use the suggestion' : undefined}
             placeholder={
               suggestion ?? (session.state === 'new' ? 'Describe a task or ask a question' : 'Reply')
             }
-            value={question?.text ?? text}
             readOnly={question !== null}
-            onChange={(event) => setText(event.target.value)}
+            onChange={setParts}
             onKeyDown={onKeyDown}
           />
           {suggestion && (
@@ -654,7 +779,7 @@ export function App() {
       </div>
       {dialog === 'search' && <Search state={state} onClose={closeDialog} />}
       {dialog === 'settings' && (
-        <Settings defaults={state.defaults} models={state.models} onClose={closeDialog} />
+        <Settings defaults={state.defaults} claudeModel={state.claudeModel} models={state.models} onClose={closeDialog} />
       )}
       {closeQuestion}
     </main>

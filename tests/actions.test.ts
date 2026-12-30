@@ -21,17 +21,20 @@ test('shows an action in the sequence of the work, first as running and then wit
   claude.completeAction('a', '1\tone', { type: 'text', file: { numLines: 142 } })
   await expect(parts(page)).toHaveText(['Read', 'src/tokens.ts', '142 lines'])
   claude.answer('After')
-  await expect(page.locator('.messages > *')).toHaveText(['Hello', 'Before', /^Read/, 'After'])
+  await expect(page.locator('.messages > *')).toHaveText(['Hello', /^Worked for/, 'After'])
+  await page.locator('.turn').click()
+  await expect(page.locator('.messages > *')).toHaveText(['Hello', /^Worked for/, 'Before', /^Read/, 'After'])
 })
 
 test('completes the correct action when actions run at the same time', async ({ page, claude }) => {
   claude.startAction('a', 'Grep', { pattern: 'first' })
   claude.startAction('b', 'Glob', { pattern: '**/*.ts' })
   claude.completeAction('b', 'src/app.ts')
+  await expect(group(page)).toHaveText('Searched 2 timesGrep first')
+  await group(page).click()
   await expect(page.locator('.action-line')).toHaveText(['Grepfirstrunning', 'Glob**/*.tsdone'])
   claude.completeAction('a', 'No files found')
-  await expect(page.locator('.action-line')).toHaveText(['Searched 2 times'])
-  await page.locator('.group').click()
+  await expect(group(page)).toHaveText('Searched 2 times')
   await expect(page.locator('.action .action-line')).toHaveText(['Grepfirstdone', 'Glob**/*.tsdone'])
 })
 
@@ -48,6 +51,7 @@ test('shows what each tool acts on, and only the name of another tool', async ({
   ]
   for (const [index, [name, input, summary]] of actions.entries()) {
     claude.startAction(String(index), name, input)
+    if (index === 1) await group(page).click()
     await expect(page.locator('.action')).toHaveCount(index + 1)
     expect(await parts(page).allTextContents()).toEqual([name, ...summary, 'running'])
   }
@@ -119,11 +123,13 @@ test('shows the reason of a failed or refused action without a click', async ({ 
   await expect(box(page)).toHaveText('Exit code 1\nsrc/app.ts: unexpected token')
   await expect(box(page)).toBeVisible()
 
+  claude.completeText('Next')
   claude.startAction('b', 'Edit', { file_path: '/a.ts' })
   claude.failAction('b', '<tool_use_error>File has not been read yet.</tool_use_error>')
   await expect(parts(page)).toHaveText(['Edit', '/a.ts', 'failed'])
   await expect(box(page)).toHaveText('File has not been read yet.')
 
+  claude.completeText('Next')
   claude.startAction('c', 'Bash', { command: 'false' })
   claude.failAction('c', '')
   await expect(parts(page)).toHaveText(['Bash', 'false', 'failed'])
@@ -152,6 +158,7 @@ test('shows all lines of a new file as added, and the changed lines of a file th
   const heights = await changedLines(page).evaluateAll((lines) => lines.map((line) => line.clientHeight))
   expect(new Set(heights).size).toBe(1)
 
+  claude.completeText('Next')
   claude.startAction('b', 'Write', { file_path: '/b.ts' })
   claude.completeAction('b', 'Updated', { type: 'update', content: 'new', ...patch(['-old', '+new']) })
   await expect(changedLines(page)).toHaveText(['-old', '+new'])
@@ -167,6 +174,7 @@ test('shows the changed lines of a replaced and a deleted notebook cell', async 
     claude.completeAction(String(index), 'Updated', result)
     await expect(parts(page)).toHaveText(['NotebookEdit', `/${index}.ipynb`, 'done'])
     await expect(changedLines(page)).toHaveText(lines)
+    claude.completeText('Next')
   }
 })
 
@@ -184,18 +192,22 @@ test('opens the output of a file change that has no changed lines', async ({ pag
     await expect(box(page)).toBeHidden()
     await line(page).click()
     await expect(box(page)).toHaveText('Written')
+    claude.completeText('Next')
   }
 })
 
 test('shows a running action as failed when the turn ends or Claude Code stops', async ({ page, claude }) => {
   claude.startAction('a', 'Bash', { command: 'sleep 1' })
   claude.end()
+  await page.locator('.turn').click()
   await expect(parts(page)).toHaveText(['Bash', 'sleep 1', 'failed'])
   await expect(box(page)).toHaveCount(0)
   await sendPrompt(page, claude, 'Again')
   claude.startAction('b', 'Bash', { command: 'sleep 2' })
   await expect(parts(page)).toHaveText(['Bash', 'sleep 2', 'running'])
   claude.exit(1)
+  await expect(page.locator('.turn')).toHaveCount(2)
+  await page.locator('.turn').last().click()
   await expect(parts(page)).toHaveText(['Bash', 'sleep 2', 'failed'])
   await expect(page.getByRole('alert')).toBeVisible()
 })
@@ -215,7 +227,7 @@ function search(claude: FakeClaude, id: string, name = 'Grep') {
   claude.completeAction(id, '')
 }
 
-test.describe('reads and searches in a row', () => {
+test.describe('actions in a row', () => {
   test('show as one line with their counts, and open and close with a click', async ({ page, claude }) => {
     search(claude, 'first')
     await expect(rows(page)).toHaveText(['Grepfirstdone'])
@@ -245,7 +257,7 @@ test.describe('reads and searches in a row', () => {
     await expect(rows(page)).toHaveText(['Read 1 file', 'Next', 'Searched 3 times'])
   })
 
-  test('end at text, a prompt, a notice, another action and a failure', async ({ page, claude }) => {
+  test('end at text, a notice and a prompt', async ({ page, claude }) => {
     const pair = (id: string) => {
       search(claude, `${id}1`)
       search(claude, `${id}2`)
@@ -259,31 +271,34 @@ test.describe('reads and searches in a row', () => {
     claude.startAction('failed', 'Read', { file_path: '/no.ts' })
     claude.failAction('failed', 'No such file')
     pair('d')
+    const messages = page.locator('.messages > :not(.working)')
+    const work = ['Searched 2 times', 'Text', 'Read 1 file, searched 6 times, ran 1 command1 failed']
+    await expect(messages).toHaveText(['Hello', ...work])
     claude.fail('Notice')
     await sendPrompt(page, claude, 'Again')
     pair('e')
-    const searched = 'Searched 2 times'
-    await expect(page.locator('.messages > :not(.working)')).toHaveText([
-      'Hello', searched, 'Text', searched, 'Bashlsdone', searched,
-      'Read/no.tsfailedNo such file', searched, 'Notice', 'Again', searched
-    ])
+    await expect(messages).toHaveText(['Hello', /^Worked for/, 'Notice', 'Again', 'Searched 2 times'])
+    await page.locator('.turn').click()
+    await expect(messages).toHaveText(['Hello', /^Worked for/, ...work, 'Notice', 'Again', 'Searched 2 times'])
   })
 
-  test('end at an action that waits for an approval', async ({ page, claude }) => {
+  test('show an action that waits for an approval only after the answer', async ({ page, claude }) => {
     search(claude, 'a')
     claude.askToRun('fetch', 'WebFetch', { url: 'https://example.com' })
     search(claude, 'b')
-    await expect(page.locator('.action')).toHaveText(['Grepadone', 'Grepbdone'])
+    await expect(group(page)).toHaveText('Searched 2 times')
     await page.getByRole('button', { name: 'Allow' }).click()
-    await expect(rows(page)).toHaveText(['Grepadone', 'WebFetchrunning', 'Grepbdone'])
+    await expect(group(page)).toHaveText('Searched 2 times, used WebFetch 1 timeWebFetch')
+    await group(page).click()
+    await expect(page.locator('.action')).toHaveText(['Grepadone', 'WebFetchrunning', 'Grepbdone'])
   })
 
-  test('take a running action only when it completes, and stay open', async ({ page, claude }) => {
+  test('take a running action, and stay open', async ({ page, claude }) => {
     search(claude, 'a')
     search(claude, 'b')
     await group(page).click()
     claude.startAction('c', 'Read', { file_path: '/c.ts' })
-    await expect(rows(page)).toHaveText(['Searched 2 times', 'Grepadone', 'Grepbdone', 'Read/c.tsrunning'])
+    await expect(rows(page)).toHaveText(['Read 1 file, searched 2 timesRead /c.ts', 'Grepadone', 'Grepbdone', 'Read/c.tsrunning'])
     claude.completeAction('c', '', { type: 'text', file: { numLines: 1 } })
     await expect(rows(page)).toHaveText(['Read 1 file, searched 2 times', 'Grepadone', 'Grepbdone', 'Read/c.ts1 line'])
   })
@@ -328,6 +343,52 @@ test.describe('reads and searches in a row', () => {
     claude.completeText('Next')
     await expect(page.locator('.answer').last()).toHaveText('Next')
     expect(await group(page).boundingBox()).toEqual(position)
+  })
+})
+
+test('names the provider of tools, and keeps changes and failures in a group closed', async ({ page, claude }) => {
+  for (const id of ['a', 'b']) {
+    claude.startAction(id, 'mcp__claude_ai_Slack__slack_read_thread', {})
+    claude.completeAction(id, 'text')
+  }
+  claude.startAction('c', 'Edit', { file_path: '/a.ts' })
+  claude.completeAction('c', '', patch(['+new']))
+  claude.startAction('d', 'Bash', { command: 'false' })
+  claude.failAction('d', 'Exit code 1')
+  await expect(rows(page)).toHaveText(['Edited 1 file, ran 1 command, used Slack 2 times1 failed'])
+  await group(page).click()
+  const boxes = page.locator('.action-box').filter({ visible: true })
+  await expect(rows(page)).toHaveCount(5)
+  await expect(boxes).toHaveCount(0)
+  await line(page).click()
+  await expect(boxes).toHaveText('Exit code 1')
+})
+
+test.describe('finished turn', () => {
+  const turn = (page: Page) => page.locator('.turn')
+
+  test('shows only its answer, and all of its work after a click', async ({ page, claude }) => {
+    claude.completeText('Before')
+    search(claude, 'a')
+    search(claude, 'b')
+    claude.answer('Answer')
+    await expect(rows(page)).toHaveText([/^Worked for \d+s\d\d:\d\d$/, 'Answer'])
+    await turn(page).click()
+    await expect(rows(page)).toHaveText([/^Worked/, 'Before', 'Searched 2 times', 'Answer'])
+    await group(page).click()
+    await group(page).click()
+    await expect(rows(page)).toHaveCount(4)
+    await group(page).click()
+    await turn(page).click()
+    await expect(rows(page)).toHaveCount(2)
+    await page.reload()
+    await expect(rows(page)).toHaveText([/^Worked/, 'Answer'])
+  })
+
+  test('has no line when it used no tools', async ({ page, claude }) => {
+    claude.answer('Answer')
+    await expect(page.locator('.working')).toHaveCount(0)
+    await expect(rows(page)).toHaveText(['Answer'])
   })
 })
 

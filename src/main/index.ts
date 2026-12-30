@@ -6,7 +6,14 @@ import { basename, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { colors } from '../colors'
 import { fileTools, pictureType } from '../files'
-import { loadModels, loadUsage, start, type AgentEvent } from './claude'
+import {
+  loadClaudeSettings,
+  loadFolderSettings,
+  loadModels,
+  loadUsage,
+  start,
+  type AgentEvent
+} from './claude'
 import { readContent } from './files'
 import { endProcesses } from './processes'
 import { openStorage, optionNames, type SavedSession, type SavedWorkspace } from './storage'
@@ -33,6 +40,7 @@ interface OpenSession extends Omit<Session, 'options'>, SavedSession {
   state: 'new' | 'working' | 'ready'
   items: Map<string, Item>
   agent: ReturnType<typeof start> | null
+  turnStartedAt?: number
 }
 
 const defaultTitle = 'New session'
@@ -54,9 +62,17 @@ let usage: Usage = {
 }
 let usageUpdating = false
 let usageRequested = false
-const defaults: Options = { model: null, effort: null, mode: null }
 
-type ReportedOptions = Options & Partial<Pick<SavedSession, 'reportedModel' | 'reportedMode'>>
+type ReportedOptions = Options &
+  Partial<Pick<SavedSession, 'folder' | 'reportedModel' | 'reportedMode'>>
+
+const noOptions: Options = { model: null, effort: null, mode: null }
+const defaults = { ...noOptions }
+const claudeOptions = new Map<string, Options | null>()
+
+function claudeKey({ folder, model, reportedModel }: ReportedOptions) {
+  return JSON.stringify([folder ?? null, reportedModel ?? model])
+}
 
 function addWorkspace(folder: string | null) {
   const id = randomUUID()
@@ -129,7 +145,10 @@ function shortFolder(folder: string | null) {
   return folder && `${folder}/`.startsWith(`${home}/`) ? `~${folder.slice(home.length)}` : folder
 }
 
-function modelOf({ model, reportedModel }: ReportedOptions) {
+function modelOf(options: ReportedOptions) {
+  const { model } = options
+  const reportedModel =
+    options.reportedModel ?? (model === null ? claudeOptions.get(claudeKey(options))?.model : null)
   const matches = models.filter(({ value, resolvedModel }) =>
     reportedModel
       ? [value, resolvedModel].includes(reportedModel)
@@ -166,12 +185,14 @@ function shownOptions(options: ReportedOptions): ShownOptions {
   const { model, effort, mode, reportedModel, reportedMode } = options
   const info = modelOf(options)
   const listed = listedModel(options)
+  const claude = claudeOptions.get(claudeKey(options))
   return {
+    claude,
     model: listed?.value ?? model,
-    modelName: listed?.displayName ?? reportedModel ?? model,
-    effort: lacksEffort(options) ? null : effort,
+    modelName: listed?.displayName ?? reportedModel ?? model ?? claude?.model ?? null,
+    effort: (lacksEffort(options) ? null : effort) ?? claude?.effort ?? null,
     efforts: info ? (info.supportedEffortLevels ?? null) : effort ? [effort] : [],
-    mode: reportedMode ?? mode,
+    mode: reportedMode ?? mode ?? claude?.mode ?? null,
     auto: info?.supportsAutoMode ?? false
   }
 }
@@ -200,7 +221,8 @@ function stateEvent(): StateEvent {
     models: models
       .filter(({ value }) => value !== 'default')
       .map(({ value, displayName }) => ({ value, name: displayName })),
-    defaults: { ...shownOptions(defaults), effort: defaults.effort },
+    defaults: { ...shownOptions(defaults), ...defaults },
+    claudeModel: shownOptions(noOptions).modelName,
     usage,
     front: front.front,
     saveError,
@@ -215,6 +237,7 @@ function openSavedData() {
     const saved = storage.load()
     Object.assign(defaults, saved.defaults)
     for (const { inFront, ...workspace } of saved.workspaces) {
+      workspace.color = colors.find(({ old }) => old === workspace.color)?.value ?? workspace.color
       workspaces.set(workspace.id, workspace)
       if (inFront) front = workspace
     }
@@ -394,6 +417,46 @@ app.whenReady().then(() => {
     sessions.get(front.front)!.unread = false
     save(() => storage!.saveState(workspaces.values(), sessions.values(), front, defaults))
     emit(stateEvent())
+    loadClaudeOptions()
+  }
+
+  const claudeReplies = new Map<string | undefined, ReturnType<typeof loadClaudeSettings>>()
+
+  function askClaude(model?: string) {
+    const reply =
+      claudeReplies.get(model) ?? loadClaudeSettings(app.getPath('userData'), terminal, model)
+    claudeReplies.set(model, reply)
+    return reply
+  }
+
+  async function loadClaudeOption(options: ReportedOptions) {
+    const { folder, model, reportedModel } = options
+    const own = folder ? await loadFolderSettings(folder) : {}
+    const { applied, effective } = await askClaude(reportedModel ?? model ?? own.model)
+    if (!applied) return null
+    const mode = own.permissions?.defaultMode ?? effective?.permissions?.defaultMode ?? 'default'
+    return { model: applied.model, effort: own.effortLevel ?? applied.effort, mode }
+  }
+
+  const claudeLoading = new Set<string>()
+
+  function loadClaudeOptions(again = false) {
+    if (again) claudeReplies.clear()
+    for (const options of [sessions.get(front.front)!, defaults, noOptions]) {
+      const key = claudeKey(options)
+      if (claudeLoading.has(key) || (claudeOptions.has(key) && !again)) continue
+      claudeLoading.add(key)
+      loadClaudeOption(options)
+        .catch((error) => {
+          console.error(error)
+          return null
+        })
+        .then((loaded) => {
+          claudeLoading.delete(key)
+          claudeOptions.set(key, loaded)
+          emit(stateEvent())
+        })
+    }
   }
 
   async function updateUsage() {
@@ -527,6 +590,7 @@ app.whenReady().then(() => {
     if (!sessions.has(session.id)) return
     if (event.type === 'started') {
       session.resumeId = event.resumeId
+      session.turnStartedAt ??= Date.now()
       session.state = 'working'
       session.suggestion = null
       reportModel(session, event.model)
@@ -552,6 +616,11 @@ app.whenReady().then(() => {
         session.unread = true
         session.updatedAt = Date.now()
       }
+      const { turnStartedAt: startedAt } = session
+      if (startedAt) {
+        session.turnStartedAt = undefined
+        setItem(session, { id: randomUUID(), kind: 'turn', startedAt, endedAt: Date.now() })
+      }
       session.state = 'ready'
       changed()
     }
@@ -570,6 +639,17 @@ app.whenReady().then(() => {
     const name = patch.name?.trim()
     if (name && name !== nameOf(workspace)) workspace.name = name
     if (patch.color) workspace.color = patch.color
+    changed()
+  })
+
+  ipcMain.handle('workspace.move', (_, workspaceId: string, step: -1 | 1) => {
+    const order = [...workspaces.values()]
+    const from = order.findIndex(({ id }) => id === workspaceId)
+    const to = from + step
+    if (from < 0 || !order[to]) return
+    ;[order[from], order[to]] = [order[to], order[from]]
+    workspaces.clear()
+    for (const workspace of order) workspaces.set(workspace.id, workspace)
     changed()
   })
 
@@ -597,6 +677,8 @@ app.whenReady().then(() => {
     const unsent = sessionsOf(front).find(({ state }) => state === 'new')
     front.front = unsent?.id ?? addSession(front.id, front.folder)
     changed()
+    // The user can have changed the settings of Claude Code.
+    loadClaudeOptions(true)
   })
 
   ipcMain.handle('session.update', (_, sessionId: string, patch: { title: string }) => {
@@ -683,10 +765,12 @@ app.whenReady().then(() => {
     if (!session?.folder || session.question !== null) return
     if (!text.trim() && !pictures.length) return
     if (session.state === 'new' && session.title === defaultTitle) {
-      session.title = text.trim().split(/\s+/).slice(0, 5).join(' ') || 'Picture'
+      const words = text.replace(/^`{3,}.*$/gm, '').trim()
+      session.title = words.split(/\s+/).slice(0, 5).join(' ') || 'Picture'
     }
     if (session.state === 'new' && lacksEffort(session)) session.effort = null
     workspaces.get(session.workspaceId)!.folder ??= session.folder
+    session.turnStartedAt ??= Date.now()
     session.state = 'working'
     session.suggestion = null
     session.updatedAt = Date.now()
@@ -744,6 +828,7 @@ app.whenReady().then(() => {
       emit(stateEvent())
     })
     .catch(console.error)
+  loadClaudeOptions()
   updateUsage()
 
   window.loadURL(process.env.ELECTRON_RENDERER_URL ?? 'anvil://app/index.html')

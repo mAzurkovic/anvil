@@ -239,6 +239,7 @@ export const test = base.extend<{
   usage: FakeUsage
   usagePort: number
   models: object[] | null
+  claudeSettings: { model: string; efforts: Record<string, string>; mode?: string } | null
   folder: string
   dataFolder: string
   launch: () => Promise<ElectronApplication>
@@ -272,6 +273,7 @@ export const test = base.extend<{
     server.close()
   },
   models: [offeredModels, { option: true }],
+  claudeSettings: [null, { option: true }],
   folder: async ({}, use) => {
     const folder = await realpath(await mkdtemp(join(tmpdir(), 'anvil-')))
     await use(folder)
@@ -282,7 +284,7 @@ export const test = base.extend<{
     await use(folder)
     await rm(folder, { recursive: true, maxRetries: 5 })
   },
-  launch: async ({ claudePort, usagePort, dataFolder, models }, use) => {
+  launch: async ({ claudePort, usagePort, dataFolder, models, claudeSettings }, use) => {
     const launched = new Set<ElectronApplication>()
     await use(async () => {
       const anvil = await _electron.launch({
@@ -292,7 +294,8 @@ export const test = base.extend<{
           ANVIL_CLAUDE_PATH: join(__dirname, 'fake-claude.mjs'),
           FAKE_CLAUDE_PORT: String(claudePort),
           FAKE_USAGE_PORT: String(usagePort),
-          FAKE_CLAUDE_MODELS: JSON.stringify(models)
+          FAKE_CLAUDE_MODELS: JSON.stringify(models),
+          FAKE_CLAUDE_SETTINGS: JSON.stringify(claudeSettings)
         }
       })
       launched.add(anvil)
@@ -367,10 +370,11 @@ export async function startConversation(
   anvil: ElectronApplication,
   page: Page,
   claude: FakeClaude,
-  folder: string
+  folder: string,
+  text = 'Hello'
 ) {
   await selectFolder(anvil, page, folder)
-  await sendPrompt(page, claude, 'Hello')
+  await sendPrompt(page, claude, text)
   claude.begin()
 }
 

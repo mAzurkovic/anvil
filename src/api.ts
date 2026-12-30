@@ -27,7 +27,15 @@ interface ApprovalItem {
   answer: 'allow' | 'deny' | 'closed' | null
 }
 
-type Item = TextItem | ToolItem | ApprovalItem
+// Saved after the last item of a turn.
+interface TurnItem {
+  id: string
+  kind: 'turn'
+  startedAt: number
+  endedAt: number
+}
+
+type Item = TextItem | ToolItem | ApprovalItem | TurnItem
 
 interface Change {
   lines: string[]
@@ -63,6 +71,8 @@ interface Options {
 }
 
 interface ShownOptions extends Options {
+  // What Claude Code uses without a selection. Undefined while it loads, null if Claude Code does not say it.
+  claude?: Options | null
   modelName: string | null
   efforts: string[] | null
   auto: boolean
@@ -112,6 +122,8 @@ interface StateEvent {
   sessions: Session[]
   models: Model[]
   defaults: ShownOptions
+  // The model that Claude Code uses without a selection.
+  claudeModel: string | null
   usage: Usage
   front: string
   saveError: string | null
@@ -142,6 +154,7 @@ interface AnvilApi {
   createWorkspace(): Promise<void>
   renameWorkspace(workspaceId: string, name: string): Promise<void>
   setWorkspaceColor(workspaceId: string, color: string): Promise<void>
+  moveWorkspace(workspaceId: string, step: -1 | 1): Promise<void>
   closeWorkspace(workspaceId: string): Promise<void>
   createSession(workspaceId?: string): Promise<void>
   renameSession(sessionId: string, title: string): Promise<void>

@@ -5,13 +5,18 @@ const modes = [
   { value: 'auto', name: 'Auto' }
 ]
 
-function levelName(level: string) {
+export function levelName(level: string) {
   return level[0].toUpperCase() + level.slice(1)
 }
 
-export function ModeSelect({ options: { mode, auto }, isNew, onChange }: {
+export function modeName(mode: string) {
+  return modes.find(({ value }) => value === mode)?.name ?? mode
+}
+
+export function ModeSelect({ options: { mode, auto }, isNew, unselected, onChange }: {
   options: ShownOptions
   isNew: boolean
+  unselected?: string
   onChange: (patch: Partial<Options>) => void
 }) {
   const offeredModes = modes.filter(({ value }) => value !== 'auto' || auto)
@@ -23,20 +28,21 @@ export function ModeSelect({ options: { mode, auto }, isNew, onChange }: {
       value={mode ?? ''}
       onChange={({ target }) => onChange({ mode: target.value || null })}
     >
-      {(isNew || mode === null) && <option value="" hidden={!isNew}>Default</option>}
+      {unselected && <option value="" hidden={!isNew}>{unselected}</option>}
       {offeredModes.map(({ value, name }) => <option key={value} value={value}>{name}</option>)}
       {mode !== null && !modeOffered && (
         <option value={mode} hidden>
-          {modes.find(({ value }) => value === mode)?.name ?? mode}
+          {modeName(mode)}
         </option>
       )}
     </select>
   )
 }
 
-export function EffortSelect({ effort, efforts, onChange }: {
+export function EffortSelect({ effort, efforts, unselected, onChange }: {
   effort: string | null
   efforts: string[]
+  unselected?: string
   onChange: (patch: Partial<Options>) => void
 }) {
   return (
@@ -44,7 +50,7 @@ export function EffortSelect({ effort, efforts, onChange }: {
       value={effort ?? ''}
       onChange={({ target }) => onChange({ effort: target.value || null })}
     >
-      <option value="">Default</option>
+      {unselected && <option value="">{unselected}</option>}
       {efforts.map((level) => <option key={level} value={level}>{levelName(level)}</option>)}
       {effort !== null && !efforts.includes(effort) && (
         <option value={effort} hidden>{levelName(effort)}</option>
@@ -54,11 +60,14 @@ export function EffortSelect({ effort, efforts, onChange }: {
 }
 
 export function Options({ session, models }: { session: Session; models: Model[] }) {
-  const { model, modelName, effort, efforts, mode } = session.options
+  const { claude, model, modelName, effort, efforts, mode } = session.options
   const isNew = session.state === 'new'
   const menuId = `options-${session.id}`
-  const shownModel = modelName ?? 'Default model'
-  const shownEffort = efforts && `${effort ? levelName(effort) : 'Default'} effort`
+  // "Default" shows only if Claude Code does not say what it uses.
+  const unselected = claude === undefined ? '…' : 'Default'
+  const shownModel = modelName ?? (claude === undefined ? '…' : 'Default model')
+  const shownEffort =
+    efforts && (effort || claude === null) && `${effort ? levelName(effort) : 'Default'} effort`
 
   function change(patch: Partial<Options>) {
     window.anvil.setOptions(session.id, patch)
@@ -68,7 +77,12 @@ export function Options({ session, models }: { session: Session; models: Model[]
     <div className="session-options">
       <label>
         {isNew && mode === null && 'Mode: '}
-        <ModeSelect options={session.options} isNew={isNew} onChange={change} />
+        <ModeSelect
+          options={session.options}
+          isNew={isNew}
+          unselected={claude && mode ? undefined : unselected}
+          onChange={change}
+        />
       </label>
       <button
         type="button"
@@ -83,7 +97,7 @@ export function Options({ session, models }: { session: Session; models: Model[]
       </button>
       <div id={menuId} className={isNew ? 'menu' : 'menu above'} popover="auto">
         <div role="group" aria-label="Model">
-          {[{ value: null, name: 'Default model' }, ...models].map(({ value, name }) => (
+          {[...(claude ? [] : [{ value: null, name: 'Default model' }]), ...models].map(({ value, name }) => (
             <button
               key={value}
               type="button"
@@ -98,7 +112,12 @@ export function Options({ session, models }: { session: Session; models: Model[]
         {efforts && (
           <label className="effort">
             Effort
-            <EffortSelect effort={effort} efforts={efforts} onChange={change} />
+            <EffortSelect
+              effort={effort}
+              efforts={efforts}
+              unselected={claude && effort ? undefined : unselected}
+              onChange={change}
+            />
           </label>
         )}
       </div>

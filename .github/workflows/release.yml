@@ -5,18 +5,32 @@ on:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
   release:
-    runs-on: macos-26
+    needs: test
+    # Linux builds the Mac app, because GitHub often has no free Mac with Apple silicon.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      ELECTRON_INSTALL_PLATFORM: darwin
+      ELECTRON_INSTALL_ARCH: arm64
     steps:
       - uses: actions/checkout@v7
       - run: npm version --no-git-tag-version --allow-same-version "${GITHUB_REF_NAME#v}"
       - run: npm ci
-      - run: npm test
+      - name: Install rcodesign, which signs Mac apps on Linux
+        run: |
+          curl -fsSLo rcodesign.tar.gz https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz
+          echo "dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002  rcodesign.tar.gz" | sha256sum -c
+          sudo tar -xzf rcodesign.tar.gz -C /usr/local/bin --strip-components=1 --wildcards '*/rcodesign'
       - run: npm run package
-      - run: npx playwright test -c tests-app
       - run: gh release create "$GITHUB_REF_NAME" dist/Anvil.zip --verify-tag --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

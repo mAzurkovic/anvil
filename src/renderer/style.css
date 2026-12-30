@@ -282,9 +282,9 @@ main {
 .color {
   flex: none;
   position: absolute;
-  left: 0;
-  width: 3px;
-  height: 16px;
+  left: -7px;
+  width: 4px;
+  height: 22px;
   border-radius: 2px;
 }
 
@@ -366,7 +366,19 @@ dialog:not([open]) {
 }
 
 dialog::backdrop {
-  background: rgb(22 25 29 / 25%);
+  background: rgb(253 253 253 / 45%);
+  backdrop-filter: blur(6px);
+}
+
+dialog,
+dialog::backdrop {
+  animation: appear 140ms ease-out;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }
 
 .close-question {
@@ -401,7 +413,6 @@ dialog::backdrop {
   border: 0;
   border-bottom: 1px solid #e4e4e7;
   outline: 0;
-  font-size: 16px;
 }
 
 .results {
@@ -479,7 +490,7 @@ dialog::backdrop {
 
 .settings h2 {
   margin: 0 0 14px;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 500;
 }
 
@@ -661,17 +672,146 @@ li.usage-line > :last-child {
   text-align: right;
 }
 
+.workspace-menu {
+  width: 204px;
+  padding: 6px;
+  border-radius: 12px;
+}
+
+.workspace-menu > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #2b2e34;
+}
+
+.workspace-menu > button:disabled {
+  background: transparent;
+  color: #a3abb3;
+}
+
+.shortcut {
+  color: #6b7480;
+  font-size: 12px;
+}
+
+:disabled > .shortcut,
+.danger > .shortcut {
+  color: inherit;
+}
+
+.workspace-menu > .danger {
+  color: #c9251a;
+}
+
+.workspace-menu > .danger:hover,
+.workspace-menu > .danger:focus-visible {
+  background: #fdeae8;
+  color: #b42318;
+}
+
+.workspace-menu hr {
+  margin: 6px 10px;
+  border: 0;
+  border-top: 1px solid #e3e6e9;
+}
+
 .colors {
   display: flex;
   justify-content: space-between;
-  padding: 7px 10px;
+  padding: 5px 10px;
 }
 
 .menu .colors button {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.menu .colors .pick-color {
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+}
+
+.color-picker {
+  position-area: bottom span-right;
+  position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  box-sizing: border-box;
+  width: 220px;
+  margin: 8px 0;
+  padding: 10px;
+  border: 1px solid #d5d9dd;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(22 25 29 / 12%);
+}
+
+.shades {
+  position: relative;
+  height: 130px;
+  border-radius: 8px;
+  background-image: linear-gradient(transparent, #000), linear-gradient(90deg, #fff, transparent);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.shades span,
+.color-picker [type='range']::-webkit-slider-thumb {
+  box-sizing: border-box;
   width: 16px;
   height: 16px;
+  border: 2.5px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(22 25 29 / 30%), 0 1px 4px rgb(22 25 29 / 30%);
+}
+
+.shades span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.sidebar .color-picker [type='range'] {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin: 14px 0;
   padding: 0;
+  border: 0;
   border-radius: 5px;
+  appearance: none;
+  background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+}
+
+.color-picker [type='range']::-webkit-slider-thumb {
+  appearance: none;
+}
+
+.color-code {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.color-code span {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+
+.sidebar .color-code input {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 30px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid #d5d9dd;
+  border-radius: 8px;
+  color: #2b2e34;
+  font: 13px 'IBM Plex Mono', monospace;
 }
 
 .menu .colors [aria-pressed='true'] {
@@ -904,7 +1044,7 @@ li.usage-line > :last-child {
 
 h1 {
   margin: 0 0 22px;
-  font-size: 26px;
+  font-size: 20px;
   font-weight: 500;
   text-align: center;
 }
@@ -937,7 +1077,7 @@ h1 {
 
 .prompt,
 .answer {
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .prompt {
@@ -1075,6 +1215,11 @@ h1 {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  dialog,
+  dialog::backdrop {
+    animation: none;
+  }
+
   .sidebar {
     transition: none;
   }
@@ -1087,20 +1232,81 @@ h1 {
 }
 
 .action,
-.action-box,
-.group {
+.action-box {
   font-size: 13px;
 }
 
-.grouped {
-  margin-left: 20px;
-}
-
+.turn,
 .group {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
   padding: 0;
   border: 0;
   background: transparent;
+  color: #5b6570;
   text-align: left;
+}
+
+.turn {
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #e4e4e7;
+}
+
+.turn-time {
+  flex: none;
+  font-size: 12px;
+}
+
+.group-state {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.turn:hover .turn-title,
+.group:hover .group-title {
+  color: #2b2e34;
+}
+
+/* The lines of a folder tree, from a group to each of its tool calls. */
+.grouped {
+  position: relative;
+  margin: -10px 0 0 6px;
+  padding-left: 22px;
+}
+
+.grouped::before,
+.grouped::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  border: 0 solid #d5d9dd;
+}
+
+.grouped::before {
+  top: -8px;
+  bottom: 0;
+  border-left-width: 1px;
+}
+
+.grouped::after {
+  top: 9px;
+  width: 14px;
+  border-top-width: 1px;
+}
+
+.grouped:not(:has(+ .grouped))::before {
+  bottom: auto;
+  height: 17px;
+}
+
+.grouped > div.action-line {
+  padding-left: 21px;
 }
 
 .action-line {
@@ -1122,7 +1328,8 @@ summary.action-line {
 }
 
 summary.action-line::before,
-.group::before {
+.turn-title::after,
+.group-title::after {
   content: '';
   flex: none;
   width: 5px;
@@ -1133,8 +1340,15 @@ summary.action-line::before,
   transform: rotate(-45deg);
 }
 
+.turn-title::after,
+.group-title::after {
+  display: inline-block;
+  margin: 0 0 2px 9px;
+}
+
 details[open] > summary::before,
-.group[aria-expanded='true']::before {
+[aria-expanded='true'] > .turn-title::after,
+[aria-expanded='true'] > .group-title::after {
   transform: rotate(45deg);
 }
 
@@ -1246,7 +1460,6 @@ details[open] > summary::before,
 }
 
 .answer {
-  max-width: 68ch;
   line-height: 1.55;
 }
 
@@ -1260,17 +1473,17 @@ details[open] > summary::before,
 
 .answer h1 {
   margin: 20px 0 12px;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 600;
   text-align: left;
 }
 
 .answer h2 {
-  font-size: 17px;
+  font-size: 16px;
 }
 
 .answer h3 {
-  font-size: 16px;
+  font-size: 15px;
 }
 
 .answer a {
@@ -1307,7 +1520,6 @@ kbd,
 .inbox-workspace,
 .action,
 .action-box,
-.group,
 .path {
   font-family: 'IBM Plex Mono', monospace;
 }
@@ -1412,7 +1624,7 @@ code {
   inset: 0;
   padding: 0 2px;
   overflow: hidden;
-  font-size: 16px;
+  font-size: 14px;
   white-space: pre-wrap;
   overflow-wrap: break-word;
   pointer-events: none;
@@ -1442,13 +1654,46 @@ code {
   background: #d5e2fc;
 }
 
+.parts {
+  display: grid;
+}
+
+.with-code {
+  gap: 6px;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
 .prompt-box textarea {
   padding: 0 2px;
   border: 0;
   outline: 0;
   resize: none;
   background: transparent;
-  font-size: 16px;
+  font-size: 14px;
+}
+
+.with-code textarea {
+  box-sizing: border-box;
+  min-width: 0;
+  overflow-y: hidden;
+  field-sizing: content;
+}
+
+.prompt-box .code,
+.prompt pre {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #dde1e5;
+  border-radius: 8px;
+  background: #fff;
+  font: 13px/1.45 'IBM Plex Mono', monospace;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.prompt-box .code:focus {
+  border-color: #b4bcc4;
 }
 
 .prompt-box button {

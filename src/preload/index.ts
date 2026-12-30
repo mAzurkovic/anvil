@@ -7,6 +7,7 @@ const api: AnvilApi = {
     ipcRenderer.invoke('workspace.update', workspaceId, { name }),
   setWorkspaceColor: (workspaceId, color) =>
     ipcRenderer.invoke('workspace.update', workspaceId, { color }),
+  moveWorkspace: (workspaceId, step) => ipcRenderer.invoke('workspace.move', workspaceId, step),
   closeWorkspace: (workspaceId) => ipcRenderer.invoke('workspace.close', workspaceId),
   createSession: (workspaceId) => ipcRenderer.invoke('session.create', workspaceId),
   renameSession: (sessionId, title) => ipcRenderer.invoke('session.update', sessionId, { title }),

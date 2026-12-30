@@ -52,8 +52,10 @@ const newNotice = 'A new conversation started.'
 
 const getState = (page: Page) =>
   page.evaluate(async () => {
-    const { usage, ...saved } = await window.anvil.getState()
-    return saved
+    const { usage, defaults, sessions, ...saved } = await window.anvil.getState()
+    // Anvil asks Claude Code for its own settings again after a restart.
+    for (const options of [defaults, ...sessions.map(({ options }) => options)]) delete options.claude
+    return { ...saved, defaults, sessions }
   })
 
 async function getChats(page: Page) {
@@ -110,8 +112,8 @@ test('keeps the workspaces, the sessions and what is in front', async ({ anvil, 
   await page.getByRole('textbox', { name: 'Workspace name' }).fill('Later')
   await page.getByRole('textbox', { name: 'Workspace name' }).press('Enter')
   await page.getByRole('button', { name: 'Options for Later' }).click()
-  await page.getByRole('button', { name: 'Olive', exact: true }).click()
-  await expect(page.locator('.color').last()).toHaveCSS('background-color', 'rgb(106, 118, 27)')
+  await page.getByRole('button', { name: 'Lime', exact: true }).click()
+  await expect(page.locator('.color').last()).toHaveCSS('background-color', 'rgb(126, 217, 0)')
   await page.keyboard.press('Escape')
   await page.locator('.sidebar-sessions .sidebar-text').nth(1).dblclick()
   await page.getByRole('textbox', { name: 'Session name' }).fill('Login bug')
@@ -129,7 +131,7 @@ test('keeps the workspaces, the sessions and what is in front', async ({ anvil, 
   await expect(message(after)).toHaveValue('')
   await expect(after.getByRole('button', { name: other })).toBeVisible()
   await expect(after.locator('.sidebar-sessions .sidebar-text')).toHaveText(['Hello', 'Login bug', 'New session'])
-  await expect(after.locator('.color').last()).toHaveCSS('background-color', 'rgb(106, 118, 27)')
+  await expect(after.locator('.color').last()).toHaveCSS('background-color', 'rgb(126, 217, 0)')
   await after.locator('.sidebar-row > .arrow + .sidebar-name').first().click()
   await expect(titles(after)).toHaveText(['Hello', 'Login bug'])
   await expect(frontTab(after)).toHaveText('Hello')
@@ -154,10 +156,12 @@ test('keeps each kind of item, closes the outputs and shows the end of the chat'
   claude.completeText('line\n\n'.repeat(80))
   claude.fail('API Error: overloaded')
   await expect(notices(page)).toHaveText('API Error: overloaded')
+  await page.locator('.turn').click()
+  await page.locator('.group').click()
   await page.locator('.action-line').first().click()
   await expect(page.locator('.action-box').filter({ hasText: 'file.txt' })).toBeVisible()
   const before = await getChats(page)
-  expect(new Set(before[0].map(({ kind }) => kind)).size).toBe(5)
+  expect(new Set(before[0].map(({ kind }) => kind)).size).toBe(6)
 
   const { page: after } = await restart()
   await expect(notices(after)).toHaveText('API Error: overloaded')
@@ -568,4 +572,14 @@ test('a development copy does not use the data of the installed Anvil', async ({
   await anvil.close()
   expect(await readFile(installed, 'utf8')).toBe('data of the installed Anvil')
   expect(await readdir(dataFolder)).toContain('anvil-dev.db')
+})
+
+test('gives a workspace from an older version the new shade of its color', async ({ anvil, page, claude, folder, dataFolder, launch }) => {
+  await answerFirst(anvil, page, claude, folder)
+  await anvil.close()
+  const database = new DatabaseSync(databaseFile(dataFolder))
+  database.exec("UPDATE workspace SET color = '#a03a7e'")
+  database.close()
+  const after = await (await launch()).firstWindow()
+  await expect(after.locator('.color')).toHaveCSS('background-color', 'rgb(255, 46, 147)')
 })
