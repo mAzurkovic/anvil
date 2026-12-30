@@ -259,6 +259,15 @@ test.describe('with sessions in two workspaces', () => {
     })
   }
 
+  test('shortcuts work immediately after Escape', async ({ page }) => {
+    for (let time = 0; time < 10; time++) {
+      await openSearch(page)
+      await page.keyboard.press('Escape')
+    }
+    await page.keyboard.press('Meta+1')
+    await expect(frontTab(page)).toHaveText('Hello')
+  })
+
   test('the other shortcuts do nothing while search is open', async ({ page }) => {
     await openSearch(page)
     for (const key of ['t', 'w', '1']) await page.keyboard.press(`Meta+${key}`)
