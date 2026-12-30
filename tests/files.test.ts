@@ -240,8 +240,8 @@ test('starts at half of the space, and keeps the chat and the panel in view', as
     await page.mouse.up()
   }
   const right = await page.evaluate(() => window.innerWidth)
-  await drag(right - 500)
-  await expect.poll(() => widthOf('.file-panel')).toBe(500)
+  await drag(right - 380)
+  await expect.poll(() => widthOf('.file-panel')).toBe(380)
   await drag(right - 1)
   await expect.poll(() => widthOf('.file-panel')).toBe(320)
   await drag(0)

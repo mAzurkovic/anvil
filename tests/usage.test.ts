@@ -330,17 +330,16 @@ test.describe('open and close', () => {
       await expect(page.locator('dialog :focus')).toHaveCount(1)
     })
   }
+})
 
-  test('the keyboard opens and closes the panel', async ({ page }) => {
-    await page.keyboard.press('Escape')
-    await expect(panel(page)).toHaveCount(0)
-    await settings(page).focus()
-    await page.keyboard.press('Tab')
-    await expect(ring(page)).toBeFocused()
-    await page.keyboard.press('Enter')
-    await expect(panel(page)).toBeVisible()
-    await page.keyboard.press('Enter')
-    await expect(panel(page)).toHaveCount(0)
-    await expect(message(page)).toBeFocused()
-  })
+test('the keyboard opens and closes the panel', async ({ page }) => {
+  await expectRing(page, 19)
+  await settings(page).focus()
+  await page.keyboard.press('Tab')
+  await expect(ring(page)).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(panel(page)).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(panel(page)).toHaveCount(0)
+  await expect(message(page)).toBeFocused()
 })
