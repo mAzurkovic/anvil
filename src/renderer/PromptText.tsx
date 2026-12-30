@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { Link } from './Markdown'
 
 export interface Part {
   text: string
@@ -38,14 +39,30 @@ export function toDraft(text: string): Part[] {
   return toText(parts) === text ? parts : [{ text }]
 }
 
+// A web link ends before punctuation, and before a bracket that it does not open.
+const webLink = /\b(https?:\/\/(?:\([^\s()<>"`]*\)|[^\s()<>"`])*(?:\([^\s()<>"`]*\)|[^\s()<>"`.,:;!?'*\]}]))/i
+
+// Each second piece is a link.
+const splitLinks = (text: string) => text.split(webLink)
+
+function LinkedText({ text }: { text: string }) {
+  return (
+    <div>
+      {splitLinks(text).map((piece, index) =>
+        index % 2 ? <Link key={index} href={piece}>{piece}</Link> : piece
+      )}
+    </div>
+  )
+}
+
 export function SentText({ text }: { text: string }) {
   const parts = toParts(text)
-  if (parts.length === 1) return text
+  if (parts.length === 1) return <LinkedText text={text} />
   return parts.map((part, index) =>
     isCode(part) ? (
       <pre key={index}><code>{part.text}</code></pre>
     ) : (
-      part.text.trim() && <div key={index}>{part.text}</div>
+      part.text.trim() && <LinkedText key={index} text={part.text} />
     )
   )
 }
@@ -133,32 +150,45 @@ export function PromptText({ parts, promptRef, placeholder, description, readOnl
 
   return (
     <div className={parts.length > 1 ? 'parts with-code' : 'parts'} ref={fields}>
-      {parts.map((part, index) => (
-        <textarea
-          key={index}
-          ref={index === current ? promptRef : undefined}
-          className={isCode(part) ? 'code' : undefined}
-          aria-label={isCode(part) ? 'Code' : 'Message'}
-          aria-description={description}
-          rows={parts.length > 1 ? 1 : 3}
-          placeholder={parts.length > 1 ? undefined : placeholder}
-          spellCheck={isCode(part) ? false : undefined}
-          value={part.text}
-          readOnly={readOnly}
-          onFocus={() => setFocused(index)}
-          onChange={({ target }) =>
-            onChange(parts.with(index, { ...part, text: target.value }))
-          }
-          onKeyDown={(event) => {
-            // The arrows first bring back sent messages, then move between the parts.
-            const arrow = event.key.startsWith('Arrow')
-            if (!arrow && editParts(event, index)) return event.preventDefault()
-            if (isCode(part) && event.key === 'Enter' && !event.metaKey) return
-            onKeyDown(event)
-            if (arrow && !event.defaultPrevented && editParts(event, index)) event.preventDefault()
-          }}
-        />
-      ))}
+      {parts.map((part, index) => {
+        const pieces = isCode(part) ? [] : splitLinks(part.text)
+        const linked = pieces.length > 1
+        const gridArea = `${index + 1} / 1`
+        return (
+          <Fragment key={index}>
+            {/* A text field has only one color, so this text shows in place of its own. */}
+            {linked && (
+              <div className="link-colors" aria-hidden="true" style={{ gridArea }}>
+                {pieces.map((piece, index) => (index % 2 ? <span key={index}>{piece}</span> : piece))}
+              </div>
+            )}
+            <textarea
+              ref={index === current ? promptRef : undefined}
+              className={isCode(part) ? 'code' : linked ? 'linked' : undefined}
+              aria-label={isCode(part) ? 'Code' : 'Message'}
+              aria-description={description}
+              rows={1}
+              style={{ gridArea }}
+              placeholder={parts.length > 1 ? undefined : placeholder}
+              spellCheck={isCode(part) ? false : undefined}
+              value={part.text}
+              readOnly={readOnly}
+              onFocus={() => setFocused(index)}
+              onChange={({ target }) =>
+                onChange(parts.with(index, { ...part, text: target.value }))
+              }
+              onKeyDown={(event) => {
+                // The arrows first bring back sent messages, then move between the parts.
+                const arrow = event.key.startsWith('Arrow')
+                if (!arrow && editParts(event, index)) return event.preventDefault()
+                if (isCode(part) && event.key === 'Enter' && !event.metaKey) return
+                onKeyDown(event)
+                if (arrow && !event.defaultPrevented && editParts(event, index)) event.preventDefault()
+              }}
+            />
+          </Fragment>
+        )
+      })}
     </div>
   )
 }
