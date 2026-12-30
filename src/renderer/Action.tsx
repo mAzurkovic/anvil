@@ -58,8 +58,8 @@ export const Action = memo(function Action({ item, open, grouped, onToggle, onOp
   const [shortened, setShortened] = useState(false)
   const changes = item.changes?.length ? <ChangeBox changes={item.changes} /> : null
   const output = item.output && !changes ? <TextBox text={item.output} /> : null
-  const hiddenOutput = item.state === 'done' ? output : null
-  const canOpen = shortened || hiddenOutput !== null
+  const hidden = grouped ? (changes ?? output) : item.state === 'done' ? output : null
+  const canOpen = shortened || hidden !== null
 
   const line = (
     <>
@@ -103,12 +103,12 @@ export const Action = memo(function Action({ item, open, grouped, onToggle, onOp
           >
             {line}
           </summary>
-          {hiddenOutput}
+          {hidden}
         </details>
       ) : (
         <div className="action-line">{line}</div>
       )}
-      {changes ?? (hiddenOutput ? null : output)}
+      {hidden ? null : (changes ?? output)}
     </div>
   )
 })

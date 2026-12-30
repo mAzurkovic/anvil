@@ -32,6 +32,7 @@ interface OpenSession extends Omit<Session, 'options'>, SavedSession {
   state: 'new' | 'working' | 'ready'
   items: Map<string, Item>
   agent: ReturnType<typeof start> | null
+  turnStartedAt?: number
 }
 
 const defaultTitle = 'New session'
@@ -459,6 +460,7 @@ app.whenReady().then(() => {
     if (!sessions.has(session.id)) return
     if (event.type === 'started') {
       session.resumeId = event.resumeId
+      session.turnStartedAt ??= Date.now()
       session.state = 'working'
       session.suggestion = null
       reportModel(session, event.model)
@@ -483,6 +485,11 @@ app.whenReady().then(() => {
       if (event.type === 'turnEnd' || session.state === 'working') {
         session.unread = true
         session.updatedAt = Date.now()
+      }
+      const { turnStartedAt: startedAt } = session
+      if (startedAt) {
+        session.turnStartedAt = undefined
+        setItem(session, { id: randomUUID(), kind: 'turn', startedAt, endedAt: Date.now() })
       }
       session.state = 'ready'
       changed()
@@ -599,6 +606,7 @@ app.whenReady().then(() => {
     }
     if (session.state === 'new' && lacksEffort(session)) session.effort = null
     workspaces.get(session.workspaceId)!.folder ??= session.folder
+    session.turnStartedAt ??= Date.now()
     session.state = 'working'
     session.suggestion = null
     session.updatedAt = Date.now()

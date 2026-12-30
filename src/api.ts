@@ -27,7 +27,15 @@ interface ApprovalItem {
   answer: 'allow' | 'deny' | 'closed' | null
 }
 
-type Item = TextItem | ToolItem | ApprovalItem
+// Saved after the last item of a turn.
+interface TurnItem {
+  id: string
+  kind: 'turn'
+  startedAt: number
+  endedAt: number
+}
+
+type Item = TextItem | ToolItem | ApprovalItem | TurnItem
 
 interface Change {
   lines: string[]
