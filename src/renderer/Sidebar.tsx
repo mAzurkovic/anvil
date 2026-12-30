@@ -9,6 +9,7 @@ import {
 } from 'react'
 import logo from '../../design/logo/logo.svg'
 import { colors } from '../colors'
+import { ColorPicker } from './ColorPicker'
 import { showsDot, StateDot } from './StateDot'
 import { CloseSession, IconButton, SidebarButton } from './Tabs'
 import { UsageRing } from './Usage'
@@ -103,10 +104,12 @@ export function Sidebar({ state, open, width, onHide, onSearch, onSettings, onPo
             <path d="M14 7V5.5a1 1 0 0 0-1-1H8L6.5 3H3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h5M12 9.5v5M9.5 12h5" />
           </IconButton>
         </div>
-        {state.workspaces.map((workspace) => (
+        {state.workspaces.map((workspace, index) => (
           <WorkspaceGroup
             key={workspace.id}
             workspace={workspace}
+            isFirst={index === 0}
+            isLast={index === state.workspaces.length - 1}
             sessions={state.sessions.filter(({ workspaceId }) => workspaceId === workspace.id)}
             front={state.front}
             firstClick={firstClick}
@@ -278,8 +281,10 @@ function SessionRow({ session, current, firstClick, onPoint, focusPrompt }: {
   )
 }
 
-function WorkspaceGroup({ workspace, sessions, front, firstClick, onPoint, focusPrompt }: {
+function WorkspaceGroup({ workspace, isFirst, isLast, sessions, front, firstClick, onPoint, focusPrompt }: {
   workspace: Workspace
+  isFirst: boolean
+  isLast: boolean
   onPoint: (sessionId: string) => void
   sessions: Session[]
   front: string
@@ -289,6 +294,9 @@ function WorkspaceGroup({ workspace, sessions, front, firstClick, onPoint, focus
   const { id, name, color } = workspace
   const [open, setOpen] = useState(true)
   const [renaming, setRenaming] = useState(false)
+  const menu = useRef<HTMLDivElement>(null)
+  const isOwn = !colors.some(({ value }) => value === color)
+  const swatches = isOwn ? [...colors, { name: 'Your color', value: color }] : colors
   const line = <span className="color" style={{ background: color }} />
   const current = !open && workspace.front === front
   const summary = (
@@ -298,9 +306,45 @@ function WorkspaceGroup({ workspace, sessions, front, firstClick, onPoint, focus
     </>
   )
 
+  function move(step: -1 | 1) {
+    window.anvil.moveWorkspace(id, step)
+    focusPrompt()
+  }
+
+  function item(label: string, key: string, onClick: () => void, disabled = false) {
+    return (
+      <button
+        type="button"
+        className={label === 'Close' ? 'danger' : undefined}
+        aria-keyshortcuts={key}
+        popoverTarget={`menu-${id}`}
+        disabled={disabled}
+        // In a short window, the menu covers its button. Then a double click also hits the menu.
+        onClick={({ detail }) => detail < 2 && onClick()}
+      >
+        {label}
+        <span className="shortcut" aria-hidden="true">{key === 'Backspace' ? '⌫' : key}</span>
+      </button>
+    )
+  }
+
+  // The keys operate only while the menu is open.
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return
+    if (!menu.current?.matches(':popover-open')) return
+    if ((event.target as Element).closest('.color-picker')) return
+    const key = event.key.length === 1 ? event.key.toUpperCase() : event.key
+    const button = [...menu.current.querySelectorAll<HTMLButtonElement>('[aria-keyshortcuts]')].find(
+      ({ ariaKeyShortcuts }) => ariaKeyShortcuts === key
+    )
+    if (!button) return
+    event.preventDefault()
+    button.click()
+  }
+
   return (
     <div>
-      <div className="sidebar-row workspace-row">
+      <div className="sidebar-row workspace-row" onKeyDown={onKeyDown}>
         <button
           type="button"
           className="arrow"
@@ -355,26 +399,15 @@ function WorkspaceGroup({ workspace, sessions, front, firstClick, onPoint, focus
             <circle cx="12.5" cy="8" r=".55" />
           </svg>
         </button>
-        <div id={`menu-${id}`} className="menu" popover="auto">
-          <button
-            type="button"
-            popoverTarget={`menu-${id}`}
-            onClick={() => {
-              window.anvil.createSession(id)
-              focusPrompt()
-            }}
-          >
-            New session
-          </button>
-          <button
-            type="button"
-            popoverTarget={`menu-${id}`}
-            onClick={() => setRenaming(true)}
-          >
-            Rename
-          </button>
+        <div id={`menu-${id}`} ref={menu} className="menu workspace-menu" popover="auto">
+          {item('New session', 'N', () => {
+            window.anvil.createSession(id)
+            focusPrompt()
+          })}
+          {item('Rename', 'R', () => setRenaming(true))}
+          <hr />
           <div className="colors" role="group" aria-label="Color">
-            {colors.map(({ name, value }) => (
+            {swatches.map(({ name, value }) => (
               <button
                 key={value}
                 type="button"
@@ -384,16 +417,31 @@ function WorkspaceGroup({ workspace, sessions, front, firstClick, onPoint, focus
                 onClick={() => window.anvil.setWorkspaceColor(id, value)}
               />
             ))}
+            <button
+              type="button"
+              className="pick-color"
+              aria-label="Pick a color"
+              title="Pick a color"
+              popoverTarget={`picker-${id}`}
+            >
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+                <path d="M9 4.5L11.5 7M10.2 5.8L4.5 11.5 3 13l1.5-.3L10.9 6.4M8.2 3.8l4 4M10 4.6l1.2-1.4a1.3 1.3 0 0 1 1.8 1.8L11.5 6.2" />
+              </svg>
+            </button>
+            <ColorPicker
+              id={`picker-${id}`}
+              color={color}
+              onPick={(value) => window.anvil.setWorkspaceColor(id, value)}
+            />
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              window.anvil.closeWorkspace(id)
-              focusPrompt()
-            }}
-          >
-            Close
-          </button>
+          <hr />
+          {item('Move up', 'U', () => move(-1), isFirst)}
+          {item('Move down', 'D', () => move(1), isLast)}
+          <hr />
+          {item('Close', 'Backspace', () => {
+            window.anvil.closeWorkspace(id)
+            focusPrompt()
+          })}
         </div>
       </div>
       {open && (

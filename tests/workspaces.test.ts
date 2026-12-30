@@ -33,13 +33,13 @@ const colors = (page: Page) =>
     .locator('.color')
     .evaluateAll((squares) => squares.map((square) => getComputedStyle(square).backgroundColor))
 
-const teal = 'rgb(15, 122, 116)'
-const indigo = 'rgb(74, 87, 196)'
-const plum = 'rgb(160, 58, 126)'
-const olive = 'rgb(106, 118, 27)'
-const blue = 'rgb(31, 111, 178)'
+const teal = 'rgb(0, 224, 184)'
+const violet = 'rgb(124, 77, 255)'
+const pink = 'rgb(255, 46, 147)'
+const lime = 'rgb(126, 217, 0)'
+const blue = 'rgb(10, 132, 255)'
 
-async function choose(page: Page, name: string, item: 'New session' | 'Rename' | 'Close') {
+async function choose(page: Page, name: string, item: string) {
   await page.getByRole('button', { name: `Options for ${name}`, exact: true }).click()
   await page.locator('.menu:popover-open').getByRole('button', { name: item, exact: true }).click()
 }
@@ -95,12 +95,12 @@ test.describe('new workspace', () => {
     for (let number = 2; number <= 6; number++) {
       await startIn(anvil, page, claudes, join(folder, `w${number}`), `Session ${number}`)
     }
-    expect(await colors(page)).toEqual([teal, indigo, plum, olive, blue, teal])
+    expect(await colors(page)).toEqual([teal, violet, pink, lime, blue, teal])
     await choose(page, 'w3', 'Close')
     await expect(names(page)).toHaveCount(5)
     await addWorkspace(page).click()
     await expect(names(page)).toHaveCount(6)
-    expect(await colors(page)).toEqual([teal, indigo, olive, blue, teal, plum])
+    expect(await colors(page)).toEqual([teal, violet, lime, blue, teal, pink])
   })
 })
 
@@ -509,7 +509,7 @@ test.describe('name of a session', () => {
 
 test.describe('color', () => {
   const swatches = (page: Page) =>
-    page.getByRole('group', { name: 'Color', exact: true }).getByRole('button')
+    page.getByRole('group', { name: 'Color', exact: true }).locator('[aria-pressed]')
   const swatch = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
   test('changes in the open menu, while the session in front and Claude continue', async ({ anvil, page, claude, claudes, folder }) => {
@@ -520,11 +520,11 @@ test.describe('color', () => {
       await swatches(page).evaluateAll((buttons) =>
         buttons.map((button) => [button.ariaLabel, getComputedStyle(button).backgroundColor])
       )
-    ).toEqual([['Teal', teal], ['Indigo', indigo], ['Plum', plum], ['Olive', olive], ['Blue', blue]])
+    ).toEqual([['Teal', teal], ['Violet', violet], ['Pink', pink], ['Lime', lime], ['Blue', blue]])
     await expect(swatch(page, 'Teal')).toHaveAttribute('aria-pressed', 'true')
-    for (const { name, color } of [{ name: 'Plum', color: plum }, { name: 'Indigo', color: indigo }]) {
+    for (const { name, color } of [{ name: 'Pink', color: pink }, { name: 'Violet', color: violet }]) {
       await swatch(page, name).click()
-      await expect.poll(() => colors(page)).toEqual([color, indigo])
+      await expect.poll(() => colors(page)).toEqual([color, violet])
       await expect(swatch(page, name)).toBeVisible()
       await expect(swatch(page, name)).toHaveCSS('box-shadow', /rgb\(43, 46, 52\)/)
       await expect(swatches(page).and(page.locator('[aria-pressed="true"]'))).toHaveCount(1)
@@ -537,16 +537,115 @@ test.describe('color', () => {
     expect(claude.promptsBeforeStop).toEqual([])
   })
 
+  test('can be one that the user picks, and stays after a reload', async ({ page }) => {
+    const open = () => page.getByRole('button', { name: 'Options for New workspace' }).click()
+    const icon = page.getByRole('button', { name: 'Pick a color' })
+    const code = page.getByLabel('Color code')
+    const shades = page.getByLabel('Saturation and brightness')
+    const own = swatch(page, 'Your color')
+    await open()
+    await expect(own).toHaveCount(0)
+    await icon.click()
+    await expect(code).toHaveValue('#00e0b8')
+    await code.fill('#FF8800')
+    await expect.poll(() => colors(page)).toEqual(['rgb(255, 136, 0)'])
+    await expect(own).toHaveAttribute('aria-pressed', 'true')
+    await expect(icon).toBeVisible()
+
+    const { x, y, width, height } = (await shades.boundingBox())!
+    await page.mouse.move(x + 20, y + 20)
+    await page.mouse.down()
+    await page.mouse.move(x + width + 50, y - 50)
+    await expect(code).toHaveValue('#ff8800')
+    await page.mouse.move(x + width / 2, y + height / 2)
+    await expect(code).toHaveValue('#806240')
+    expect(await colors(page)).toEqual(['rgb(255, 136, 0)'])
+    await page.mouse.up()
+    await expect.poll(() => colors(page)).not.toEqual(['rgb(255, 136, 0)'])
+
+    await code.fill('#ff0000')
+    await page.getByLabel('Hue').fill('240')
+    await page.getByLabel('Hue').press('Shift')
+    await expect.poll(() => colors(page)).toEqual(['rgb(0, 0, 255)'])
+    await shades.press('ArrowLeft')
+    await expect.poll(() => colors(page)).toEqual(['rgb(5, 5, 255)'])
+    await code.press('Backspace')
+    await shades.press('Backspace')
+    await expect(names(page)).toHaveText(['New workspace'])
+    await expect(code).toHaveValue('#0505ff')
+
+    await page.keyboard.press('Escape')
+    await expect(code).toBeHidden()
+    await expect(icon).toBeVisible()
+    await page.reload()
+    await expect.poll(() => colors(page)).toEqual(['rgb(5, 5, 255)'])
+    await open()
+    await swatch(page, 'Pink').click()
+    await expect.poll(() => colors(page)).toEqual([pink])
+    await expect(own).toHaveCount(0)
+    await icon.click()
+    await expect(code).toHaveValue('#ff2e93')
+    await code.fill('#123456')
+    await page.waitForTimeout(200)
+    await expect(code).toHaveValue('#123456')
+    await expect.poll(() => colors(page)).toEqual(['rgb(18, 52, 86)'])
+  })
+
   test('counts for the color of the next workspace', async ({ anvil, page, claude, folder }) => {
     await startConversation(anvil, page, claude, folder)
     await page.getByRole('button', { name: `Options for ${basename(folder)}`, exact: true }).click()
-    await swatch(page, 'Indigo').click()
-    await expect.poll(() => colors(page)).toEqual([indigo])
+    await swatch(page, 'Violet').click()
+    await expect.poll(() => colors(page)).toEqual([violet])
     await page.keyboard.press('Escape')
     await addWorkspace(page).click()
     await expect(names(page)).toHaveCount(2)
-    expect(await colors(page)).toEqual([indigo, teal])
+    expect(await colors(page)).toEqual([violet, teal])
   })
+})
+
+test('moves a workspace up and down, and keeps the order after a reload', async ({ anvil, page, claudes, folder }) => {
+  for (const name of ['a', 'b', 'c']) await startIn(anvil, page, claudes, join(folder, name), name)
+  await choose(page, 'c', 'Move up')
+  await expect(names(page)).toHaveText(['a', 'c', 'b'])
+  await expect(message(page).filter({ visible: true })).toBeFocused()
+  await choose(page, 'a', 'Move down')
+  await expect(names(page)).toHaveText(['c', 'a', 'b'])
+  await expect(frontTab(page)).toHaveText('c')
+  const item = (name: string) => page.locator('.menu:popover-open').getByRole('button', { name, exact: true })
+  await page.getByRole('button', { name: 'Options for c', exact: true }).click()
+  await expect(item('Move up')).toBeDisabled()
+  await expect(item('Move down')).toBeEnabled()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Options for b', exact: true }).click()
+  await expect(item('Move up')).toBeEnabled()
+  await expect(item('Move down')).toBeDisabled()
+  await page.reload()
+  await expect(names(page)).toHaveText(['c', 'a', 'b'])
+})
+
+test('the keys of the menu operate only while it is open', async ({ anvil, page, claudes, folder }) => {
+  for (const name of ['a', 'b']) await startIn(anvil, page, claudes, join(folder, name), name)
+  const open = (name: string) => page.getByRole('button', { name: `Options for ${name}`, exact: true }).click()
+  await open('b')
+  await page.keyboard.press('d')
+  await expect(page.locator('.menu:popover-open')).toHaveCount(1)
+  await page.keyboard.press('u')
+  await expect(names(page)).toHaveText(['b', 'a'])
+  await expect(page.locator('.menu:popover-open')).toHaveCount(0)
+  await page.keyboard.type('nrud')
+  await expect(message(page).filter({ visible: true })).toHaveValue('nrud')
+  await expect(names(page)).toHaveText(['b', 'a'])
+  await open('a')
+  await page.keyboard.press('r')
+  await nameField(page).fill('Renamed')
+  await nameField(page).press('Enter')
+  await expect(names(page)).toHaveText(['b', 'Renamed'])
+  await open('Renamed')
+  await page.keyboard.press('n')
+  await expect(sessionNames(page)).toHaveText(['b', 'a', 'New session'])
+  await open('b')
+  await page.keyboard.press('Backspace')
+  await expect(names(page)).toHaveText(['Renamed'])
 })
 
 test('the menu closes with Escape and with a click outside', async ({ page }) => {
@@ -564,7 +663,7 @@ test('the menu closes with Escape and with a click outside', async ({ page }) =>
 })
 
 test('the menu opens above a button at the bottom edge, so a double click closes no workspace', async ({ anvil, page, claudes, folder }) => {
-  await page.setViewportSize({ width: 1000, height: 350 })
+  await page.setViewportSize({ width: 1000, height: 560 })
   for (const name of ['a', 'b']) await startIn(anvil, page, claudes, join(folder, name), name)
   await addWorkspace(page).click()
   await expect(names(page)).toHaveText(['a', 'b', 'New workspace'])
@@ -578,9 +677,14 @@ test('the menu opens above a button at the bottom edge, so a double click closes
   ]
   expect(menu.y + menu.height).toBeLessThanOrEqual(button.y + 1)
   await page.keyboard.press('Escape')
-  await options.dblclick()
-  await page.waitForTimeout(200)
-  await expect(names(page)).toHaveText(['a', 'b', 'New workspace'])
+  for (const height of [560, 350, 300]) {
+    await page.setViewportSize({ width: 1000, height })
+    await options.dblclick()
+    await page.waitForTimeout(200)
+    await expect(names(page)).toHaveText(['a', 'b', 'New workspace'])
+    await expect(nameField(page)).toHaveCount(0)
+    if (await visible(page, '.menu').count()) await page.keyboard.press('Escape')
+  }
 })
 
 test.describe('close', () => {
@@ -620,8 +724,8 @@ test.describe('close', () => {
   })
 
   for (const { below, hidden } of [
-    { below: 'd', hidden: [] },
-    { below: 'In f', hidden: ['c', 'd', 'e'] }
+    { below: 'e', hidden: [] },
+    { below: 'In f', hidden: ['c'] }
   ]) {
     test(`keeps the session in front for a double click above the row "${below}"`, async ({ anvil, page, claudes, folder }) => {
       await startIn(anvil, page, claudes, join(folder, 'b'), 'In b')

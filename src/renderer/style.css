@@ -282,9 +282,9 @@ main {
 .color {
   flex: none;
   position: absolute;
-  left: 0;
-  width: 3px;
-  height: 16px;
+  left: -7px;
+  width: 4px;
+  height: 22px;
   border-radius: 2px;
 }
 
@@ -642,17 +642,146 @@ li.usage-line > :last-child {
   text-align: right;
 }
 
+.workspace-menu {
+  width: 204px;
+  padding: 6px;
+  border-radius: 12px;
+}
+
+.workspace-menu > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #2b2e34;
+}
+
+.workspace-menu > button:disabled {
+  background: transparent;
+  color: #a3abb3;
+}
+
+.shortcut {
+  color: #6b7480;
+  font-size: 12px;
+}
+
+:disabled > .shortcut,
+.danger > .shortcut {
+  color: inherit;
+}
+
+.workspace-menu > .danger {
+  color: #c9251a;
+}
+
+.workspace-menu > .danger:hover,
+.workspace-menu > .danger:focus-visible {
+  background: #fdeae8;
+  color: #b42318;
+}
+
+.workspace-menu hr {
+  margin: 6px 10px;
+  border: 0;
+  border-top: 1px solid #e3e6e9;
+}
+
 .colors {
   display: flex;
   justify-content: space-between;
-  padding: 7px 10px;
+  padding: 5px 10px;
 }
 
 .menu .colors button {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.menu .colors .pick-color {
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+}
+
+.color-picker {
+  position-area: bottom span-right;
+  position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  box-sizing: border-box;
+  width: 220px;
+  margin: 8px 0;
+  padding: 10px;
+  border: 1px solid #d5d9dd;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(22 25 29 / 12%);
+}
+
+.shades {
+  position: relative;
+  height: 130px;
+  border-radius: 8px;
+  background-image: linear-gradient(transparent, #000), linear-gradient(90deg, #fff, transparent);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.shades span,
+.color-picker [type='range']::-webkit-slider-thumb {
+  box-sizing: border-box;
   width: 16px;
   height: 16px;
+  border: 2.5px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(22 25 29 / 30%), 0 1px 4px rgb(22 25 29 / 30%);
+}
+
+.shades span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.sidebar .color-picker [type='range'] {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin: 14px 0;
   padding: 0;
+  border: 0;
   border-radius: 5px;
+  appearance: none;
+  background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+}
+
+.color-picker [type='range']::-webkit-slider-thumb {
+  appearance: none;
+}
+
+.color-code {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.color-code span {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+
+.sidebar .color-code input {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 30px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid #d5d9dd;
+  border-radius: 8px;
+  color: #2b2e34;
+  font: 13px 'IBM Plex Mono', monospace;
 }
 
 .menu .colors [aria-pressed='true'] {
