@@ -7,6 +7,7 @@ import { createServer, type AddressInfo, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
+import { FakeCodex } from './codex'
 
 export { expect }
 
@@ -234,6 +235,9 @@ export const test = base.extend<{
   claudePort: number
   usage: FakeUsage
   usagePort: number
+  codex: FakeCodex
+  codexInstalled: boolean
+  codexPort: number
   models: object[] | null
   claudeSettings: { model: string; efforts: Record<string, string>; mode?: string } | null
   folder: string
@@ -268,6 +272,17 @@ export const test = base.extend<{
     server.closeAllConnections()
     server.close()
   },
+  codex: async ({}, use) => {
+    await use(new FakeCodex())
+  },
+  codexInstalled: [false, { option: true }],
+  codexPort: async ({ codex }, use) => {
+    const server = createServer((socket) => codex.connect(socket)).listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    await use((server.address() as AddressInfo).port)
+    codex.close()
+    server.close()
+  },
   models: [offeredModels, { option: true }],
   claudeSettings: [null, { option: true }],
   folder: async ({}, use) => {
@@ -280,7 +295,9 @@ export const test = base.extend<{
     await use(folder)
     await rm(folder, { recursive: true, maxRetries: 5 })
   },
-  launch: async ({ claudePort, usagePort, dataFolder, models, claudeSettings }, use) => {
+  launch: async (
+    { claudePort, usagePort, codexPort, codexInstalled, dataFolder, models, claudeSettings }, use
+  ) => {
     const launched: ElectronApplication[] = []
     await use(async () => {
       const anvil = await _electron.launch({
@@ -288,6 +305,8 @@ export const test = base.extend<{
         env: {
           ...(process.env as Record<string, string>),
           ANVIL_CLAUDE_PATH: join(__dirname, 'fake-claude.mjs'),
+          ANVIL_CODEX_PATH: join(__dirname, codexInstalled ? 'fake-codex.mjs' : 'not-installed'),
+          FAKE_CODEX_PORT: String(codexPort),
           FAKE_CLAUDE_PORT: String(claudePort),
           FAKE_USAGE_PORT: String(usagePort),
           FAKE_CLAUDE_MODELS: JSON.stringify(models),

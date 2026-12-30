@@ -170,7 +170,9 @@ test('each default starts as "Default", with the names of a new session', async 
   await expectDefaults(page, 'Default', 'Default', 'Default')
   await openSettings(page)
   const options = (name: string) => setting(page, name).locator('option:not([hidden])')
-  await expect(options('Model')).toHaveText(['Default', 'Opus 5.6', 'Sonnet 5.6', 'Haiku 5.5'])
+  await expect(options('Model')).toHaveText([
+    'Default', 'Opus 5.6', 'Sonnet 5.6', 'Haiku 5.5', 'Codex is not installed'
+  ])
   await expect(options('Effort')).toHaveText(['Default', 'Low', 'Medium', 'High', 'Max'])
   await expect(options('Permission mode')).toHaveText([
     'Default', 'Ask', 'Accept edits', 'Plan', 'Auto'
@@ -317,7 +319,7 @@ test('a saved default effort that the default model does not have stays after a 
   anvil = await launch()
   const page = await anvil.firstWindow()
   await openSettings(page)
-  await expect(setting(page, 'Model').locator('option')).toHaveCount(4)
+  await expect(setting(page, 'Model').locator('option')).toHaveCount(5)
   await expect(setting(page, 'Effort').locator('option:checked')).toHaveText('Xhigh')
   await closeSettings(page)
   await expectOptions(page, 'Default model, Default effort', 'Default')
@@ -408,7 +410,7 @@ test.describe('when Claude Code does not list the default model', () => {
         const page = await anvil.firstWindow()
         await openSettings(page)
         await expect(setting(page, 'Model').locator('option')).toHaveText(
-          models ? ['Default', 'Haiku 5.5', 'opus'] : ['Default', 'opus']
+          ['Default', ...(models ? ['Haiku 5.5'] : []), 'Codex is not installed', 'opus']
         )
         await closeSettings(page)
         await expectDefaults(page, 'opus', 'Max', 'Default')

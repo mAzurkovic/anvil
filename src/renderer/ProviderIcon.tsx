@@ -12,7 +12,13 @@ const providers = {
   }
 }
 
-export function ProviderIcon({ provider }: { provider: keyof typeof providers }) {
+export const agents = ['claude', 'codex'] as const
+
+export function agentName(agent: Agent) {
+  return providers[agent].name
+}
+
+export function ProviderIcon({ provider }: { provider: Agent }) {
   const { name, color, path } = providers[provider]
   return (
     <svg className="provider" role="img" aria-label={name} width="14" height="14" viewBox="0 0 24 24">

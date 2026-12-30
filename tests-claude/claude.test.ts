@@ -12,7 +12,7 @@ async function startConversation(
 ) {
   const anvil = await _electron.launch({
     args: ['-r', join(__dirname, '../tests/hidden.cjs'), '.', `--user-data-dir=${dataFolder}`],
-    env: { ...(process.env as Record<string, string>), ...env }
+    env: { ...(process.env as Record<string, string>), ANVIL_CODEX_PATH: 'not-installed', ...env }
   })
   await anvil.evaluate(({ dialog }, folder) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })

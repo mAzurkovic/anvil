@@ -598,6 +598,10 @@ dialog::backdrop {
   list-style: none;
 }
 
+.usage section + section {
+  margin-top: 12px;
+}
+
 .usage h2 {
   color: #2b2e34;
   font-size: inherit;
@@ -1381,6 +1385,10 @@ details[open] > summary::before,
   border-top: 1px solid #dde1e5;
 }
 
+.change-file {
+  font-weight: 600;
+}
+
 .added {
   color: #1a7434;
 }
@@ -1794,6 +1802,17 @@ code {
 .session-options .menu [aria-pressed='true']::after {
   content: '✓' / '';
   color: #2563eb;
+}
+
+.model-group {
+  padding: 6px 10px 2px;
+  color: #5b6570;
+  font-size: 12px;
+}
+
+.codex-problem {
+  padding: 6px 10px;
+  color: #5b6570;
 }
 
 .session-options .effort {

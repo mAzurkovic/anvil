@@ -128,7 +128,12 @@ export function Sidebar({ state, open, width, onHide, onSearch, onSettings, onPo
           </svg>
           Settings
         </button>
-        <UsageRing usage={state.usage} focusPrompt={focusPrompt} />
+        <UsageRing
+          usage={state.usage}
+          agent={state.sessions.find(({ id }) => id === state.front)!.options.agent}
+          codexProblem={state.codexProblem}
+          focusPrompt={focusPrompt}
+        />
       </div>
     </div>
   )

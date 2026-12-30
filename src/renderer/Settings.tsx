@@ -1,16 +1,24 @@
 import { useLayoutEffect, useRef, type MouseEvent } from 'react'
-import { EffortSelect, levelName, ModeSelect, modeName } from './Options'
+import { codexProblems, EffortSelect, levelName, ModeSelect, modeName } from './Options'
+import { agentName, agents } from './ProviderIcon'
 
-export function Settings({ defaults, claudeModel, models, onClose }: {
+export function Settings({ defaults, claudeModel, models, codexProblem, onClose }: {
   defaults: ShownOptions
   claudeModel: string | null
-  models: Model[]
+  models: StateEvent['models']
+  codexProblem: StateEvent['codexProblem']
   onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const { claude, model, modelName, effort, efforts } = defaults
-  const fromClaude = (name?: string | null) => (name ? `${name} (from Claude Code)` : 'Default')
-  const listed = model === null || models.some(({ value }) => value === model)
+  const { own, agent, model, modelName, effort, efforts } = defaults
+  const from = (agent: Agent, name?: string | null) =>
+    name ? `${name} (from ${agentName(agent)})` : 'Default'
+  const listed = model === null || models[agent].some(({ value }) => value === model)
+
+  function selectModel(model: string | null) {
+    const isCodex = models.codex.some(({ value }) => value === model)
+    window.anvil.setDefaults({ agent: isCodex ? 'codex' : 'claude', model })
+  }
 
   useLayoutEffect(() => dialog.current!.showModal(), [])
 
@@ -30,10 +38,19 @@ export function Settings({ defaults, claudeModel, models, onClose }: {
             Model
             <select
               value={model ?? ''}
-              onChange={({ target }) => window.anvil.setDefaults({ model: target.value || null })}
+              onChange={({ target }) => selectModel(target.value || null)}
             >
-              <option value="">{fromClaude(claudeModel)}</option>
-              {models.map(({ value, name }) => <option key={value} value={value}>{name}</option>)}
+              <option value="">{from('claude', claudeModel)}</option>
+              {agents.map((group) => (
+                <optgroup key={group} label={agentName(group)}>
+                  {models[group].map(({ value, name }) => (
+                    <option key={value} value={value}>{name}</option>
+                  ))}
+                  {group === 'codex' && codexProblem && (
+                    <option disabled>{codexProblems[codexProblem]}</option>
+                  )}
+                </optgroup>
+              ))}
               {!listed && <option value={model}>{modelName}</option>}
             </select>
           </label>
@@ -43,7 +60,7 @@ export function Settings({ defaults, claudeModel, models, onClose }: {
               <EffortSelect
                 effort={effort}
                 efforts={efforts}
-                unselected={fromClaude(claude?.effort && levelName(claude.effort))}
+                unselected={from(agent, own?.effort && levelName(own.effort))}
                 onChange={window.anvil.setDefaults}
               />
             </label>
@@ -53,7 +70,7 @@ export function Settings({ defaults, claudeModel, models, onClose }: {
             <ModeSelect
               options={defaults}
               isNew
-              unselected={fromClaude(claude?.mode && modeName(claude.mode))}
+              unselected={from(agent, own?.mode && modeName(own.mode))}
               onChange={window.anvil.setDefaults}
             />
           </label>

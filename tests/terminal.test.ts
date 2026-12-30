@@ -81,6 +81,13 @@ test('keeps the basic environment when the shell stops', async ({ home }) => {
   })
 })
 
+test('finds Codex in PATH', async ({ home }) => {
+  await writeFile(join(home, '.zprofile'), 'export PATH="$HOME/tools:/usr/bin:/bin"\n')
+  expect((await read(home, '/bin/zsh')).codex).toBeUndefined()
+  await addProgram(join(home, 'tools/codex'))
+  expect((await read(home, '/bin/zsh')).codex).toBe(join(home, 'tools/codex'))
+})
+
 test('keeps the basic environment when the shell does not exist', async ({ home }) => {
   const { env, failure } = await read(home, join(home, 'missing'))
   expect(env.PATH).toBe(basicPath)
