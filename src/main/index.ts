@@ -787,7 +787,9 @@ app.whenReady().then(() => {
   })
 
   ipcMain.handle('session.complete', (_, sessionId: string, word: string) => {
-    const folder = sessions.get(sessionId)?.folder
+    const session = sessions.get(sessionId)
+    if (session?.agent === 'codex') return []
+    const folder = session?.folder
     if (!folder && word[0] === '@') return []
     return complete(folder ?? app.getPath('userData'), word, terminal)
   })

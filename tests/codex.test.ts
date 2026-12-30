@@ -930,6 +930,32 @@ test.describe('with Codex', () => {
     expect(codex.sent('thread/start')).toEqual([])
   })
 
+  test('does not offer the commands and files of Claude Code', async ({ anvil, page, codex, folder }) => {
+    await prepare(anvil, page, folder)
+    const offered = () => page.evaluate(async () => {
+      const { front } = await window.anvil.getState()
+      return [await window.anvil.complete(front, '/'), await window.anvil.complete(front, '@s')]
+    })
+    expect(await offered()).toEqual([[], []])
+    await message(page).pressSequentially('/ship')
+    await sendToCodex(page, codex, '/ship @src/login.ts')
+    expect(await offered()).toEqual([[], []])
+    expect(codex.prompts).toEqual(['/ship @src/login.ts'])
+  })
+
+  test('shows the format of a prompt, and Codex gets the text as it is', async ({
+    anvil, page, codex, folder
+  }) => {
+    await prepare(anvil, page, folder)
+    const text = '- **Bold** and `code`'
+    await message(page).fill(text)
+    await expect(page.locator('.draft .draft-bold')).toHaveText('**Bold**')
+    await sendToCodex(page, codex, text)
+    await expect(page.locator('.prompt strong')).toHaveText('Bold')
+    await expect(page.locator('.prompt code')).toHaveText('code')
+    expect(codex.prompts).toEqual([text])
+  })
+
   test('shows a link in a sent message, and Codex gets the text as it is', async ({
     anvil, page, codex, folder
   }) => {
