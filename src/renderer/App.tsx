@@ -32,6 +32,7 @@ import { CloseButton, Tabs } from './Tabs'
 
 const REPLY_TIMEOUT_MS = 5000
 const END_TOLERANCE_PX = 2
+const MAX_OPEN_CHATS = 5
 const noItems: Item[] = []
 
 function frontSessions({ sessions, front }: StateEvent) {
@@ -221,20 +222,37 @@ function Message({ sessionId, item }: { sessionId: string; item: TextItem }) {
   return <div className="answer"><Markdown text={item.text} /></div>
 }
 
-function Chat({ sessionId, items, working, onOpenFile }: {
+// What the user sees of a chat. It stays when the chat closes to free its memory.
+interface ChatView {
+  following: boolean
+  top: number
+  actions: ReadonlySet<string>
+  groups: ReadonlySet<string>
+  turns: ReadonlySet<string>
+}
+
+const newView = (): ChatView => ({
+  following: true,
+  top: 0,
+  actions: new Set(),
+  groups: new Set(),
+  turns: new Set()
+})
+
+function Chat({ sessionId, view, items, working, onOpenFile }: {
   sessionId: string
+  view: ChatView
   items: Item[]
   working: boolean
   onOpenFile: (item: ToolItem) => void
 }) {
   const chat = useRef<HTMLDivElement>(null)
-  const following = useRef(true)
-  const lastTop = useRef(0)
+  const restored = useRef(false)
   const latestItems = useRef(items)
   latestItems.current = items
-  const [openActions, setOpenActions] = useState<ReadonlySet<string>>(new Set())
-  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set())
-  const [openTurns, setOpenTurns] = useState<ReadonlySet<string>>(new Set())
+  const [openActions, setOpenActions] = useState(view.actions)
+  const [openGroups, setOpenGroups] = useState(view.groups)
+  const [openTurns, setOpenTurns] = useState(view.turns)
 
   const approvals = items
     .filter((item) => item.kind === 'approval')
@@ -330,13 +348,22 @@ function Chat({ sessionId, items, working, onOpenFile }: {
   }
 
   function follow() {
-    if (!following.current) return
-    chat.current!.scrollTop = chat.current!.scrollHeight
-    lastTop.current = chat.current!.scrollTop
+    // A hidden chat has no size and cannot scroll.
+    if (!chat.current!.clientHeight) return
+    if (view.following) {
+      chat.current!.scrollTop = chat.current!.scrollHeight
+      view.top = chat.current!.scrollTop
+    } else if (!restored.current) {
+      chat.current!.scrollTop = view.top
+    }
+    restored.current = true
   }
 
   useLayoutEffect(follow, [items, working])
-  useLayoutEffect(() => { following.current = atEnd() }, [openActions, openGroups, openTurns])
+  useLayoutEffect(() => {
+    Object.assign(view, { actions: openActions, groups: openGroups, turns: openTurns })
+    if (chat.current!.clientHeight) view.following = atEnd()
+  }, [openActions, openGroups, openTurns])
 
   useLayoutEffect(() => {
     const observer = new ResizeObserver(follow)
@@ -349,9 +376,9 @@ function Chat({ sessionId, items, working, onOpenFile }: {
       className="chat"
       ref={chat}
       onScroll={({ currentTarget: { scrollTop } }) => {
-        if (atEnd()) following.current = true
-        else if (scrollTop < lastTop.current) following.current = false
-        lastTop.current = scrollTop
+        if (atEnd()) view.following = true
+        else if (scrollTop < view.top) view.following = false
+        view.top = scrollTop
       }}
     >
       <div className="messages">
@@ -582,18 +609,17 @@ const SessionView = memo(function SessionView({
   models,
   items,
   front,
-  pointed,
+  shown,
   frontPrompt
 }: {
   session: Session
   models: Model[]
   items: Item[]
   front: boolean
-  pointed: boolean
+  shown: boolean
   frontPrompt: RefObject<HTMLTextAreaElement | null>
 }) {
-  const shown = useRef(front)
-  if (front || pointed) shown.current = true
+  const [view] = useState(newView)
   const [file, setFile] = useState<OpenFile | null>(null)
   const openFile = useCallback((item: ToolItem) => setFile({ item, view: 'File' }), [])
 
@@ -608,9 +634,11 @@ const SessionView = memo(function SessionView({
         {session.state === 'new' ? (
           <h1>What should we work on?</h1>
         ) : (
-          shown.current && (
+          // Closing a chat loses an answer that the user did not send.
+          (shown || session.state === 'needs') && (
             <Chat
               sessionId={session.id}
+              view={view}
               items={items}
               working={session.state === 'working'}
               onOpenFile={openFile}
@@ -650,6 +678,11 @@ export function App() {
   const frontPrompt = useRef<HTMLTextAreaElement>(null)
   const lastFront = useRef<string>(undefined)
   const dialogClosed = useRef(false)
+  const lastShown = useRef<string[]>([])
+  if (state && lastShown.current[0] !== state.front) {
+    const others = lastShown.current.filter((id) => id !== state.front)
+    lastShown.current = [state.front, ...others].slice(0, MAX_OPEN_CHATS)
+  }
 
   function focusPrompt() {
     frontPrompt.current?.focus()
@@ -809,7 +842,7 @@ export function App() {
                 models={state.models}
                 items={items.get(session.id) ?? noItems}
                 front={session.id === state.front}
-                pointed={session.id === pointedId}
+                shown={session.id === pointedId || lastShown.current.includes(session.id)}
                 frontPrompt={frontPrompt}
               />
             ))}
