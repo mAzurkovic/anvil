@@ -10,11 +10,12 @@ app.setActivationPolicy?.('prohibited')
 
 dialog.showErrorBox = (title, content) => console.error(`${title}\n${content}`)
 
-// macOS can still draw the window, so it is transparent and lets clicks through.
-// Linux draws a transparent window only about once a second, and its tests run without a screen.
-if (process.platform === 'darwin') app.on('browser-window-created', (_, window) => {
-  window.setOpacity(0)
+app.on('browser-window-created', (_, window) => {
+  // The real mouse pointer must not interrupt a test, for example in the middle of a drag.
   window.setIgnoreMouseEvents(true)
+  // macOS can still draw the window, so it is transparent.
+  // Linux draws a transparent window only about once a second, and its tests run without a screen.
+  if (process.platform === 'darwin') window.setOpacity(0)
 })
 
 // Each update of the screen can arrive late, as on a slow machine.

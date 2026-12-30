@@ -19,14 +19,17 @@ permissions:
   contents: read
 
 concurrency:
-  group: mac-${{ github.ref }}
+  group: mac-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
+  # Only the tests that need a Mac. ci.yml runs all others on Linux.
   test:
-    runs-on: macos-26
+    # GitHub often has no free Mac with Apple silicon.
+    runs-on: macos-15-intel
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - run: npm ci
-      - run: npm test
+      - run: npm test -- tests/install tests/terminal
       - run: npm run test:app
