@@ -195,12 +195,14 @@ function Chat({ sessionId, items, working }: {
   )
 }
 
-function PromptBox({ session, models, promptRef }: {
+function PromptBox({ session, models, sent, promptRef }: {
   session: Session
   models: Model[]
+  sent: string[]
   promptRef?: RefObject<HTMLTextAreaElement | null>
 }) {
   const [text, setText] = useState('')
+  const recalled = useRef(0)
   const empty = text.trim() === ''
   const { question } = session
   const suggestion = question === null && text === '' ? session.suggestion : null
@@ -213,11 +215,25 @@ function PromptBox({ session, models, promptRef }: {
     setText('')
   }
 
-  function onKeyDown(event: KeyboardEvent) {
+  function recall(step: number, { selectionStart, selectionEnd }: HTMLTextAreaElement) {
+    if (text === '') recalled.current = sent.length
+    else if (text !== sent[recalled.current] || selectionStart !== text.length) return false
+    if (selectionStart !== selectionEnd) return false
+    recalled.current = Math.min(Math.max(recalled.current + step, 0), sent.length)
+    setText(sent[recalled.current] ?? '')
+    return true
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     const { shiftKey, ctrlKey, altKey, metaKey } = event
-    if (event.key === 'Tab' && suggestion && !(shiftKey || ctrlKey || altKey || metaKey)) {
+    const plain = !(shiftKey || ctrlKey || altKey || metaKey || event.nativeEvent.isComposing)
+    if (event.key === 'Tab' && suggestion && plain) {
       event.preventDefault()
       return setText(suggestion)
+    }
+    if (['ArrowUp', 'ArrowDown'].includes(event.key) && plain && question === null) {
+      if (recall(event.key === 'ArrowUp' ? -1 : 1, event.currentTarget)) event.preventDefault()
+      return
     }
     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
     event.preventDefault()
@@ -342,7 +358,12 @@ const SessionView = memo(function SessionView({
           <Chat sessionId={session.id} items={items} working={session.state === 'working'} />
         )
       )}
-      <PromptBox session={session} models={models} promptRef={front ? frontPrompt : undefined} />
+      <PromptBox
+        session={session}
+        models={models}
+        sent={items.flatMap((item) => (item.kind === 'user' ? item.text : []))}
+        promptRef={front ? frontPrompt : undefined}
+      />
     </div>
   )
 })
