@@ -550,7 +550,8 @@ export function App() {
     if (!dialog) focusPrompt()
   }, [dialog])
 
-  useEffect(() => {
+  // A layout effect, so a shortcut never uses the tabs from before the last change.
+  useLayoutEffect(() => {
     if (!state) return
     const sessions = frontSessions(state)
 

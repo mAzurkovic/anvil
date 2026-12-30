@@ -283,6 +283,21 @@ test.describe('change of tab', () => {
     await expect(frontTab(page)).toHaveText('Session 3')
   })
 
+  test('follows the position of the tab immediately after a tab closes', async ({ page, claudes }) => {
+    await startNext(page, claudes, 'Second')
+    await startNext(page, claudes, 'Third')
+    await page.evaluate(() => {
+      const observer = new MutationObserver(() => {
+        if (document.querySelectorAll('.tab-name').length !== 2) return
+        observer.disconnect()
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: '1', code: 'Digit1', metaKey: true }))
+      })
+      observer.observe(document.querySelector('.tabs')!, { childList: true, subtree: true })
+    })
+    await closeButton(page, 'Hello').click()
+    await expect(frontTab(page)).toHaveText('Second')
+  })
+
   test('scrolls the tab into view, also after a reload', async ({ anvil, page, claudes }) => {
     for (let number = 2; number <= 6; number++) await startNext(page, claudes, `Session ${number}`)
     await narrowWindow(anvil, page)

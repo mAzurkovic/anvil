@@ -22,6 +22,12 @@ const delay = Number(process.env.SCREEN_DELAY_MS)
 if (delay) {
   app.on('web-contents-created', (_, contents) => {
     const send = contents.send.bind(contents)
-    contents.send = (...args) => setTimeout(() => contents.isDestroyed() || send(...args), delay)
+    let page = 0
+    contents.on('did-navigate', () => page++)
+    contents.send = (...args) => {
+      const receiver = page
+      // As without the delay, a page does not get the updates that were sent before it loaded.
+      setTimeout(() => contents.isDestroyed() || receiver !== page || send(...args), delay)
+    }
   })
 }
