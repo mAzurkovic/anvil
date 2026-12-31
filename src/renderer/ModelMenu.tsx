@@ -59,7 +59,9 @@ export function ModelMenu({
         id={menuId}
         className="menu model-menu"
         popover="auto"
-        onBeforeToggle={() => setShown(agent)}
+        onBeforeToggle={({ newState }) => {
+          if (newState === 'open') setShown(agent)
+        }}
       >
         {!fixedAgent && (
           <div className="providers" role="group" aria-label="Provider">
