@@ -1286,8 +1286,7 @@ h1 {
 }
 
 /* The motion needs about a third of a processor core. */
-.inactive .working,
-.inactive .working::before,
+.inactive .work-dots i,
 .inactive .working-dot {
   animation: none;
 }
