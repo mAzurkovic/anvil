@@ -3,13 +3,18 @@ import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import {
   clickMenuItem,
+  defaultModel,
   expect,
   FakeClaude,
   quitForShutdown,
+  selectDefaultModel,
+  selectFolder,
+  selectModel,
   startConversation,
   startNext,
   test as base
 } from './anvil'
+import type { FakeCodex } from './codex'
 
 const glass = ['/System/Library/Sounds/Glass.aiff']
 const SOUND_GAP_MS = 1100
@@ -336,4 +341,100 @@ test('a sound setting that Anvil cannot save shows the notice and applies until 
   } finally {
     other.close()
   }
+})
+
+test.describe('with ChatGPT', () => {
+  test.use({ codexInstalled: true })
+
+  async function startBehindClaude(
+    anvil: ElectronApplication, page: Page, claudes: FakeClaude[], codex: FakeCodex, folder: string
+  ) {
+    await selectFolder(anvil, page, folder)
+    await selectModel(page, 'GPT-6.1 Sol', 'ChatGPT')
+    const message = page.getByRole('textbox', { name: 'Message' })
+    await message.fill('Hello')
+    await message.press('Enter')
+    await expect.poll(() => codex.prompts).toEqual(['Hello'])
+    await startNext(page, claudes, 'Second')
+    await expectState(page, 'Hello', 'Working')
+    await expectSounds(anvil, 0)
+  }
+
+  const askToRunInCodex = (codex: FakeCodex, itemId: string, threadId = 'thread-1') =>
+    codex.request('item/commandExecution/requestApproval', { itemId, command: 'npm test', threadId })
+
+  for (const [way, state, act] of [
+    ['needs an answer', 'Needs your answer', (codex) => askToRunInCodex(codex, 'one')],
+    ['is ready', 'Ready', (codex) => codex.answer('Hi')],
+    ['ends with an error', 'Ready', (codex) => codex.end({ message: 'Too many requests' })],
+    ['loses its Codex', 'Ready', (codex) => codex.exit(1)]
+  ] as [string, string, (codex: FakeCodex) => void][]) {
+    test(`a ChatGPT session that is not open and ${way} makes one sound`, async ({
+      anvil, page, claudes, codex, folder
+    }) => {
+      await startBehindClaude(anvil, page, claudes, codex, folder)
+      act(codex)
+      await expectState(page, 'Hello', state)
+      await expectInboxCount(page, 1)
+      await expectBadge(anvil, 1)
+      await expectSounds(anvil, 1)
+    })
+  }
+
+  test('a request from a helper agent after the turn of ChatGPT makes a sound', async ({
+    anvil, page, claudes, codex, folder
+  }) => {
+    await startBehindClaude(anvil, page, claudes, codex, folder)
+    codex.answer('The helper continues.')
+    await expectState(page, 'Hello', 'Ready')
+    await page.waitForTimeout(SOUND_GAP_MS)
+    askToRunInCodex(codex, 'one', 'helper')
+    await expectState(page, 'Hello', 'Needs your answer')
+    await expectInboxCount(page, 1)
+    await expectBadge(anvil, 1)
+    await expectSounds(anvil, 2)
+  })
+
+  test('the sound and the default provider do not change each other, also with older data', async ({
+    launch, dataFolder
+  }) => {
+    const change = (statement: string) => {
+      const database = new DatabaseSync(join(dataFolder, 'anvil-dev.db'))
+      database.exec(statement)
+      database.close()
+    }
+    async function openSettings() {
+      const anvil = await launch()
+      const page = await anvil.firstWindow()
+      await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible()
+      await clickMenuItem(anvil)
+      return { anvil, page }
+    }
+
+    let { anvil, page } = await openSettings()
+    await selectDefaultModel(page, 'GPT-6.1 Sol', 'ChatGPT')
+    await expect(soundSwitch(page)).toBeChecked()
+    await soundSwitch(page).click()
+    await expect(soundSwitch(page)).not.toBeChecked()
+    await anvil.close()
+
+    ;({ anvil, page } = await openSettings())
+    await expect(defaultModel(page)).toHaveAccessibleName('Model: GPT-6.1 Sol')
+    await expect(soundSwitch(page)).not.toBeChecked()
+    await anvil.close()
+
+    change("DELETE FROM setting WHERE key = 'sound'")
+    ;({ anvil, page } = await openSettings())
+    await expect(defaultModel(page)).toHaveAccessibleName('Model: GPT-6.1 Sol')
+    await expect(soundSwitch(page)).toBeChecked()
+    await soundSwitch(page).click()
+    await expect(soundSwitch(page)).not.toBeChecked()
+    await selectDefaultModel(page, 'Opus 5.6', 'Claude Code')
+    await anvil.close()
+
+    change("DELETE FROM setting WHERE key = 'agent'; ALTER TABLE session DROP COLUMN agent")
+    ;({ anvil, page } = await openSettings())
+    await expect(defaultModel(page)).toHaveAccessibleName('Model: Opus 5.6')
+    await expect(soundSwitch(page)).not.toBeChecked()
+  })
 })
