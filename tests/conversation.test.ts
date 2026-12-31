@@ -285,13 +285,13 @@ test.describe('sent messages', () => {
 test.describe('turn', () => {
   test('shows the answer while it arrives, and Working until it ends', async ({ anvil, page, claude, folder }) => {
     await startConversation(anvil, page, claude, folder)
-    await expect(working(page)).toHaveText('Working')
+    await expect(working(page)).toHaveText(/\d+s$/)
     claude.openText()
     claude.addText('First')
     await expect(answer(page)).toHaveText('First')
     claude.addText(' second')
     await expect(answer(page)).toHaveText('First second')
-    await expect(working(page)).toHaveText('Working')
+    await expect(working(page)).toHaveText(/\d+s$/)
     expect((await working(page).boundingBox())!.y).toBeGreaterThan((await answer(page).boundingBox())!.y)
     claude.answer('First second.')
     await expect(working(page)).toHaveCount(0)
@@ -406,7 +406,7 @@ test.describe('stop', () => {
     claude.begin()
     claude.completeText('Reply to next')
     await expect(answer(page)).toHaveText('Reply to next')
-    await expect(working(page)).toHaveText('Working')
+    await expect(working(page)).toHaveText(/\d+s$/)
     await stopButton(page).click()
     await expect.poll(() => claude.promptsBeforeStop).toEqual([2, 2])
     claude.endStopped()
@@ -440,7 +440,7 @@ test.describe('message during a turn', () => {
     claude.completeText('First answer')
     claude.openText()
     claude.addText('New answer')
-    await expect(page.locator('.messages > :not(.working)')).toHaveText([
+    await expect(page.locator('.messages > *')).toHaveText([
       'Hello', 'First answer', 'Second', 'Third', 'New answer'
     ])
     claude.end()
@@ -458,7 +458,7 @@ test.describe('message during a turn', () => {
       claude.openText()
       claude.addText(`After ${text}`)
       await expect(answer(page)).toHaveText(`After ${text}`)
-      await expect(working(page)).toHaveText('Working')
+      await expect(working(page)).toHaveText(/\d+s$/)
       await expect(stopButton(page)).toBeEnabled()
     }
     claude.answer('Three')
@@ -485,7 +485,7 @@ test.describe('message during a turn', () => {
     await sendPrompt(page, claude, 'Second')
     await page.reload()
     await expect(page.locator('.prompt')).toHaveText(['Hello', 'Second'])
-    await expect(working(page)).toHaveText('Working')
+    await expect(working(page)).toHaveText(/\d+s$/)
     await stopButton(page).click()
     await expect.poll(() => claude.promptsBeforeStop).toEqual([2])
   })
@@ -978,7 +978,7 @@ test.describe('reload', () => {
     await reloaded
     await expect(answer(page)).toHaveText('Before during')
     await expect(page.locator('.prompt')).toHaveText(['Hello'])
-    await expect(working(page)).toHaveText('Working')
+    await expect(working(page)).toHaveText(/\d+s$/)
     claude.addText(' after')
     await expect(page.locator('.answer')).toHaveText(['Before during after'])
     claude.answer('Before during after')

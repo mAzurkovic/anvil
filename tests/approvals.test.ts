@@ -190,7 +190,7 @@ test.describe('answer', () => {
     await expect.poll(() => claude.answers).toEqual([{ id: 'a', behavior: 'allow', message: undefined }])
     await expect(request(page)).toHaveCount(0)
     await expect(actionLine(page)).toHaveText('Bashnpm testrunning')
-    await expect(working(page)).toHaveText('Working')
+    await expect(working(page)).toHaveText(/\d+s$/)
     claude.completeAction('a', 'passed')
     await expect(actionLine(page)).toHaveText('Bashnpm testdone')
   })
@@ -203,7 +203,7 @@ test.describe('answer', () => {
     claude.completeText('Something else')
     await expect(page.locator('.answer')).toHaveText('Something else')
     await expect(page.locator('.action')).toHaveText('Edit/a.tsdenied')
-    await expect(working(page)).toHaveText('Working')
+    await expect(working(page)).toHaveText(/\d+s$/)
   })
 
   test('goes to the correct request when two are open', async ({ page, claude }) => {
@@ -215,7 +215,7 @@ test.describe('answer', () => {
     await expect(working(page)).toHaveCount(0)
     expect(claude.answers.map(({ id, behavior }) => [id, behavior])).toEqual([['b', 'deny']])
     await allow(page).click()
-    await expect(working(page)).toHaveText('Working')
+    await expect(working(page)).toHaveText(/\d+s$/)
     await expect.poll(() => claude.answers.map(({ id, behavior }) => [id, behavior])).toEqual([['b', 'deny'], ['a', 'allow']])
   })
 
@@ -251,7 +251,7 @@ test.describe('request that closes without an answer', () => {
     await expect(page.getByRole('alert')).toHaveCount(0)
     expect(claude.answers.filter(({ behavior }) => behavior === 'allow')).toEqual([])
     await sendPrompt(page, claude, 'Again')
-    await expect(working(page)).toHaveText('Working')
+    await expect(working(page)).toHaveText(/\d+s$/)
   })
 
   test('goes away when the turn ends', async ({ page, claude }) => {
@@ -272,7 +272,7 @@ test.describe('request that closes without an answer', () => {
     await expect(page.getByRole('alert')).toBeVisible()
     expect(claude.answers).toEqual([])
     await sendPrompt(page, claude, 'Again')
-    await expect(working(page)).toHaveText('Working')
+    await expect(working(page)).toHaveText(/\d+s$/)
   })
 
   test('goes away when Claude Code withdraws it', async ({ page, claude }) => {
@@ -280,7 +280,7 @@ test.describe('request that closes without an answer', () => {
     await expect(request(page)).toBeVisible()
     claude.withdrawApproval('a')
     await expect(request(page)).toHaveCount(0)
-    await expect(working(page)).toHaveText('Working')
+    await expect(working(page)).toHaveText(/\d+s$/)
     expect(claude.answers.filter(({ behavior }) => behavior === 'allow')).toEqual([])
   })
 
@@ -304,7 +304,7 @@ test('a message goes to Claude while a request is open and does not answer it', 
   expect(claude.answers).toEqual([])
   await allow(page).click()
   await expect.poll(() => claude.answers.map(({ behavior }) => behavior)).toEqual(['allow'])
-  await expect(working(page)).toHaveText('Working')
+  await expect(working(page)).toHaveText(/\d+s$/)
 })
 
 test('an open request stays after a reload and can be answered', async ({ page, claude }) => {
