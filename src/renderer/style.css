@@ -1419,6 +1419,10 @@ details[open] > summary::before,
   white-space: pre-wrap;
 }
 
+.answer .file-name {
+  user-select: text;
+}
+
 .file-name:hover {
   text-decoration: underline;
 }
@@ -1594,6 +1598,7 @@ details[open] > summary::before,
 }
 
 .answer a,
+.answer .file-name,
 .prompt a,
 .draft-link {
   color: #2563eb;
