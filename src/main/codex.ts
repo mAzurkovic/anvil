@@ -10,6 +10,7 @@ import { cleanReason } from './approvals'
 import type { AgentEvent } from './claude'
 import { killAfterTimeout, startProcess } from './processes'
 import type { Terminal } from './terminal'
+import { createUpdates } from './updates'
 
 export type CodexEvent =
   | AgentEvent
@@ -79,6 +80,7 @@ type ThreadItem = { id: string } & (
   | { type: 'commandExecution'; command: string; status: string; aggregatedOutput: string | null }
   | { type: 'fileChange'; changes: FileChange[]; status: string }
   | { type: 'webSearch'; query: string }
+  | { type: 'contextCompaction' | 'collabAgentToolCall' }
   | {
       type: 'mcpToolCall'
       server: string
@@ -92,6 +94,7 @@ type ThreadItem = { id: string } & (
 type Message = { id: number | string; params: { threadId: string; itemId: string } } & (
   | { method: 'item/started' | 'item/completed'; params: { item: ThreadItem } }
   | { method: 'item/agentMessage/delta' | 'item/plan/delta'; params: { delta: string } }
+  | { method: 'error'; params: { willRetry: boolean } }
   | { method: 'turn/started'; params: { turn: { id: string } } }
   | { method: 'turn/completed'; params: { turn: { id: string; error: Failure | null } } }
   | { method: 'thread/settings/updated'; params: { threadSettings: ThreadSettings } }
@@ -186,6 +189,11 @@ const separateReviews: Record<string, string> = {
   networkAccess: 'Network',
   requestPermissions: 'Permissions',
   writeStdin: 'Input'
+}
+
+const activities: Record<string, string> = {
+  contextCompaction: 'Making the conversation shorter',
+  collabAgentToolCall: 'Waiting for a subagent'
 }
 
 const states: Record<string, ToolItem['state']> = {
@@ -567,8 +575,10 @@ export function start(
   let opened = false
   let closed = false
 
-  function show(item: Item) {
-    onEvent({ type: 'item', item })
+  const { show, showSoon, showNow } = createUpdates((item) => onEvent({ type: 'item', item }))
+
+  function showActivity(text: string | null) {
+    onEvent({ type: 'activity', text })
   }
 
   function showNotice(text: string) {
@@ -597,6 +607,7 @@ export function start(
   }
 
   function closeOpenActions(ofThread?: string) {
+    showNow()
     for (const action of running.values()) show({ ...action, state: 'failed' })
     running.clear()
     texts.clear()
@@ -774,6 +785,7 @@ export function start(
     } else if (message.method === 'turn/started') {
       activeTurn = message.params.turn.id
       onEvent({ type: 'started', resumeId: threadId, model, mode })
+      showActivity(null)
     } else if (message.method === 'turn/completed') {
       completeTurn(message.params.turn)
     } else if (
@@ -783,8 +795,12 @@ export function start(
       const { itemId, delta } = message.params
       const text = (texts.get(itemId) ?? '') + delta
       texts.set(itemId, text)
-      showText(itemId, text)
+      showSoon({ id: itemId, kind: 'text', text })
+      showActivity('Writing')
+    } else if (message.method === 'error') {
+      if (message.params.willRetry) showActivity('No answer from ChatGPT. Trying again')
     } else if (message.method === 'item/started') {
+      showActivity(activities[message.params.item.type] ?? null)
       for (const line of toLines(message.params.item, false, folder)) {
         running.set(line.id, line)
         show(line)
@@ -793,6 +809,7 @@ export function start(
       const { item } = message.params
       running.delete(item.id)
       texts.delete(item.id)
+      showActivity(null)
       showText(item.id, messageText(item))
       for (const line of toLines(item, true, folder)) {
         const denied = line.state === 'failed' && refused.has(item.id)

@@ -1172,12 +1172,11 @@ h1 {
   gap: 3px;
 }
 
-/* The color of Claude. */
 .work-dots i {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #d97757;
+  background: currentColor;
   animation: bounce 1.2s ease-in-out infinite;
 }
 

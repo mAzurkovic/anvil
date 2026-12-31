@@ -23,6 +23,7 @@ import { completeAction, startAction } from './actions'
 import { createApproval } from './approvals'
 import { killAfterTimeout, startProcess } from './processes'
 import type { Terminal } from './terminal'
+import { createUpdates } from './updates'
 
 export type AgentEvent =
   | { type: 'started'; resumeId: string; model: string; mode: string }
@@ -35,7 +36,6 @@ export type AgentEvent =
   | { type: 'closed'; takenBack?: string[] }
 
 const REPLY_TIMEOUT_MS = 60_000
-const UPDATE_MS = 16
 const LATE_ERROR_MS = 200
 const ERROR_OUTPUT_LIMIT = 2048
 
@@ -174,8 +174,6 @@ export function start(
   let conversationLost = false
   let signedOut = false
   let openText: TextItem | null = null
-  let soon: TextItem | null = null
-  let timer: NodeJS.Timeout | undefined
   let root: string | undefined
   const running = new Map<string, ToolItem>()
   const approvals = new Map<
@@ -187,25 +185,7 @@ export function start(
     }
   >()
 
-  // Many small pieces of text can arrive for one update of the screen.
-  function showSoon(item: TextItem) {
-    soon = item
-    timer ??= setTimeout(showNow, UPDATE_MS)
-  }
-
-  function showNow() {
-    clearTimeout(timer)
-    timer = undefined
-    const item = soon
-    soon = null
-    if (item) onEvent({ type: 'item', item })
-  }
-
-  function show(item: Item) {
-    if (soon?.id === item.id) soon = null
-    showNow()
-    onEvent({ type: 'item', item })
-  }
+  const { show, showSoon, showNow } = createUpdates((item) => onEvent({ type: 'item', item }))
 
   function showActivity(text: string | null) {
     onEvent({ type: 'activity', text })

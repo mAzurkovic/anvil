@@ -18,6 +18,10 @@ export function agentName(agent: Agent) {
   return providers[agent].name
 }
 
+export function agentColor(agent: Agent) {
+  return providers[agent].color
+}
+
 export function ProviderIcon({ provider }: { provider: Agent }) {
   const { name, color, path } = providers[provider]
   return (

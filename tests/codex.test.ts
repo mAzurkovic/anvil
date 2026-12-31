@@ -792,6 +792,38 @@ test.describe('with Codex', () => {
     await expect.poll(() => isRunning(pid)).toBe(false)
   })
 
+  test('the status line shows what ChatGPT does, and nothing after the turn', async ({
+    anvil, page, codex, folder
+  }) => {
+    await begin(anvil, page, codex, folder)
+    await expect(working(page)).toHaveText(/^Thinking\d+s$/)
+    await expect(working(page).locator('i').first()).toHaveCSS('background-color', 'rgb(91, 101, 112)')
+    codex.notify('item/agentMessage/delta', { itemId: 'a', delta: 'I run the tests.' })
+    await expect(working(page)).toContainText('Writing')
+    codex.completeItem({ type: 'agentMessage', id: 'a', text: 'I run the tests.' })
+    await expect(working(page)).toContainText('Thinking')
+    codex.startItem(command('c', 'npm test', 'inProgress'))
+    await expect(working(page)).toContainText('Running a command')
+    codex.completeItem(command('c', 'npm test', 'completed', 'ok'))
+    codex.startItem({ type: 'collabAgentToolCall', id: 'h' })
+    await expect(working(page)).toContainText('Waiting for a subagent')
+    codex.completeItem({ type: 'collabAgentToolCall', id: 'h' })
+    codex.startItem({ type: 'contextCompaction', id: 's' })
+    await expect(working(page)).toContainText('Making the conversation shorter')
+    codex.completeItem({ type: 'contextCompaction', id: 's' })
+    codex.notify('error', { error: { message: 'Reconnecting' }, willRetry: true })
+    await expect(working(page)).toContainText('No answer from ChatGPT. Trying again')
+    codex.startItem(command('d', 'npm start', 'inProgress'))
+    await expect(working(page)).toContainText('Running a command')
+    codex.notify('item/agentMessage/delta', { itemId: 'b', delta: 'Last words' })
+    codex.end()
+    await expect(working(page)).toHaveCount(0)
+    await expect(page.locator('.working-dot')).toHaveCount(0)
+    await expect(answers(page).last()).toHaveText('Last words')
+    await sendToCodex(page, codex, 'Next')
+    await expect(working(page)).toHaveText(/^Thinking\d+s$/)
+  })
+
   test('shows why Codex stopped, and continues the conversation', async ({ anvil, page, codex, folder }) => {
     await begin(anvil, page, codex, folder)
     codex.request('item/commandExecution/requestApproval', { itemId: 'c', command: 'ls' })
