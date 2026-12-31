@@ -1,8 +1,9 @@
 import { all } from 'lowlight'
-import { createContext, memo, useContext, useRef, type ComponentProps } from 'react'
+import { createContext, Fragment, memo, useContext, useRef, type ComponentProps } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import rehypeHighlight from 'rehype-highlight'
 import remarkGfm from 'remark-gfm'
+import { blockTexts, splitBlocks, type Blocks } from './blocks'
 
 const InsideLink = createContext(false)
 
@@ -50,15 +51,28 @@ const components: Components = {
   pre: CodeBlock
 }
 
-export const Markdown = memo(function Markdown({ text }: { text: string }) {
+// The plugin registers all languages when it starts, so it starts only once.
+const highlight = rehypeHighlight({ languages: all })
+const remarkPlugins = [remarkGfm]
+const rehypePlugins = [() => highlight]
+
+const Block = memo(function Block({ text }: { text: string }) {
   return (
     <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
-      rehypePlugins={[[rehypeHighlight, { languages: all }]]}
+      remarkPlugins={remarkPlugins}
+      rehypePlugins={rehypePlugins}
       components={components}
       urlTransform={(url) => url}
     >
       {text}
     </ReactMarkdown>
   )
+})
+
+export const Markdown = memo(function Markdown({ text }: { text: string }) {
+  const blocks = useRef<Blocks>(undefined)
+  blocks.current = splitBlocks(text, blocks.current)
+  return blockTexts(blocks.current).map((block, index) => (
+    <Fragment key={index}>{index > 0 && '\n'}<Block text={block} /></Fragment>
+  ))
 })
