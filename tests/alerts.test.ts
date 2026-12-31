@@ -10,6 +10,7 @@ import {
   selectDefaultModel,
   selectFolder,
   selectModel,
+  sendPrompt,
   startConversation,
   startNext,
   test as base
@@ -351,10 +352,7 @@ test.describe('with ChatGPT', () => {
   ) {
     await selectFolder(anvil, page, folder)
     await selectModel(page, 'GPT-6.1 Sol', 'ChatGPT')
-    const message = page.getByRole('textbox', { name: 'Message' })
-    await message.fill('Hello')
-    await message.press('Enter')
-    await expect.poll(() => codex.prompts).toEqual(['Hello'])
+    await sendPrompt(page, codex, 'Hello')
     await startNext(page, claudes, 'Second')
     await expectState(page, 'Hello', 'Working')
     await expectSounds(anvil, 0)
