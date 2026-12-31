@@ -6,11 +6,11 @@
   <a href="https://github.com/mAzurkovic/anvil/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mAzurkovic/anvil/ci.yml?branch=main&label=build" alt="Build status"></a>
   <img src="https://img.shields.io/badge/status-pre--alpha-orange" alt="Status: pre-alpha">
   <img src="https://img.shields.io/badge/platform-macOS-lightgrey" alt="Platform: macOS">
-  <img src="https://img.shields.io/badge/agents-Claude%20Code%20%7C%20Codex-2F6FED" alt="Agents: Claude Code and Codex">
+  <img src="https://img.shields.io/badge/agents-Claude%20Code%20%7C%20ChatGPT-2F6FED" alt="Agents: Claude Code and ChatGPT">
 </p>
 
 <p align="center">
-  <b>Run many Claude Code and Codex sessions at the same time, in one Mac app.</b><br>
+  <b>Run many Claude Code and ChatGPT sessions at the same time, in one Mac app.</b><br>
   Give each task its own tab, and answer the requests of the agent in the chat.
 </p>
 
@@ -32,20 +32,20 @@
 | **Search:** find an open session or workspace by its name | ✅ Available |
 | **Inbox:** see which sessions wait for you | ✅ Available |
 | **Settings:** set the model, effort and permission mode for new sessions | ✅ Available |
-| **Usage:** see how much of your Claude and Codex plans is used, and when each limit resets | ✅ Available |
+| **Usage:** see how much of your Claude and ChatGPT plans is used, and when each limit resets | ✅ Available |
 | **Workspaces:** group related sessions | 🚧 Planned |
 | **History:** continue your open sessions after a restart | ✅ Available |
 | **File panel:** read a file and its changes next to the chat | ✅ Available |
 | **Pictures:** paste or drag a picture into a prompt | ✅ Available |
-| **Codex:** select an OpenAI model for a session. Nobody tested it with the real Codex yet | 🧪 Not tested |
+| **ChatGPT:** select an OpenAI model for a session. Anvil uses Codex for it. Nobody tested it with the real Codex yet | 🧪 Not tested |
 
-Anvil is an Agentic Development Environment (ADE): a window around Claude Code and Codex. It uses your sign-in and settings of each agent.
+Anvil is an Agentic Development Environment (ADE): a window around Claude Code and ChatGPT. It uses your sign-in and settings of each agent.
 
 ## Quick start
 
 Anvil is an alpha: an early version that can have errors and can change.
 
-You need a Mac with Apple silicon, macOS 13 or later, and [Claude Code](https://code.claude.com/docs/en/setup) or [Codex](https://github.com/openai/codex) with a sign-in.
+You need a Mac with Apple silicon, macOS 13 or later, and [Claude Code](https://code.claude.com/docs/en/setup) with a sign-in. For ChatGPT, install [Codex](https://github.com/openai/codex) and run `codex login`. You can use one of them or both.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/mAzurkovic/anvil/main/install.sh | sh
@@ -81,7 +81,7 @@ cd anvil
 npm install
 npm run dev           # opens Anvil
 npm run typecheck
-npm test              # tests the real app in hidden windows, with fixed replies in place of Claude Code and Codex
+npm test              # tests the real app in hidden windows, with fixed replies in place of Claude Code and ChatGPT
 npm run test:slow     # runs the same tests with a delay of the screen, as on a slow machine
 npm run package       # builds dist/Anvil.zip, and publishes nothing
 npm run test:app      # builds the Mac app and tests it. Two tests run only on GitHub, because they show a window
