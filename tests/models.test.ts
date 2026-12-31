@@ -136,6 +136,50 @@ test('the keyboard operates the providers and "More models"', async ({ launch, c
   await expect(modelControl(page)).toHaveAccessibleName(/^Model and effort: GPT 6, /)
 })
 
+test.describe('after a selection from the other provider with the keyboard', () => {
+  async function selectWithKeyboard(page: Page, control: Locator, from: string, name: string, extra = false) {
+    await expect(control).toBeVisible()
+    await control.focus()
+    await page.keyboard.press('Enter')
+    await provider(page, from).focus()
+    await page.keyboard.press('Enter')
+    if (extra) {
+      await moreModels(page).focus()
+      await page.keyboard.press('Enter')
+      await expect(buttons(moreMenu(page)).first()).toBeFocused()
+    }
+    const menu = extra ? moreMenu(page) : modelMenu(page)
+    await menu.getByRole('button', { name, exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await expect(control).toHaveAccessibleName(new RegExp(name))
+    await expect(page.locator(':popover-open')).toHaveCount(0)
+    await expect(control).toBeFocused()
+  }
+
+  for (const [from, name, other, otherName] of [
+    ['ChatGPT', 'GPT-6.1 Sol', 'Claude Code', 'Sonnet 5.6'],
+    ['Claude Code', 'Opus 5.6', 'ChatGPT', 'GPT-6.1 Luna']
+  ]) {
+    test(`the focus is on the button of the menu in a session, to ${from}`, async ({ page }) => {
+      await selectModel(page, otherName, other)
+      await selectWithKeyboard(page, modelControl(page), from, name)
+    })
+
+    test(`the focus is on the button of the menu in Settings, to ${from}`, async ({ page }) => {
+      await openSettings(page)
+      await selectDefaultModel(page, otherName, other)
+      await selectWithKeyboard(page, defaultModel(page), from, name)
+    })
+  }
+
+  test('the focus is on the button of the menu for a model under "More models"', async ({ launch, codex }) => {
+    offerCodexModels(codex, 6)
+    const page = await (await launch()).firstWindow()
+    await selectWithKeyboard(page, modelControl(page), 'ChatGPT', 'GPT 6', true)
+    await selectWithKeyboard(page, modelControl(page), 'Claude Code', 'Opus 5.5', true)
+  })
+})
+
 test('a screen reader gets the names and states of the menu', async ({ page }) => {
   await selectModel(page, 'Sonnet 5.6')
   await modelControl(page).click()
