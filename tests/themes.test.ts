@@ -19,7 +19,7 @@ async function selectTheme(page: Page, name: string) {
   await themeSelect(page).selectOption(name)
   await expect(themeSelect(page).locator('option:checked')).toHaveText(name)
   await page.keyboard.press('Escape')
-  await expect(settings(page)).toHaveCount(0)
+  await expect(page.locator('dialog')).toHaveCount(0)
 }
 
 const expectPage = (page: Page, color: string) =>
