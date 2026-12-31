@@ -155,6 +155,113 @@ test('the app icon shows the number of the Inbox, also after a reload and a rest
   await expectSounds(next, 0)
 })
 
+async function answerWithWorkInBackground(page: Page, claude: FakeClaude, title: string, ...work: string[]) {
+  claude.runInBackground(...work)
+  claude.answer('I wait for the work.')
+  await expect
+    .poll(() => page.evaluate(async (title) => {
+      const { sessions } = await window.anvil.getState()
+      return sessions.find((session) => session.title === title)!.workingSince
+    }, title))
+    .toBeNull()
+}
+
+test('a session is ready only when all of its work in the background ends', async ({ anvil, page, claude, second }) => {
+  await answerWithWorkInBackground(page, claude, 'Hello', 'Review', 'Tests')
+  claude.runInBackground('Tests')
+  await page.waitForTimeout(SOUND_GAP_MS)
+  await expectState(page, 'Hello', 'Working')
+  await expectInboxCount(page, 0)
+  await expectBadge(anvil, 0)
+  await expectSounds(anvil, 0)
+  claude.runInBackground()
+  await expectState(page, 'Hello', 'Ready')
+  await expectInboxCount(page, 1)
+  await expectBadge(anvil, 1)
+  await expectSounds(anvil, 1)
+})
+
+test('a session that the user opened during its work in the background becomes ready later', async ({ anvil, page, claude, second }) => {
+  await answerWithWorkInBackground(page, claude, 'Hello', 'Tests')
+  await open(page, 'Hello')
+  await open(page, 'Second')
+  await expectState(page, 'Hello', 'Working')
+  claude.runInBackground()
+  await expectState(page, 'Hello', 'Ready')
+  await expectInboxCount(page, 1)
+  await expectBadge(anvil, 1)
+  await expectSounds(anvil, 1)
+})
+
+test('the open session makes no alert when its work in the background ends', async ({ anvil, page, second }) => {
+  await answerWithWorkInBackground(page, second, 'Second', 'Tests')
+  await expectState(page, 'Second', 'Working')
+  second.runInBackground()
+  await expect(tab(page, 'Second').locator('.state')).toHaveCount(0)
+  await expectInboxCount(page, 0)
+  await expectBadge(anvil, 0)
+  await expectSounds(anvil, 0)
+})
+
+test('a session is not ready between its work in the background and a new turn', async ({ anvil, page, claude, second }) => {
+  await answerWithWorkInBackground(page, claude, 'Hello', 'Tests')
+  claude.runInBackground()
+  claude.begin()
+  await page.waitForTimeout(SOUND_GAP_MS)
+  await expectState(page, 'Hello', 'Working')
+  await expectInboxCount(page, 0)
+  await expectSounds(anvil, 0)
+  claude.answer('The tests pass.')
+  await expectState(page, 'Hello', 'Ready')
+  await expectSounds(anvil, 1)
+})
+
+test('a request from work in the background makes a sound immediately', async ({ anvil, page, claude, second }) => {
+  await answerWithWorkInBackground(page, claude, 'Hello', 'Tests')
+  claude.requestApproval('one', 'Bash', { command: 'ls' })
+  await expectState(page, 'Hello', 'Needs your answer')
+  await expectInboxCount(page, 1)
+  await expectBadge(anvil, 1)
+  await expectSounds(anvil, 1)
+  await open(page, 'Hello')
+  await allow(page).click()
+  await open(page, 'Second')
+  await expectState(page, 'Hello', 'Working')
+  await expectInboxCount(page, 0)
+  await expectBadge(anvil, 0)
+  await page.waitForTimeout(SOUND_GAP_MS)
+  claude.runInBackground()
+  await expectState(page, 'Hello', 'Ready')
+  await expectSounds(anvil, 2)
+})
+
+test('a session is ready when its Claude Code ends during work in the background', async ({ anvil, page, claude, second }) => {
+  await answerWithWorkInBackground(page, claude, 'Hello', 'Tests')
+  await open(page, 'Hello')
+  await open(page, 'Second')
+  claude.exit(0)
+  await expectState(page, 'Hello', 'Ready')
+  await expectInboxCount(page, 1)
+  await expectSounds(anvil, 1)
+})
+
+test('a quit during work in the background puts the session in the Inbox, but not the open one', async ({
+  anvil, page, claude, launch, second
+}) => {
+  await answerWithWorkInBackground(page, claude, 'Hello', 'Tests')
+  await open(page, 'Hello')
+  await open(page, 'Second')
+  await answerWithWorkInBackground(page, second, 'Second', 'Review')
+  await quitForShutdown(anvil)
+
+  const next = await launch()
+  const after = await next.firstWindow()
+  await expectState(after, 'Hello', 'Ready')
+  await expectInboxCount(after, 1)
+  await expectBadge(next, 1)
+  await expectSounds(next, 0)
+})
+
 test('the switch turns the sound off and on, but not the number', async ({ anvil, page, claude, second }) => {
   await clickMenuItem(anvil)
   await expect(soundSwitch(page)).toBeChecked()

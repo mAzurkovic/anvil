@@ -1,6 +1,8 @@
 export const inboxStates = ['needs', 'ready'] as const
 
-export function showsDot({ state, unread }: Session, wanted: Session['state']) {
+// A subagent or a command can continue after the turn. Then the session is not ready yet.
+export function showsDot({ state, unread, background }: Session, wanted: Session['state']) {
+  if (state === 'ready' && background.length) return wanted === 'working'
   return state === wanted && (state !== 'ready' || unread)
 }
 

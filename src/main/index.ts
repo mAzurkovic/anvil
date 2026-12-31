@@ -44,9 +44,11 @@ interface OpenSession extends Omit<Session, 'options' | 'workingSince'>, SavedSe
   items: Map<string, Item>
   agent: ReturnType<typeof start> | null
   turnStartedAt?: number
+  backgroundEnd?: NodeJS.Timeout
 }
 
 const MIN_MS_BETWEEN_SOUNDS = 1000
+const NEW_TURN_AFTER_BACKGROUND_MS = 1000
 const defaultTitle = 'New session'
 const workspaces = new Map<string, SavedWorkspace>()
 const sessions = new Map<string, OpenSession>()
@@ -395,7 +397,7 @@ app.whenReady().then(() => {
 
   function saveBeforeQuit() {
     for (const session of sessions.values()) {
-      if (!['working', 'needs'].includes(stateOf(session))) continue
+      if (!['working', 'needs'].includes(stateOf(session)) && !session.background.length) continue
       session.unread = true
       closeOpenItems(session)
       if (session.state !== 'working') continue
@@ -614,6 +616,15 @@ app.whenReady().then(() => {
     if (session.mode) session.mode = mode === 'bypassPermissions' ? null : mode
   }
 
+  function endBackground(session: OpenSession) {
+    clearTimeout(session.backgroundEnd)
+    session.backgroundEnd = undefined
+    if (quitting || !sessions.has(session.id)) return
+    session.background = []
+    if (session.state === 'ready') session.unread = true
+    changed()
+  }
+
   function onAgentEvent(session: OpenSession, event: AgentEvent) {
     if (quitting) return
     if (event.type === 'turnEnd' || (event.type === 'closed' && session.state === 'working')) {
@@ -641,6 +652,12 @@ app.whenReady().then(() => {
       session.activity = event.text
       emit(stateEvent())
     } else if (event.type === 'background') {
+      if (!event.tasks.length && session.background.length) {
+        session.backgroundEnd ??= setTimeout(() => endBackground(session), NEW_TURN_AFTER_BACKGROUND_MS)
+        return
+      }
+      clearTimeout(session.backgroundEnd)
+      session.backgroundEnd = undefined
       session.background = event.tasks
       emit(stateEvent())
     } else if (event.type === 'item') {
@@ -648,14 +665,14 @@ app.whenReady().then(() => {
       if (event.item.kind === 'approval') emit(stateEvent())
     } else if (event.type === 'closed' || !event.more) {
       session.activity = null
-      if (event.type === 'closed') {
-        session.agent = null
-        session.background = []
-        if (event.takenBack) askForNewConversation(session, event.takenBack)
-      }
       if (event.type === 'turnEnd' || session.state === 'working') {
         session.unread = true
         session.updatedAt = Date.now()
+      }
+      if (event.type === 'closed') {
+        session.agent = null
+        if (session.background.length) endBackground(session)
+        if (event.takenBack) askForNewConversation(session, event.takenBack)
       }
       const { turnStartedAt: startedAt } = session
       if (startedAt) {

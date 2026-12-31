@@ -173,6 +173,11 @@ export class FakeClaude {
     this.end(readCount)
   }
 
+  runInBackground(...descriptions: string[]) {
+    const tasks = descriptions.map((description) => ({ task_id: description, task_type: 'local_agent', description }))
+    this.send({ type: 'system', subtype: 'background_tasks_changed', tasks })
+  }
+
   suggest(suggestion: string) {
     this.send({ type: 'prompt_suggestion', suggestion })
   }
