@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url'
 import { colors } from '../colors'
 import { fileTools, pictureType } from '../files'
 import { inboxState } from '../states'
+import { shortPath } from './actions'
 import {
   loadClaudeSettings,
   loadFolderSettings,
@@ -17,7 +18,7 @@ import {
 } from './claude'
 import * as codex from './codex'
 import { complete } from './completions'
-import { readContent } from './files'
+import { isFile, namedPath, readContent } from './files'
 import { endProcesses } from './processes'
 import { openStorage, optionNames, type SavedSession, type SavedWorkspace } from './storage'
 import { readTerminal } from './terminal'
@@ -846,10 +847,23 @@ app.whenReady().then(() => {
     ...(sessions.get(sessionId)?.items.values() ?? [])
   ])
 
-  ipcMain.handle('file.read', (_, sessionId: string, itemId: string) => {
+  ipcMain.handle('file.find', async (_, sessionId: string, itemId: string, name: string) => {
     const session = sessions.get(sessionId)
     const item = session?.items.get(itemId)
-    if (!session?.folder || item?.kind !== 'tool') return
+    if (!session?.folder || item?.kind !== 'text') return
+    const path = namedPath(item.text, name, session.folder)
+    if (path && (await isFile(path))) return shortPath(path, session.folder)
+  })
+
+  ipcMain.handle('file.read', (_, sessionId: string, itemId: string, name = '') => {
+    const session = sessions.get(sessionId)
+    const item = session?.items.get(itemId)
+    if (!session?.folder) return
+    if (item?.kind === 'text') {
+      const path = namedPath(item.text, name, session.folder)
+      return path && readContent(path)
+    }
+    if (item?.kind !== 'tool') return
     if (item.summary && fileTools.includes(item.name)) {
       return readContent(resolve(session.folder, item.summary))
     }

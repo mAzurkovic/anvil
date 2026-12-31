@@ -6,7 +6,9 @@ import { Resizer, type Size } from './Resizer'
 import { IconButton } from './Tabs'
 
 export interface OpenFile {
-  item: ToolItem
+  item: Pick<ToolItem, 'id' | 'summary'>
+  // The name in the message, when a message names the file.
+  name?: string
   view: 'File' | 'Changes'
 }
 
@@ -52,7 +54,7 @@ function FileView({ sessionId, file, finished, front }: {
   useEffect(() => {
     if (!front) return
     let current = true
-    window.anvil.readFile(sessionId, id).then((loaded) => {
+    window.anvil.readFile(sessionId, id, file.name).then((loaded) => {
       if (current) setContent(loaded)
     })
     return () => {
@@ -97,7 +99,7 @@ export function FilePanel({ sessionId, items, file, front, onShow, onClose }: {
             type="button"
             className="file-view-button"
             aria-pressed={view === name}
-            onClick={() => onShow({ item, view: name })}
+            onClick={() => onShow({ ...file, view: name })}
           >
             {name}
           </button>

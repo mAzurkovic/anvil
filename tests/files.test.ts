@@ -70,6 +70,72 @@ test('opens a file outside the folder, and one that a failed or a denied action 
   await expect(view(page)).toHaveText('No changes in this session.')
 })
 
+test('opens a file that an answer names', async ({ page, claude, folder }) => {
+  await mkdir(join(folder, 'src'))
+  await writeFile(join(folder, 'src/a.ts'), 'code')
+  await writeFile(join(folder, 'my notes é.md'), '# Notes `src/a.ts`')
+  const full = join(folder, 'src/a.ts')
+  const names = ['src/a.ts', 'src/a.ts:12', 'src/a.ts:12:5', 'src/a.ts:3-9', 'src/a.ts#L3-L9', full]
+  claude.completeText(names.map((name) => `- \`${name}\``).join('\n'))
+  for (const name of names) {
+    await fileName(page, name).click()
+    await expect(panel(page).locator('.path')).toHaveText('src/a.ts')
+    await expect(code(page)).toHaveText('code')
+    await close(page).click()
+  }
+  claude.completeText('[code](src/a.ts:1), [`both`](src/a.ts), [one](my%20notes%20é.md), [two](<my notes é.md>)')
+  for (const name of ['code', 'both']) {
+    await fileName(page, name).click()
+    await expect(code(page)).toHaveText('code')
+    await close(page).click()
+  }
+  for (const name of ['one', 'two']) {
+    await fileName(page, name).click()
+    await expect(view(page).getByRole('heading', { name: 'Notes' })).toBeVisible()
+    await expect(view(page).getByRole('button')).toHaveCount(0)
+    await close(page).click()
+  }
+})
+
+test('shows the changes of a file that an answer names', async ({ page, claude, folder }) => {
+  await writeFile(join(folder, 'a.txt'), 'two')
+  act(claude, 'Edit', 'a.txt', edited('-one', '+two'))
+  claude.completeText('I changed `a.txt:1`.')
+  await fileName(page, 'a.txt:1').click()
+  await show(page, 'Changes').click()
+  await expect(view(page).locator('pre div')).toHaveText(['-one', '+two'])
+  await show(page, 'File').click()
+  await expect(code(page)).toHaveText('two')
+})
+
+test('makes no link in an answer from text that is not a file', async ({ page, claude, folder }) => {
+  await mkdir(join(folder, 'src'))
+  await writeFile(join(folder, 'a.txt'), 'text')
+  claude.completeText(
+    '`none.txt` `src` `npm test` [gone](none.txt) [bad](%E0%A4%A) [`a.txt`](https://example.com)\n\n```\na.txt\n```\n\n`a.txt`'
+  )
+  await expect(fileName(page, 'a.txt')).toBeVisible()
+  await expect(page.locator('.answer .file-name')).toHaveCount(1)
+})
+
+test('gives the UI only files that an answer names', async ({ page, claude, folder }) => {
+  await writeFile(join(folder, 'a.txt'), 'text')
+  await writeFile(join(folder, 'secret.txt'), 'secret')
+  claude.completeText('See `a.txt`')
+  await expect(fileName(page, 'a.txt')).toBeVisible()
+  const replies = await page.evaluate(async () => {
+    const { front } = await window.anvil.getState()
+    const { id } = (await window.anvil.loadItems(front)).find(({ kind }) => kind === 'text')!
+    return Promise.all([
+      window.anvil.findFile(front, id, 'secret.txt'),
+      window.anvil.readFile(front, id, 'secret.txt'),
+      window.anvil.readFile(front, id),
+      window.anvil.readFile(front, id, 'a.txt')
+    ])
+  })
+  expect(replies).toEqual([undefined, undefined, undefined, { text: 'text' }])
+})
+
 test('gives the UI only files that a line names', async ({ page, claude }) => {
   claude.startAction('command', 'Bash', { command: '/etc/hosts' })
   claude.startAction('search', 'Grep', { pattern: '/etc/hosts' })

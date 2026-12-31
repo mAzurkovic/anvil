@@ -196,7 +196,10 @@ interface AnvilApi {
   setSound(on: boolean): Promise<void>
   updateUsage(): Promise<void>
   loadItems(sessionId: string): Promise<Item[]>
-  readFile(sessionId: string, itemId: string): Promise<FileContent | undefined>
+  // The short path of a file that a message names, if the file exists.
+  findFile(sessionId: string, itemId: string, name: string): Promise<string | undefined>
+  // A message can name many files, so it also needs the name.
+  readFile(sessionId: string, itemId: string, name?: string): Promise<FileContent | undefined>
   complete(sessionId: string, word: string): Promise<Completion[]>
   isOnDisk(file: File): boolean
   addPicture(data: Uint8Array): Promise<string>

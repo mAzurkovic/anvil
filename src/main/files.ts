@@ -1,4 +1,5 @@
 import { open, stat } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import { pictureType } from '../files'
 import { unixLines } from './actions'
 
@@ -10,6 +11,21 @@ const tooLarge = { problem: 'This file is too large to show.' }
 
 function decode(data: Uint8Array) {
   return new TextDecoder('utf-8', { fatal: true }).decode(data, { stream: true })
+}
+
+// The path of a file that a message names, for example "src/a.ts:12" or "src/a.ts#L12".
+export function namedPath(text: string, name: string, folder: string) {
+  // The address of a link can have codes such as %20 in the message.
+  if (!name || ![name, encodeURI(name)].some((written) => text.includes(written))) return
+  return resolve(folder, name.replace(/(:\d+([:-]\d+)*|#L\d+(-L?\d+)?)$/, ''))
+}
+
+export async function isFile(path: string) {
+  try {
+    return (await stat(path)).isFile()
+  } catch {
+    return false
+  }
 }
 
 export async function readContent(path: string): Promise<FileContent> {
