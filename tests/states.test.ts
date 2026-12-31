@@ -309,9 +309,9 @@ test('stops the motion of Working, but not of a question, while a different app 
   await startNext(page, claudes, 'Third')
   second.askToRun('ask', 'Bash', { command: 'ls' })
   const dot = rows(page).getByRole('img', { name: 'Working' }).last()
-  const text = page.locator('.working').filter({ visible: true })
+  const status = page.getByRole('status').filter({ visible: true })
+  const moving = status.locator('i').first()
   const needs = rows(page).getByRole('img', { name: 'Needs your answer' })
-  const textDot = () => text.evaluate((element) => getComputedStyle(element, '::before').animationName)
   const setActive = (active: boolean) =>
     page.evaluate((active) => {
       document.hasFocus = () => active
@@ -320,16 +320,14 @@ test('stops the motion of Working, but not of a question, while a different app 
 
   await setActive(false)
   await expect(dot).toHaveCSS('animation-name', 'none')
-  await expect(text).toHaveCSS('animation-name', 'none')
-  expect(await textDot()).toBe('none')
-  await expect(text).toHaveText('Working')
+  await expect(moving).toHaveCSS('animation-name', 'none')
+  await expect(status).toHaveText(/\d+s$/)
   await expect(dot).toBeVisible()
   await expect(needs).toHaveCSS('animation-name', 'blink')
 
   await setActive(true)
   await expect(dot).toHaveCSS('animation-name', 'breathe')
-  await expect(text).toHaveCSS('animation-name', 'glow')
-  expect(await textDot()).toBe('breathe')
+  await expect(moving).toHaveCSS('animation-name', 'bounce')
 })
 
 test('has the look of the design, aligned names, a tooltip and no motion when macOS reduces it', async ({ page, claude, claudes, second }) => {
