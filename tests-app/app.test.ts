@@ -264,7 +264,8 @@ test.describe('in a visible window', () => {
 
   test('starts next to a development copy', async ({ anvil, home }) => {
     const development = await _electron.launch({
-      args: ['-r', resolve(__dirname, '../tests/hidden.cjs'), '.', `--user-data-dir=${home}/data`]
+      args: ['-r', resolve(__dirname, '../tests/hidden.cjs'), '.', `--user-data-dir=${home}/data`],
+      env: { ...(process.env as Record<string, string>), ANVIL_CODEX_PATH: 'not-installed' }
     })
     await expect((await development.firstWindow()).getByRole('heading')).toBeVisible()
     await development.close()

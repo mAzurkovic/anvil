@@ -13,9 +13,9 @@ import {
   loadFolderSettings,
   loadModels,
   loadUsage,
-  start,
-  type AgentEvent
+  start
 } from './claude'
+import * as codex from './codex'
 import { complete } from './completions'
 import { readContent } from './files'
 import { endProcesses } from './processes'
@@ -39,16 +39,23 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'anvil', privileges: { standard: true, secure: true } }
 ])
 
+type AgentModel = Pick<ModelInfo, 'value' | 'resolvedModel' | 'displayName' | 'supportsAutoMode'> & {
+  supportedEffortLevels?: string[]
+  overflow?: boolean
+}
+
 interface OpenSession extends Omit<Session, 'options' | 'workingSince'>, SavedSession {
   state: 'new' | 'working' | 'ready'
   items: Map<string, Item>
-  agent: ReturnType<typeof start> | null
+  process: ReturnType<typeof start | typeof codex.start> | null
   turnStartedAt?: number
   backgroundEnd?: NodeJS.Timeout
 }
 
 const MIN_MS_BETWEEN_SOUNDS = 1000
 const NEW_TURN_AFTER_BACKGROUND_MS = 1000
+const FIRST_MODELS = 4
+
 const defaultTitle = 'New session'
 const workspaces = new Map<string, SavedWorkspace>()
 const sessions = new Map<string, OpenSession>()
@@ -57,8 +64,9 @@ let front: SavedWorkspace
 let saveError: string | null = null
 let closeQuestion: CloseQuestion | null = null
 let onConfirm = () => {}
-let models: ModelInfo[] = []
-let usage: Usage = {
+const models: Record<Agent, AgentModel[]> = { claude: [], codex: [] }
+let codexProblem: StateEvent['codexProblem'] = null
+const noUsage: Usage = {
   plan: null,
   session: null,
   limits: [],
@@ -69,18 +77,20 @@ let usage: Usage = {
 let sound = true
 let lastSoundAt = -Infinity
 let waiting = new Map<string, ReturnType<typeof inboxState>>()
-let usageUpdating = false
-let usageRequested = false
+const usage = { claude: noUsage, codex: noUsage }
+const usageUpdating = new Set<Agent>()
+const usageRequested = new Set<Agent>()
 
 type ReportedOptions = Options &
   Partial<Pick<SavedSession, 'folder' | 'reportedModel' | 'reportedMode'>>
 
-const noOptions: Options = { model: null, effort: null, mode: null }
+const noOptions: Options = { agent: 'claude', model: null, effort: null, mode: null }
 const defaults = { ...noOptions }
-const claudeOptions = new Map<string, Options | null>()
+const notOffered = ['bypassPermissions', 'fullAccess', 'custom']
+const agentOptions = new Map<string, Options | null>()
 
-function claudeKey({ folder, model, reportedModel }: ReportedOptions) {
-  return JSON.stringify([folder ?? null, reportedModel ?? model])
+function optionsKey({ agent, folder, model, reportedModel }: ReportedOptions) {
+  return JSON.stringify([agent, folder ?? null, reportedModel ?? model])
 }
 
 function addWorkspace(folder: string | null) {
@@ -119,7 +129,7 @@ function addSession(workspaceId: string, folder: string | null) {
     reportedMode: null,
     chosen: [],
     items: new Map(),
-    agent: null
+    process: null
   })
   return id
 }
@@ -159,8 +169,8 @@ function shortFolder(folder: string | null) {
 function modelOf(options: ReportedOptions) {
   const { model } = options
   const reportedModel =
-    options.reportedModel ?? (model === null ? claudeOptions.get(claudeKey(options))?.model : null)
-  const matches = models.filter(({ value, resolvedModel }) =>
+    options.reportedModel ?? (model === null ? agentOptions.get(optionsKey(options))?.model : null)
+  const matches = models[options.agent].filter(({ value, resolvedModel }) =>
     reportedModel
       ? [value, resolvedModel].includes(reportedModel)
       : value === (model ?? 'default')
@@ -179,13 +189,14 @@ function listedModel(options: ReportedOptions) {
 
 function lacksEffort(options: ReportedOptions) {
   const info = modelOf(options)
-  const levels: string[] = info?.supportedEffortLevels ?? []
+  const levels = info?.supportedEffortLevels ?? []
   return info !== undefined && options.effort !== null && !levels.includes(options.effort)
 }
 
 function applyDefaults() {
   for (const session of sessions.values()) {
     if (session.state !== 'new') continue
+    if (!session.chosen.includes('model')) session.agent = defaults.agent
     for (const name of optionNames) {
       if (!session.chosen.includes(name)) session[name] = defaults[name]
     }
@@ -193,19 +204,30 @@ function applyDefaults() {
 }
 
 function shownOptions(options: ReportedOptions): ShownOptions {
-  const { model, effort, mode, reportedModel, reportedMode } = options
+  const { agent, model, effort, mode, reportedModel, reportedMode } = options
   const info = modelOf(options)
   const listed = listedModel(options)
-  const claude = claudeOptions.get(claudeKey(options))
+  const own = agentOptions.get(optionsKey(options))
   return {
-    claude,
+    own,
+    agent,
     model: listed?.value ?? model,
-    modelName: listed?.displayName ?? reportedModel ?? model ?? claude?.model ?? null,
-    effort: (lacksEffort(options) ? null : effort) ?? claude?.effort ?? null,
+    modelName: listed?.displayName ?? reportedModel ?? model ?? own?.model ?? null,
+    effort: (lacksEffort(options) ? null : effort) ?? own?.effort ?? null,
     efforts: info ? (info.supportedEffortLevels ?? null) : effort ? [effort] : [],
-    mode: reportedMode ?? mode ?? claude?.mode ?? null,
-    auto: info?.supportsAutoMode ?? false
+    mode: reportedMode ?? mode ?? own?.mode ?? null,
+    auto: agent === 'codex' || (info?.supportsAutoMode ?? false)
   }
+}
+
+function listModels(agent: Agent) {
+  const listed = models[agent].filter(({ value }) => value !== 'default')
+  const marked = listed.some(({ overflow }) => overflow)
+  return listed.map(({ value, displayName, overflow = false }, index) => ({
+    value,
+    name: displayName,
+    extra: marked ? overflow : index >= FIRST_MODELS
+  }))
 }
 
 function stateEvent(): StateEvent {
@@ -232,9 +254,8 @@ function stateEvent(): StateEvent {
       background: session.background,
       options: shownOptions(session)
     })),
-    models: models
-      .filter(({ value }) => value !== 'default')
-      .map(({ value, displayName }) => ({ value, name: displayName })),
+    models: { claude: listModels('claude'), codex: listModels('codex') },
+    codexProblem,
     defaults: { ...shownOptions(defaults), ...defaults },
     sound,
     claudeModel: shownOptions(noOptions).modelName,
@@ -266,7 +287,7 @@ function openSavedData() {
         activity: null,
         background: [],
         items: new Map(),
-        agent: null
+        process: null
       })
     }
     for (const { sessionId, item } of saved.items) {
@@ -401,7 +422,8 @@ app.whenReady().then(() => {
       session.unread = true
       closeOpenItems(session)
       if (session.state !== 'working') continue
-      setItem(session, { id: randomUUID(), kind: 'info', text: 'Anvil quit before Claude finished.' })
+      const name = session.agent === 'codex' ? 'ChatGPT' : 'Claude'
+      setItem(session, { id: randomUUID(), kind: 'info', text: `Anvil quit before ${name} finished.` })
     }
     changed()
     if (saveError) {
@@ -451,7 +473,7 @@ app.whenReady().then(() => {
     sessions.get(front.front)!.unread = false
     save(() => storage!.saveState(workspaces.values(), sessions.values(), front, defaults, sound))
     emit(stateEvent())
-    loadClaudeOptions()
+    loadAgentOptions()
   }
 
   const claudeReplies = new Map<string | undefined, ReturnType<typeof loadClaudeSettings>>()
@@ -463,52 +485,62 @@ app.whenReady().then(() => {
     return reply
   }
 
-  async function loadClaudeOption(options: ReportedOptions) {
-    const { folder, model, reportedModel } = options
+  async function loadOwnOptions(options: ReportedOptions): Promise<Options | null> {
+    const { agent, folder, model, reportedModel } = options
+    if (agent === 'codex') {
+      const cwd = folder ?? app.getPath('userData')
+      return codex.loadCodexSettings(cwd, terminal, reportedModel ?? model)
+    }
     const own = folder ? await loadFolderSettings(folder) : {}
     const { applied, effective } = await askClaude(reportedModel ?? model ?? own.model)
     if (!applied) return null
     const mode = own.permissions?.defaultMode ?? effective?.permissions?.defaultMode ?? 'default'
-    return { model: applied.model, effort: own.effortLevel ?? applied.effort, mode }
+    return { agent, model: applied.model, effort: own.effortLevel ?? applied.effort, mode }
   }
 
-  const claudeLoading = new Set<string>()
+  const optionsLoading = new Set<string>()
 
-  function loadClaudeOptions(again = false) {
+  function loadAgentOptions(again = false) {
     if (again) claudeReplies.clear()
     for (const options of [sessions.get(front.front)!, defaults, noOptions]) {
-      const key = claudeKey(options)
-      if (claudeLoading.has(key) || (claudeOptions.has(key) && !again)) continue
-      claudeLoading.add(key)
-      loadClaudeOption(options)
+      const key = optionsKey(options)
+      if (optionsLoading.has(key) || (agentOptions.has(key) && !again)) continue
+      optionsLoading.add(key)
+      loadOwnOptions(options)
         .catch((error) => {
           console.error(error)
           return null
         })
         .then((loaded) => {
-          claudeLoading.delete(key)
-          claudeOptions.set(key, loaded)
+          optionsLoading.delete(key)
+          agentOptions.set(key, loaded)
           emit(stateEvent())
         })
     }
   }
 
-  async function updateUsage() {
-    usageRequested = true
-    if (usageUpdating) return
-    usageUpdating = true
-    while (usageRequested) {
-      usageRequested = false
+  async function updateUsage(agent: Agent) {
+    usageRequested.add(agent)
+    if (usageUpdating.has(agent)) return
+    usageUpdating.add(agent)
+    while (usageRequested.delete(agent)) {
       try {
-        const loaded = await loadUsage(app.getPath('userData'), terminal)
-        usage = { ...loaded, updatedAt: Date.now(), failed: false }
+        const loaded = await (agent === 'codex'
+          ? codex.loadUsage(terminal)
+          : loadUsage(app.getPath('userData'), terminal))
+        usage[agent] = { ...loaded, updatedAt: Date.now(), failed: false }
       } catch (error) {
         console.error(error)
-        usage = { ...usage, failed: true }
+        usage[agent] = { ...usage[agent], failed: true }
       }
       emit(stateEvent())
     }
-    usageUpdating = false
+    usageUpdating.delete(agent)
+  }
+
+  function updateAllUsage() {
+    updateUsage('claude')
+    updateUsage('codex')
   }
 
   function setItem(session: OpenSession, item: Item) {
@@ -540,7 +572,7 @@ app.whenReady().then(() => {
     for (const { id } of closed) sessions.delete(id)
     if (front === workspace) front = next ?? addWorkspace(folder)
     changed()
-    for (const { agent } of closed) agent?.close()
+    for (const { process } of closed) process?.close()
   }
 
   function closeSession(session: OpenSession) {
@@ -550,7 +582,7 @@ app.whenReady().then(() => {
     sessions.delete(session.id)
     if (workspace.front === session.id) workspace.front = next.id
     changed()
-    session.agent?.close()
+    session.process?.close()
   }
 
   function removeItems(session: OpenSession, ids: string[]) {
@@ -589,13 +621,15 @@ app.whenReady().then(() => {
       return changed()
     }
     try {
-      Object.assign(session, patch, await session.agent?.change(patch))
+      const inEffect = await session.process?.change(patch)
+      Object.assign(session, patch)
+      if (patch.model !== undefined) session.reportedModel = null
+      if (patch.mode !== undefined) session.reportedMode = null
+      if (inEffect?.mode) reportMode(session, inEffect.mode)
     } catch (error) {
       if (!sessions.has(session.id)) return
       return setItem(session, { id: randomUUID(), kind: 'notice', text: (error as Error).message })
     }
-    if (patch.model !== undefined) session.reportedModel = null
-    if (patch.mode !== undefined) session.reportedMode = null
     changed()
     await fitEffort(session)
   }
@@ -613,7 +647,7 @@ app.whenReady().then(() => {
 
   function reportMode(session: OpenSession, mode: string) {
     session.reportedMode = mode
-    if (session.mode) session.mode = mode === 'bypassPermissions' ? null : mode
+    if (session.mode) session.mode = notOffered.includes(mode) ? null : mode
   }
 
   function endBackground(session: OpenSession) {
@@ -625,10 +659,10 @@ app.whenReady().then(() => {
     changed()
   }
 
-  function onAgentEvent(session: OpenSession, event: AgentEvent) {
+  function onAgentEvent(session: OpenSession, event: codex.CodexEvent) {
     if (quitting) return
     if (event.type === 'turnEnd' || (event.type === 'closed' && session.state === 'working')) {
-      updateUsage()
+      updateUsage(session.agent)
     }
     if (!sessions.has(session.id)) return
     if (event.type === 'started') {
@@ -643,6 +677,10 @@ app.whenReady().then(() => {
     } else if (event.type === 'mode') {
       reportMode(session, event.mode)
       changed()
+    } else if (event.type === 'refused') {
+      session.model = event.model
+      session.effort &&= event.effort
+      reportMode(session, event.mode)
     } else if (event.type === 'suggestion') {
       if (session.state !== 'ready') return
       session.suggestion = event.text
@@ -670,7 +708,7 @@ app.whenReady().then(() => {
         session.updatedAt = Date.now()
       }
       if (event.type === 'closed') {
-        session.agent = null
+        session.process = null
         if (session.background.length) endBackground(session)
         if (event.takenBack) askForNewConversation(session, event.takenBack)
       }
@@ -735,8 +773,8 @@ app.whenReady().then(() => {
     const unsent = sessionsOf(front).find(({ state }) => state === 'new')
     front.front = unsent?.id ?? addSession(front.id, front.folder)
     changed()
-    // The user can have changed the settings of Claude Code.
-    loadClaudeOptions(true)
+    // The user can have changed the settings of the agents.
+    loadAgentOptions(true)
   })
 
   ipcMain.handle('session.update', (_, sessionId: string, patch: { title: string }) => {
@@ -802,7 +840,7 @@ app.whenReady().then(() => {
     changed()
   })
 
-  ipcMain.handle('usage.update', updateUsage)
+  ipcMain.handle('usage.update', updateAllUsage)
 
   ipcMain.handle('session.load', (_, sessionId: string) => [
     ...(sessions.get(sessionId)?.items.values() ?? [])
@@ -818,7 +856,9 @@ app.whenReady().then(() => {
   })
 
   ipcMain.handle('session.complete', (_, sessionId: string, word: string) => {
-    const folder = sessions.get(sessionId)?.folder
+    const session = sessions.get(sessionId)
+    if (session?.agent === 'codex') return []
+    const folder = session?.folder
     if (!folder && word[0] === '@') return []
     return complete(folder ?? app.getPath('userData'), word, terminal)
   })
@@ -850,11 +890,11 @@ app.whenReady().then(() => {
     savePictures(sessionId, pictures)
     setItem(session, { id, kind: 'user', text, pictures })
     changed()
-    session.agent ??= start(
+    session.process ??= (session.agent === 'codex' ? codex.start : start)(
       { folder: session.folder, resumeId: session.resumeId, options: session, terminal },
       (event) => onAgentEvent(session, event)
     )
-    session.agent.send(id, text, pictureData)
+    session.process.send(id, text, pictureData)
   }
 
   ipcMain.handle('session.removeNotice', (_, sessionId: string, itemId: string) => {
@@ -880,10 +920,10 @@ app.whenReady().then(() => {
   ipcMain.handle(
     'session.answer',
     (_, sessionId: string, itemId: string, allow: boolean, answers?: Record<string, string>) =>
-      sessions.get(sessionId)?.agent?.answer(itemId, allow, answers)
+      sessions.get(sessionId)?.process?.answer(itemId, allow, answers)
   )
 
-  ipcMain.handle('session.stop', (_, sessionId: string) => sessions.get(sessionId)?.agent?.stop())
+  ipcMain.handle('session.stop', (_, sessionId: string) => sessions.get(sessionId)?.process?.stop())
 
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url)) shell.openExternal(url)
@@ -897,13 +937,25 @@ app.whenReady().then(() => {
   updateAlerts(stateEvent())
   loadModels(app.getPath('userData'), terminal)
     .then((loaded) => {
-      models = loaded
+      models.claude = loaded
       applyDefaults()
       emit(stateEvent())
     })
     .catch(console.error)
-  loadClaudeOptions()
-  updateUsage()
+  codex
+    .loadModels(terminal)
+    .then((loaded) => {
+      models.codex = loaded
+      codexProblem = loaded.length ? null : 'failed'
+      applyDefaults()
+    })
+    .catch((error) => {
+      console.error(error)
+      codexProblem = error instanceof codex.CodexMissing ? 'missing' : 'failed'
+    })
+    .then(() => emit(stateEvent()))
+  loadAgentOptions()
+  updateAllUsage()
 
   window.loadURL(process.env.ELECTRON_RENDERER_URL ?? 'anvil://app/index.html')
 })

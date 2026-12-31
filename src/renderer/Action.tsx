@@ -15,8 +15,9 @@ export function TextBox({ text }: { text: string }) {
 export function ChangeBox({ changes }: { changes: Change[] }) {
   return (
     <div className="action-box">
-      {changes.map(({ lines }, index) => (
+      {changes.map(({ lines, file }, index) => (
         <pre key={index}>
+          {file && <div className="change-file">{file}</div>}
           {lines.map((line, index) => (
             <div key={index} className={lineClasses[line[0]]}>{line}</div>
           ))}

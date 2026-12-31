@@ -552,7 +552,7 @@ test('has no menu item that uses Command-W', async ({ anvil, page }) => {
 test('a command for an unknown session or workspace changes nothing', async ({ page }) => {
   await expect(message(page)).toBeVisible()
   await expect
-    .poll(() => page.evaluate(async () => (await window.anvil.getState()).usage.updatedAt))
+    .poll(() => page.evaluate(async () => (await window.anvil.getState()).usage.claude.updatedAt))
     .not.toBeNull()
   const [before, items, after] = await page.evaluate(async () => {
     const { anvil } = window

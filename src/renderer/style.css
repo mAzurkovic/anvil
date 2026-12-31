@@ -511,7 +511,7 @@ dialog::backdrop {
   font-size: 12px;
 }
 
-.settings label {
+:is(.settings label, .settings-line) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -660,6 +660,10 @@ dialog::backdrop {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.usage section + section {
+  margin-top: 12px;
 }
 
 .usage h2 {
@@ -1201,12 +1205,11 @@ h1 {
   gap: 3px;
 }
 
-/* The color of Claude. */
 .work-dots i {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #d97757;
+  background: currentColor;
   animation: bounce 1.2s ease-in-out infinite;
 }
 
@@ -1485,6 +1488,10 @@ details[open] > summary::before,
 
 .action-box pre + pre {
   border-top: 1px solid #dde1e5;
+}
+
+.change-file {
+  font-weight: 600;
 }
 
 .added {
@@ -2058,20 +2065,15 @@ code {
   font: inherit;
 }
 
-.session-options button {
+.model-control {
   border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-}
-
-.session-options > button {
   border-radius: 7px;
   padding: 6px;
+  background: transparent;
 }
 
-.session-options > button:hover,
-.session-options > button:focus-visible,
+.model-control:hover,
+.model-control:focus-visible,
 .session-options select:hover,
 .session-options select:focus-visible {
   background: #f4f4f5;
@@ -2082,36 +2084,106 @@ code {
   font-weight: 500;
 }
 
-.session-options svg {
+.model-control svg,
+.models svg {
   margin-left: 6px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.4;
 }
 
-.session-options .menu {
-  width: 230px;
+.model-menu,
+.more-models {
+  position-try-fallbacks: flip-block, --anywhere;
+  font-size: 12px;
 }
 
-.session-options .above {
-  position-area: top span-left;
-}
-
-.session-options .menu button {
+.model-menu:popover-open {
   display: flex;
-  justify-content: space-between;
 }
 
-.session-options .menu [aria-pressed='true']::after {
+.model-menu {
+  anchor-name: --model-menu;
+  width: max-content;
+  padding: 0;
+}
+
+@position-try --anywhere {
+  position-area: span-all;
+  margin: 8px;
+  max-height: calc(100% - 16px);
+}
+
+.more-models {
+  position-anchor: --model-menu;
+  position-area: right span-top;
+  position-try-fallbacks: flip-inline, flip-block, flip-inline flip-block, --anywhere;
+  width: 160px;
+  margin: 0 4px;
+}
+
+:is(.model-menu, .more-models) button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+:is(.models, .more-models) :is([aria-pressed='true'], [aria-current])::after {
   content: '✓' / '';
   color: #2563eb;
 }
 
-.session-options .effort {
-  justify-content: space-between;
+.models [aria-current] svg {
+  order: 1;
+}
+
+.models [aria-current]::after {
+  margin-left: auto;
+}
+
+.providers {
+  flex: none;
+  padding: 4px;
+  border-right: 1px solid #e3e6e9;
+}
+
+.providers button {
+  position: relative;
+  padding: 8px;
+}
+
+.providers [aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: 6px -5px 6px auto;
+  width: 2px;
+  border-radius: 1px;
+  background: #2563eb;
+}
+
+.models {
+  box-sizing: border-box;
+  width: 220px;
+  padding: 4px;
+}
+
+.models p {
+  margin: 0;
+  padding: 6px 10px;
+}
+
+.models-end {
   margin-top: 4px;
   border-top: 1px solid #e3e6e9;
-  padding: 4px 6px 0 10px;
+  padding-top: 4px;
+}
+
+.effort {
+  justify-content: space-between;
+  padding: 0 6px 0 10px;
 }
 
 .folder {

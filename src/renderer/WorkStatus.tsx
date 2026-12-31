@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { agentColor } from './ProviderIcon'
 
 const verbs: Record<string, string> = {
   Agent: 'Waiting for a subagent',
@@ -44,7 +45,9 @@ export function WorkStatus({ session, items }: { session: Session; items: Item[]
 
   return (
     <div className="work-status" role="status">
-      <span className="work-dots" aria-hidden="true"><i /><i /><i /></span>
+      <span className="work-dots" aria-hidden="true" style={{ color: agentColor(session.options.agent) }}>
+        <i /><i /><i />
+      </span>
       {workingSince === null ? (
         <span className="work-text">Still running in the background: {background[0]}{others}</span>
       ) : (
