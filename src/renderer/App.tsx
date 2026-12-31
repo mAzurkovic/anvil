@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -19,7 +20,7 @@ import { Approval } from './Approval'
 import { CloseQuestion } from './CloseQuestion'
 import { useCompletions } from './Completions'
 import { FilePanel, PanelSize, type OpenFile } from './FilePanel'
-import { Markdown } from './Markdown'
+import { Files, Markdown, type MessageFiles } from './Markdown'
 import { Options } from './Options'
 import { addPictures, emptyDraft, Pictures } from './Pictures'
 import { PromptText, SentText, toDraft, toText } from './PromptText'
@@ -196,7 +197,20 @@ function endTime({ endedAt }: Turn) {
   return `${end.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${time}`
 }
 
-function Message({ sessionId, item }: { sessionId: string; item: TextItem }) {
+function Message({ sessionId, item, onOpenFile }: {
+  sessionId: string
+  item: TextItem
+  onOpenFile: (item: OpenFile['item'], name?: string) => void
+}) {
+  const { id } = item
+  const files = useMemo<MessageFiles>(
+    () => ({
+      find: (name) => window.anvil.findFile(sessionId, id, name),
+      open: (summary, name) => onOpenFile({ id, summary }, name)
+    }),
+    [sessionId, id, onOpenFile]
+  )
+
   if (item.kind === 'user') {
     return (
       <div className="prompt">
@@ -214,7 +228,11 @@ function Message({ sessionId, item }: { sessionId: string; item: TextItem }) {
     )
   }
   if (item.kind === 'info') return <div className="info">{item.text}</div>
-  return <div className="answer"><Markdown text={item.text} /></div>
+  return (
+    <Files value={files}>
+      <div className="answer"><Markdown text={item.text} /></div>
+    </Files>
+  )
 }
 
 // What the user sees of a chat. It stays when the chat closes to free its memory.
@@ -238,7 +256,7 @@ function Chat({ sessionId, view, items, onOpenFile }: {
   sessionId: string
   view: ChatView
   items: Item[]
-  onOpenFile: (item: ToolItem) => void
+  onOpenFile: (item: OpenFile['item'], name?: string) => void
 }) {
   const chat = useRef<HTMLDivElement>(null)
   const restored = useRef(false)
@@ -305,7 +323,9 @@ function Chat({ sessionId, view, items, onOpenFile }: {
         </button>
       )
     }
-    if (!Array.isArray(row)) return <Message key={row.id} sessionId={sessionId} item={row} />
+    if (!Array.isArray(row)) {
+      return <Message key={row.id} sessionId={sessionId} item={row} onOpenFile={onOpenFile} />
+    }
     const grouped = row.length > 1
     const actions = row.map((item) => (
       <Action
@@ -617,7 +637,10 @@ const SessionView = memo(function SessionView({
 }) {
   const [view] = useState(newView)
   const [file, setFile] = useState<OpenFile | null>(null)
-  const openFile = useCallback((item: ToolItem) => setFile({ item, view: 'File' }), [])
+  const openFile = useCallback(
+    (item: OpenFile['item'], name?: string) => setFile({ item, name, view: 'File' }),
+    []
+  )
 
   function closeFile() {
     setFile(null)
