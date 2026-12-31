@@ -327,7 +327,11 @@ app.whenReady().then(() => {
     webPreferences: { preload: join(__dirname, '../preload/index.js') }
   })
 
-  window.once('ready-to-show', () => window.show())
+  window.once('ready-to-show', () => {
+    window.show()
+    app.on('second-instance', showWindow)
+    app.on('activate', showWindow)
+  })
 
   function showWindow() {
     if (window.isDestroyed()) return
@@ -343,9 +347,6 @@ app.whenReady().then(() => {
     if (minimized) showWindow()
     emit({ type: 'settings', toggle: !minimized })
   }
-
-  app.on('second-instance', showWindow)
-  app.on('activate', showWindow)
 
   let quitting = false
   let agentsEnded = false
@@ -754,6 +755,8 @@ app.whenReady().then(() => {
   })
 
   ipcMain.handle('theme.update', (_, value: string) => {
+    theme = value
+    if (value !== 'system') emit(stateEvent())
     setTheme(value)
     changed()
   })

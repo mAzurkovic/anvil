@@ -79,6 +79,43 @@ for (const [name, scheme, chat, sidebar, text, button, onButton] of looks) {
   })
 }
 
+test('a change from System to a named theme never shows Dark', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: null })
+  await openAppearance(page)
+  const start = await page.locator('body').evaluate((body) => getComputedStyle(body).backgroundColor)
+  test.skip(start === darkPage, 'macOS is in dark mode')
+  await page.evaluate(() => {
+    const shown = new Set<string>()
+    Object.assign(window, { shown })
+    requestAnimationFrame(function record() {
+      shown.add(getComputedStyle(document.body).backgroundColor)
+      requestAnimationFrame(record)
+    })
+  })
+  const named = { nord: nordPage, 'solarized-dark': 'rgb(0, 43, 54)', dracula: 'rgb(40, 42, 54)' }
+  for (let round = 0; round < 3; round++) {
+    for (const [theme, color] of Object.entries(named)) {
+      await themeSelect(page).selectOption(theme)
+      await expectPage(page, color)
+      await page.waitForTimeout(100)
+      await themeSelect(page).selectOption('system')
+      await expectPage(page, start)
+    }
+  }
+  const shown = await page.evaluate(() => [...(window as unknown as { shown: Set<string> }).shown])
+  expect(shown.sort()).toEqual([start, ...Object.values(named)].sort())
+})
+
+test('the selected session is readable in the Solarized themes', async ({ page }) => {
+  for (const [name, color] of [
+    ['Solarized Light', 'color(srgb 0.844118 0.840196 0.784314)'],
+    ['Solarized Dark', 'color(srgb 0.106863 0.266667 0.308824)']
+  ]) {
+    await selectTheme(page, name)
+    await expect(page.locator('.sidebar-row:has([aria-current="true"])')).toHaveCSS('background-color', color)
+  }
+})
+
 test('code has the colors of the theme, with added lines green and removed lines red', async ({
   anvil, page, claude, folder
 }) => {
@@ -101,6 +138,24 @@ test('the theme is the same after a restart, also for the parts that macOS draws
   expect(await nativeScheme(anvil)).toBe('dark')
   await openAppearance(page)
   await expect(themeSelect(page)).toHaveValue('nord')
+})
+
+test('the window stays hidden until its page has the theme, also after a click on the Dock icon', async ({
+  launch
+}) => {
+  const anvil = await launch()
+  const visible = await anvil.evaluate(({ app }) =>
+    new Promise<boolean>((resolve) => {
+      app.once('browser-window-created', (_, window) => {
+        setImmediate(() => app.emit('activate'))
+        window.prependOnceListener('ready-to-show', () => resolve(window.isVisible()))
+      })
+    })
+  )
+  expect(visible).toBe(false)
+  await expect.poll(() =>
+    anvil.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible())
+  ).toBe(true)
 })
 
 test('the page has the selected theme before the app process sends its state', async ({ anvil, page }) => {

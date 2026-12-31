@@ -77,7 +77,7 @@
 :root[data-theme='solarized-light'] {
   --page: #fdf6e3;
   --side: #eee8d5;
-  --row: color-mix(in srgb, #93a1a1 35%, #eee8d5);
+  --row: color-mix(in srgb, #93a1a1 25%, #eee8d5);
   --line: color-mix(in srgb, #93a1a1 40%, #eee8d5);
   --strong-line: #93a1a1;
   --text: #657b83;
@@ -116,7 +116,7 @@
 :root[data-theme='solarized-dark'] {
   --page: #002b36;
   --side: #073642;
-  --row: color-mix(in srgb, #586e75 50%, #073642);
+  --row: color-mix(in srgb, #586e75 25%, #073642);
   --line: color-mix(in srgb, #586e75 50%, #073642);
   --strong-line: #586e75;
   --text: #839496;
