@@ -32,7 +32,7 @@ test('reads a file and answers with the real Claude Code', async ({ dataFolder }
     folder,
     'Read note.txt and reply with only its text.'
   )
-  await expect(page.getByRole('status')).toHaveText('Working')
+  await expect(page.getByRole('status')).toHaveText(/\d+s$/)
   await expect(page.getByRole('status')).toHaveCount(0, { timeout: 100_000 })
   await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(page.locator('.action-line span')).toHaveText(['Read', 'note.txt', '1 line'])
@@ -47,7 +47,7 @@ test('stops the real Claude Code while it has no network connection', async ({ d
     ANTHROPIC_BASE_URL: 'http://127.0.0.1:1'
   })
   await page.waitForTimeout(5000)
-  await expect(page.getByRole('status')).toHaveText('Working')
+  await expect(page.getByRole('status')).toHaveText(/\d+s$/)
   await page.getByRole('button', { name: 'Stop' }).click()
   await expect(page.getByRole('status')).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)

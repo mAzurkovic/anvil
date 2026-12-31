@@ -341,7 +341,7 @@ test.describe('sessions of a workspace', () => {
     expect(await chat.evaluate((element) => element.scrollTop)).toBe(top)
     await expect(message(page)).toHaveValue('Unsent')
     await expect(page.locator('details .action-box')).toBeVisible()
-    await expect(page.getByRole('status')).toHaveText('Working')
+    await expect(page.getByRole('status')).toHaveText(/\d+s$/)
     expect([claude.promptsBeforeStop, other.promptsBeforeStop]).toEqual([[], []])
     expect([claude, other].every(({ starts }) => isRunning(starts[0].pid))).toBe(true)
   })

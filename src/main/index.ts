@@ -39,7 +39,7 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'anvil', privileges: { standard: true, secure: true } }
 ])
 
-interface OpenSession extends Omit<Session, 'options'>, SavedSession {
+interface OpenSession extends Omit<Session, 'options' | 'workingSince'>, SavedSession {
   state: 'new' | 'working' | 'ready'
   items: Map<string, Item>
   agent: ReturnType<typeof start> | null
@@ -107,6 +107,8 @@ function addSession(workspaceId: string, folder: string | null) {
     state: 'new',
     question: null,
     suggestion: null,
+    activity: null,
+    background: [],
     resumeId: null,
     unread: false,
     updatedAt: null,
@@ -223,6 +225,9 @@ function stateEvent(): StateEvent {
       updatedAt: session.updatedAt,
       question: session.question,
       suggestion: session.suggestion,
+      workingSince: session.state === 'working' ? (session.turnStartedAt ?? null) : null,
+      activity: session.activity,
+      background: session.background,
       options: shownOptions(session)
     })),
     models: models
@@ -256,6 +261,8 @@ function openSavedData() {
         state: 'new',
         question: null,
         suggestion: null,
+        activity: null,
+        background: [],
         items: new Map(),
         agent: null
       })
@@ -629,12 +636,21 @@ app.whenReady().then(() => {
       if (session.state !== 'ready') return
       session.suggestion = event.text
       emit(stateEvent())
+    } else if (event.type === 'activity') {
+      if (session.activity === event.text) return
+      session.activity = event.text
+      emit(stateEvent())
+    } else if (event.type === 'background') {
+      session.background = event.tasks
+      emit(stateEvent())
     } else if (event.type === 'item') {
       setItem(session, event.item)
       if (event.item.kind === 'approval') emit(stateEvent())
     } else if (event.type === 'closed' || !event.more) {
+      session.activity = null
       if (event.type === 'closed') {
         session.agent = null
+        session.background = []
         if (event.takenBack) askForNewConversation(session, event.takenBack)
       }
       if (event.type === 'turnEnd' || session.state === 'working') {
