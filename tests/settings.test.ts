@@ -3,10 +3,13 @@ import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import {
   clickMenuItem,
+  defaultModel,
   expect,
   expectOptions,
   modeControl,
+  modelMenu,
   quitForShutdown,
+  selectDefaultModel,
   selectEffort,
   selectFolder,
   selectModel,
@@ -26,7 +29,7 @@ const tabs = (page: Page) => page.locator('.tab-title')
 
 async function openSettings(page: Page) {
   await settingsButton(page).click()
-  await expect(setting(page, 'Model')).toBeFocused()
+  await expect(defaultModel(page)).toBeFocused()
 }
 
 async function closeSettings(page: Page) {
@@ -37,6 +40,10 @@ async function closeSettings(page: Page) {
 async function setDefaults(page: Page, values: Record<string, string>) {
   await openSettings(page)
   for (const [name, value] of Object.entries(values)) {
+    if (name === 'Model') {
+      await selectDefaultModel(page, value)
+      continue
+    }
     await setting(page, name).selectOption(value)
     await expect(setting(page, name).locator('option:checked')).toHaveText(value)
   }
@@ -45,7 +52,7 @@ async function setDefaults(page: Page, values: Record<string, string>) {
 
 async function expectDefaults(page: Page, model: string, effort: string, mode: string) {
   await openSettings(page)
-  await expect(setting(page, 'Model').locator('option:checked')).toHaveText(model)
+  await expect(defaultModel(page)).toHaveAccessibleName(`Model: ${model}`)
   await expect(setting(page, 'Effort').locator('option:checked')).toHaveText(effort)
   await expect(setting(page, 'Permission mode').locator('option:checked')).toHaveText(mode)
   await closeSettings(page)
@@ -62,13 +69,13 @@ test.describe('open and close', () => {
     const inbox = (await page.locator('.inbox').boundingBox())!
     expect((await settingsButton(page).boundingBox())!.y).toBeGreaterThan(inbox.y + inbox.height)
     await settingsButton(page).dblclick()
-    await expect(setting(page, 'Model')).toBeFocused()
+    await expect(defaultModel(page)).toBeFocused()
   })
 
   test('Command-comma opens Settings when the sidebar is hidden', async ({ page }) => {
     await page.getByRole('button', { name: 'Hide sidebar' }).click()
     await page.keyboard.press('Meta+,')
-    await expect(setting(page, 'Model')).toBeFocused()
+    await expect(defaultModel(page)).toBeFocused()
   })
 
   for (const [way, close] of [
@@ -111,7 +118,7 @@ test.describe('open and close', () => {
     )
     expect(accelerator).toBe('CommandOrControl+,')
     await clickMenuItem(anvil)
-    await expect(setting(page, 'Model')).toBeFocused()
+    await expect(defaultModel(page)).toBeFocused()
   })
 
   test('the menu item shows a minimized window with Settings open', async ({ anvil, page }) => {
@@ -165,12 +172,16 @@ test('each default starts as "Default", with the names of a new session', async 
   await expectDefaults(page, 'Default', 'Default', 'Default')
   await openSettings(page)
   const options = (name: string) => setting(page, name).locator('option:not([hidden])')
-  await expect(options('Model')).toHaveText(['Default', 'Opus 5.6', 'Sonnet 5.6', 'Haiku 5.5'])
+  await defaultModel(page).click()
+  await expect(modelMenu(page).getByRole('button')).toHaveText([
+    'Default', 'Opus 5.6', 'Sonnet 5.6', 'Haiku 5.5'
+  ])
+  await page.keyboard.press('Escape')
   await expect(options('Effort')).toHaveText(['Default', 'Low', 'Medium', 'High', 'Max'])
   await expect(options('Permission mode')).toHaveText([
     'Default', 'Ask', 'Accept edits', 'Plan', 'Auto'
   ])
-  await setting(page, 'Model').selectOption('Sonnet 5.6')
+  await selectDefaultModel(page, 'Sonnet 5.6')
   await expect(options('Effort')).toHaveText(['Default', 'Low', 'Medium', 'High'])
   await expect(options('Permission mode')).toHaveText(['Default', 'Ask', 'Accept edits', 'Plan'])
 })
@@ -209,7 +220,7 @@ test('a changed default shows immediately in a session without a prompt of each 
   await page.keyboard.press('Meta+t')
   await expect(tabs(page)).toHaveText(['Second', 'New session'])
   await openSettings(page)
-  await setting(page, 'Model').selectOption('Sonnet 5.6')
+  await selectDefaultModel(page, 'Sonnet 5.6')
   await setting(page, 'Permission mode').selectOption('Plan')
   await expectOptions(page, 'Sonnet 5.6, Default effort', 'Plan')
   await closeSettings(page)
@@ -266,7 +277,7 @@ test('a default effort goes back to "Default" if the new default model does not 
   await setDefaults(page, { Model: 'Sonnet 5.6' })
   await expectDefaults(page, 'Sonnet 5.6', 'Default', 'Default')
   await openSettings(page)
-  await setting(page, 'Model').selectOption('Haiku 5.5')
+  await selectDefaultModel(page, 'Haiku 5.5')
   await expect(setting(page, 'Effort')).toHaveCount(0)
 })
 
@@ -312,7 +323,9 @@ test('a saved default effort that the default model does not have stays after a 
   anvil = await launch()
   const page = await anvil.firstWindow()
   await openSettings(page)
-  await expect(setting(page, 'Model').locator('option')).toHaveCount(4)
+  await defaultModel(page).click()
+  await expect(modelMenu(page).getByRole('button')).toHaveCount(4)
+  await page.keyboard.press('Escape')
   await expect(setting(page, 'Effort').locator('option:checked')).toHaveText('Xhigh')
   await closeSettings(page)
   await expectOptions(page, 'Default model, Default effort', 'Default')
@@ -402,9 +415,11 @@ test.describe('when Claude Code does not list the default model', () => {
         anvil = await launch()
         const page = await anvil.firstWindow()
         await openSettings(page)
-        await expect(setting(page, 'Model').locator('option')).toHaveText(
-          models ? ['Default', 'Haiku 5.5', 'opus'] : ['Default', 'opus']
+        await defaultModel(page).click()
+        await expect(modelMenu(page).getByRole('button')).toHaveText(
+          ['Default', ...(models ? ['Haiku 5.5'] : [])]
         )
+        await page.keyboard.press('Escape')
         await closeSettings(page)
         await expectDefaults(page, 'opus', 'Max', 'Default')
         await selectFolder(anvil, page, folder)

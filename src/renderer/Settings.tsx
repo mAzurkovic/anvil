@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { themes } from '../themes'
+import { ModelMenu } from './ModelMenu'
 import { EffortSelect, levelName, ModeSelect, modeName } from './Options'
+import { agentName } from './ProviderIcon'
 import { CloseButton } from './Tabs'
 
 const sections = [
@@ -25,19 +27,21 @@ const sections = [
   }
 ]
 
-export function Settings({ state: { defaults, claudeModel, models, theme }, onClose }: {
+export function Settings({ state: { defaults, claudeModel, models, codexProblem, theme }, onClose }: {
   state: StateEvent
   onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [section, setSection] = useState(sections[0].name)
-  const { claude, model, modelName, effort, efforts } = defaults
-  const fromClaude = (name?: string | null) => (name ? `${name} (from Claude Code)` : 'Default')
-  const listed = model === null || models.some(({ value }) => value === model)
+  const { own, agent, model, modelName, effort, efforts } = defaults
+  const from = (agent: Agent, name?: string | null) =>
+    name ? `${name} (from ${agentName(agent)})` : 'Default'
+  const claudeDefault = from('claude', claudeModel)
+  const shownModel = model === null ? claudeDefault : modelName
 
   useLayoutEffect(() => {
     dialog.current!.showModal()
-    dialog.current!.querySelector('select')!.focus()
+    dialog.current!.querySelector<HTMLElement>('.model-control')!.focus()
   }, [])
 
   function onMouseDown(event: MouseEvent) {
@@ -70,24 +74,26 @@ export function Settings({ state: { defaults, claudeModel, models, theme }, onCl
           {section === 'General' ? (
             <fieldset>
               <legend>Defaults for new sessions</legend>
-              <label>
+              <div className="settings-line">
                 Model
-                <select
-                  value={model ?? ''}
-                  onChange={({ target }) => window.anvil.setDefaults({ model: target.value || null })}
-                >
-                  <option value="">{fromClaude(claudeModel)}</option>
-                  {models.map(({ value, name }) => <option key={value} value={value}>{name}</option>)}
-                  {!listed && <option value={model}>{modelName}</option>}
-                </select>
-              </label>
+                <ModelMenu
+                  label={`Model: ${shownModel}`}
+                  control={shownModel}
+                  agent={agent}
+                  model={model}
+                  models={models}
+                  codexProblem={codexProblem}
+                  defaultName={claudeDefault}
+                  onSelect={window.anvil.setDefaults}
+                />
+              </div>
               {efforts && (
                 <label>
                   Effort
                   <EffortSelect
                     effort={effort}
                     efforts={efforts}
-                    unselected={fromClaude(claude?.effort && levelName(claude.effort))}
+                    unselected={from(agent, own?.effort && levelName(own.effort))}
                     onChange={window.anvil.setDefaults}
                   />
                 </label>
@@ -97,7 +103,7 @@ export function Settings({ state: { defaults, claudeModel, models, theme }, onCl
                 <ModeSelect
                   options={defaults}
                   isNew
-                  unselected={fromClaude(claude?.mode && modeName(claude.mode))}
+                  unselected={from(agent, own?.mode && modeName(own.mode))}
                   onChange={window.anvil.setDefaults}
                 />
               </label>

@@ -1,7 +1,7 @@
 import type { ElectronApplication, Page } from '@playwright/test'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
-import { clickMenuItem, expect, startConversation, test } from './anvil'
+import { clickMenuItem, defaultModel, expect, startConversation, test } from './anvil'
 
 const settings = (page: Page) => page.getByRole('dialog', { name: 'Settings' })
 const section = (page: Page, name: string) => settings(page).getByRole('button', { name, exact: true })
@@ -108,8 +108,8 @@ test('a change from System to a named theme never shows Dark', async ({ page }) 
 
 test('the selected session is readable in the Solarized themes', async ({ page }) => {
   for (const [name, color] of [
-    ['Solarized Light', 'color(srgb 0.844118 0.840196 0.784314)'],
-    ['Solarized Dark', 'color(srgb 0.106863 0.266667 0.308824)']
+    ['Solarized Light', 'rgb(215, 214, 200)'],
+    ['Solarized Dark', 'rgb(27, 68, 79)']
   ]) {
     await selectTheme(page, name)
     await expect(page.locator('.sidebar-row:has([aria-current="true"])')).toHaveCSS('background-color', color)
@@ -125,6 +125,16 @@ test('code has the colors of the theme, with added lines green and removed lines
   await expect(page.locator('.hljs-keyword').first()).toHaveCSS('color', 'rgb(255, 121, 198)')
   await expect(page.locator('.hljs-addition')).toHaveCSS('color', 'rgb(80, 250, 123)')
   await expect(page.locator('.hljs-deletion')).toHaveCSS('color', 'rgb(255, 85, 85)')
+})
+
+test('the status line and the model menu have the colors of the theme', async ({ anvil, page, claude, folder }) => {
+  await startConversation(anvil, page, claude, folder)
+  await selectTheme(page, 'Dracula')
+  await expect(page.locator('.work-status')).toHaveCSS('color', 'rgb(186, 186, 186)')
+  await page.keyboard.press('Meta+,')
+  await defaultModel(page).click()
+  await expect(settings(page).locator('.model-menu')).toHaveCSS('background-color', 'rgb(33, 34, 44)')
+  await expect(settings(page).locator('.providers')).toHaveCSS('border-right-color', 'rgb(68, 71, 90)')
 })
 
 test('the theme is the same after a restart, also for the parts that macOS draws', async ({ launch }) => {

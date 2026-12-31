@@ -49,7 +49,8 @@ export function openStorage(file: string) {
   `)
   const hasColumn = database.prepare("SELECT 1 FROM pragma_table_info('session') WHERE name = ?")
   const addedColumns = [
-    'unread', 'updatedAt', 'model', 'effort', 'mode', 'reportedModel', 'reportedMode', 'chosen'
+    'unread', 'updatedAt', 'model', 'effort', 'mode', 'reportedModel', 'reportedMode', 'chosen',
+    'agent'
   ]
   for (const column of addedColumns) {
     if (!hasColumn.get(column)) database.exec(`ALTER TABLE session ADD COLUMN ${column}`)
@@ -60,8 +61,8 @@ export function openStorage(file: string) {
   const insertSession = database.prepare(
     `INSERT INTO session(
        id, workspaceId, title, folder, resumeId, unread, updatedAt,
-       model, effort, mode, reportedModel, reportedMode, chosen
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       model, effort, mode, reportedModel, reportedMode, chosen, agent
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
   const upsertSetting = database.prepare('INSERT OR REPLACE INTO setting(key, value) VALUES (?, ?)')
   const upsertItem = database.prepare(
@@ -91,6 +92,7 @@ export function openStorage(file: string) {
         workspaces: read<SavedWorkspace & { inFront: number }>('workspace'),
         sessions: read<Omit<SavedSession, 'chosen'> & { chosen: string | null }>('session').map((session) => ({
           ...session,
+          agent: session.agent ?? 'claude',
           unread: Boolean(session.unread),
           chosen: session.chosen
             ? (JSON.parse(session.chosen) as SavedSession['chosen'])
@@ -133,10 +135,11 @@ export function openStorage(file: string) {
             session.mode,
             session.reportedModel,
             session.reportedMode,
-            JSON.stringify(session.chosen)
+            JSON.stringify(session.chosen),
+            session.agent
           )
         }
-        for (const name of optionNames) upsertSetting.run(name, defaults[name])
+        for (const name of ['agent', ...optionNames] as const) upsertSetting.run(name, defaults[name])
         upsertSetting.run('theme', theme)
         if (items) {
           database.exec('DELETE FROM item')

@@ -31,7 +31,7 @@ export function Search({ state: { workspaces, sessions }, onClose }: {
           detail: workspace.name,
           sessionId: session.id,
           mark: <StateDot sessions={[session]} />,
-          icon: <ProviderIcon provider="claude" />
+          icon: <ProviderIcon provider={session.options.agent} />
         }))
     )
   ].filter(({ name }) => plain(name).includes(query))

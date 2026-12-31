@@ -53,7 +53,7 @@ async function expectEmptyRing(page: Page) {
 }
 
 async function expectReason(page: Page, reason: string) {
-  await expect(panel(page)).toHaveText(`Claude Code${reason}`)
+  await expect(panel(page).getByRole('region', { name: 'Claude Code' })).toHaveText(`Claude Code${reason}`)
 }
 
 test('shows each limit, its reset time and the extra usage', async ({ page, usage }) => {

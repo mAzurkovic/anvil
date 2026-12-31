@@ -78,6 +78,10 @@ function describe(name: string, input: Record<string, unknown>, folder: string) 
   return { title: `Allow ${name}?`, detail: allInput }
 }
 
+export function cleanReason(reason: string) {
+  return stripVTControlCharacters(reason).replace(/\s+/g, ' ').trim()
+}
+
 export function createApproval(
   name: string,
   input: Record<string, unknown>,
@@ -90,7 +94,7 @@ export function createApproval(
     kind: 'approval',
     actionId,
     ...describe(name, input, folder),
-    reason: stripVTControlCharacters(reason).replace(/\s+/g, ' ').trim(),
+    reason: cleanReason(reason),
     answer: null
   }
 }

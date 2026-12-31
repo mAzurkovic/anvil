@@ -92,7 +92,7 @@ export function Tabs({ sessions, front, sidebarOpen, onShowSidebar, onClick }: {
           >
             <StateDot sessions={[session]} />
             <span className="tab-title">{session.title}</span>
-            <ProviderIcon provider="claude" />
+            <ProviderIcon provider={session.options.agent} />
           </button>
           <CloseSession id={session.id} title={session.title} />
         </div>

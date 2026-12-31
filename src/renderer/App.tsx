@@ -23,6 +23,7 @@ import { Markdown } from './Markdown'
 import { Options } from './Options'
 import { addPictures, emptyDraft, Pictures } from './Pictures'
 import { PromptText, SentText, toDraft, toText } from './PromptText'
+import { agentName } from './ProviderIcon'
 import { Questions } from './Questions'
 import { Resizer, usePanelWidth, useSidebarWidth } from './Resizer'
 import { Search } from './Search'
@@ -388,9 +389,10 @@ function Chat({ sessionId, view, items, onOpenFile }: {
   )
 }
 
-function PromptBox({ session, models, sent, promptRef }: {
+function PromptBox({ session, models, codexProblem, sent, promptRef }: {
   session: Session
-  models: Model[]
+  models: StateEvent['models']
+  codexProblem: StateEvent['codexProblem']
   sent: string[]
   promptRef?: RefObject<HTMLTextAreaElement | null>
 }) {
@@ -499,8 +501,8 @@ function PromptBox({ session, models, sent, promptRef }: {
     <div className="prompt-area">
       {question !== null && (
         <section className="approval question" aria-label="Start a new conversation?">
-          Claude Code cannot continue this conversation. A new conversation does not remember the
-          earlier messages.
+          {agentName(session.options.agent)} cannot continue this conversation. A new conversation
+          does not remember the earlier messages.
           <div className="approval-buttons">
             <button type="button" className="allow" onClick={(event) => answer(event, true)}>
               Start new conversation
@@ -590,7 +592,7 @@ function PromptBox({ session, models, sent, promptRef }: {
         ) : (
           <div className="folder path">{session.folder}</div>
         )}
-        <Options session={session} models={models} />
+        <Options session={session} models={models} codexProblem={codexProblem} />
       </div>
     </div>
   )
@@ -599,13 +601,15 @@ function PromptBox({ session, models, sent, promptRef }: {
 const SessionView = memo(function SessionView({
   session,
   models,
+  codexProblem,
   items,
   front,
   shown,
   frontPrompt
 }: {
   session: Session
-  models: Model[]
+  models: StateEvent['models']
+  codexProblem: StateEvent['codexProblem']
   items: Item[]
   front: boolean
   shown: boolean
@@ -640,6 +644,7 @@ const SessionView = memo(function SessionView({
         <PromptBox
           session={session}
           models={models}
+          codexProblem={codexProblem}
           sent={items.flatMap((item) => (item.kind === 'user' && item.text) || [])}
           promptRef={front ? frontPrompt : undefined}
         />
@@ -836,6 +841,7 @@ export function App() {
                 key={session.id}
                 session={session}
                 models={state.models}
+                codexProblem={state.codexProblem}
                 items={items.get(session.id) ?? noItems}
                 front={session.id === state.front}
                 shown={session.id === pointedId || lastShown.current.includes(session.id)}

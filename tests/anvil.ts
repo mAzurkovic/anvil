@@ -7,6 +7,7 @@ import { createServer, type AddressInfo, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
+import { FakeCodex } from './codex'
 
 export { expect }
 
@@ -242,6 +243,9 @@ export const test = base.extend<{
   claudePort: number
   usage: FakeUsage
   usagePort: number
+  codex: FakeCodex
+  codexInstalled: boolean
+  codexPort: number
   models: object[] | null
   claudeSettings: { model: string; efforts: Record<string, string>; mode?: string } | null
   folder: string
@@ -276,6 +280,17 @@ export const test = base.extend<{
     server.closeAllConnections()
     server.close()
   },
+  codex: async ({}, use) => {
+    await use(new FakeCodex())
+  },
+  codexInstalled: [false, { option: true }],
+  codexPort: async ({ codex }, use) => {
+    const server = createServer((socket) => codex.connect(socket)).listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    await use((server.address() as AddressInfo).port)
+    codex.close()
+    server.close()
+  },
   models: [offeredModels, { option: true }],
   claudeSettings: [null, { option: true }],
   folder: async ({}, use) => {
@@ -288,7 +303,9 @@ export const test = base.extend<{
     await use(folder)
     await rm(folder, { recursive: true, maxRetries: 5 })
   },
-  launch: async ({ claudePort, usagePort, dataFolder, models, claudeSettings }, use) => {
+  launch: async (
+    { claudePort, usagePort, codexPort, codexInstalled, dataFolder, models, claudeSettings }, use
+  ) => {
     const launched = new Set<ElectronApplication>()
     await use(async () => {
       const anvil = await _electron.launch({
@@ -296,6 +313,8 @@ export const test = base.extend<{
         env: {
           ...(process.env as Record<string, string>),
           ANVIL_CLAUDE_PATH: join(__dirname, 'fake-claude.mjs'),
+          ANVIL_CODEX_PATH: join(__dirname, codexInstalled ? 'fake-codex.mjs' : 'not-installed'),
+          FAKE_CODEX_PORT: String(codexPort),
           FAKE_CLAUDE_PORT: String(claudePort),
           FAKE_USAGE_PORT: String(usagePort),
           FAKE_CLAUDE_MODELS: JSON.stringify(models),
@@ -416,12 +435,30 @@ export const modeControl = (page: Page) =>
   page.locator('.session-options').getByRole('combobox', { name: 'Permission mode' }).filter({ visible: true })
 export const modelControl = (page: Page) =>
   page.getByRole('button', { name: /^Model and effort: / }).filter({ visible: true })
-export const modelMenu = (page: Page) => page.getByRole('group', { name: 'Model' })
+export const modelMenu = (page: Page) => page.getByRole('group', { name: 'Model', exact: true })
+export const provider = (page: Page, name: string) =>
+  page.getByRole('group', { name: 'Provider' }).getByRole('button', { name })
+export const moreModels = (page: Page) => page.getByRole('button', { name: 'More models' })
+export const moreMenu = (page: Page) => page.getByRole('group', { name: 'More models' })
+export const defaultModel = (page: Page) =>
+  page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: /^Model: / })
 export const effortControl = (page: Page) => page.getByRole('combobox', { name: 'Effort' })
 
-export async function selectModel(page: Page, name: string) {
+async function chooseInMenu(page: Page, name: string, from?: string) {
+  if (from) await provider(page, from).click()
+  await modelMenu(page).getByRole('button', { name, exact: true }).click()
+  await expect(modelMenu(page)).toHaveCount(0)
+}
+
+export async function selectModel(page: Page, name: string, from?: string) {
   await modelControl(page).click()
-  await modelMenu(page).getByRole('button', { name }).click()
+  await chooseInMenu(page, name, from)
+}
+
+export async function selectDefaultModel(page: Page, name: string, from?: string) {
+  await defaultModel(page).click()
+  await chooseInMenu(page, name, from)
+  await expect(defaultModel(page)).toHaveAccessibleName(`Model: ${name}`)
 }
 
 export async function selectEffort(page: Page, name: string) {
