@@ -1,4 +1,6 @@
 import { useRef, type ToggleEvent } from 'react'
+import { codexProblems } from './ModelMenu'
+import { agentName, agents } from './ProviderIcon'
 
 const WARNING_PERCENT = 80
 
@@ -13,16 +15,65 @@ function colorClass(percent: number) {
   return percent >= WARNING_PERCENT ? 'usage-color warning' : 'usage-color'
 }
 
-function emptyReason({ limits, extra, failed, updatedAt }: Usage) {
+function emptyReason(agent: Agent, missing: boolean, { limits, extra, failed, updatedAt }: Usage) {
+  if (missing) return codexProblems.missing
   if (limits.length || extra) return null
-  if (failed) return 'Anvil cannot get the usage from Claude Code.'
-  return updatedAt ? 'Claude Code gives no plan limits for this account.' : 'Loading usage...'
+  if (failed) return `Anvil cannot get the usage from ${agentName(agent)}.`
+  return updatedAt
+    ? `${agentName(agent)} gives no plan limits for this account.`
+    : 'Loading usage...'
 }
 
-export function UsageRing({ usage, focusPrompt }: { usage: Usage; focusPrompt: () => void }) {
+function UsageSection({ agent, usage, missing }: {
+  agent: Agent
+  usage: Usage
+  missing: boolean
+}) {
+  const { plan, limits, extra, failed, updatedAt } = usage
+  const reason = emptyReason(agent, missing, usage)
+
+  return (
+    <section aria-label={agentName(agent)}>
+      <div className="usage-line">
+        <h2>{agentName(agent)}</h2>
+        {!reason && plan}
+      </div>
+      {reason && <p>{reason}</p>}
+      <ul>
+        {limits.map(({ name, percent, resetsAt }) => (
+          <li key={name}>
+            <div className="usage-line">
+              <span>{name}</span>
+              <span>{percent}%</span>
+            </div>
+            <div className="usage-line">
+              <div className="usage-bar">
+                <div className={colorClass(percent)} style={{ width: `${percent}%` }} />
+              </div>
+              <span className="usage-reset">{resetsAt && `Resets ${shownTime(resetsAt)}`}</span>
+            </div>
+          </li>
+        ))}
+        {extra && (
+          <li className="usage-line">
+            <span>Extra usage</span>
+            <span>{extra}</span>
+          </li>
+        )}
+      </ul>
+      {!reason && failed && <p>Last update {shownTime(updatedAt!)}</p>}
+    </section>
+  )
+}
+
+export function UsageRing({ usage, agent, codexProblem, focusPrompt }: {
+  usage: StateEvent['usage']
+  agent: Agent
+  codexProblem: StateEvent['codexProblem']
+  focusPrompt: () => void
+}) {
   const ring = useRef<HTMLButtonElement>(null)
-  const { plan, session, limits, extra, failed, updatedAt } = usage
-  const reason = emptyReason(usage)
+  const { session } = usage[agent]
 
   function onToggle({ newState }: ToggleEvent) {
     if (newState === 'open') window.anvil.updateUsage()
@@ -58,36 +109,14 @@ export function UsageRing({ usage, focusPrompt }: { usage: Usage; focusPrompt: (
         </svg>
       </button>
       <div id="usage" className="menu usage" role="group" aria-label="Usage" popover="auto" onToggle={onToggle}>
-        <section aria-label="Claude Code">
-          <div className="usage-line">
-            <h2>Claude Code</h2>
-            {!reason && plan}
-          </div>
-          {reason && <p>{reason}</p>}
-          <ul>
-            {limits.map(({ name, percent, resetsAt }) => (
-              <li key={name}>
-                <div className="usage-line">
-                  <span>{name}</span>
-                  <span>{percent}%</span>
-                </div>
-                <div className="usage-line">
-                  <div className="usage-bar">
-                    <div className={colorClass(percent)} style={{ width: `${percent}%` }} />
-                  </div>
-                  <span className="usage-reset">{resetsAt && `Resets ${shownTime(resetsAt)}`}</span>
-                </div>
-              </li>
-            ))}
-            {extra && (
-              <li className="usage-line">
-                <span>Extra usage</span>
-                <span>{extra}</span>
-              </li>
-            )}
-          </ul>
-          {!reason && failed && <p>Last update {shownTime(updatedAt!)}</p>}
-        </section>
+        {agents.map((agent) => (
+          <UsageSection
+            key={agent}
+            agent={agent}
+            usage={usage[agent]}
+            missing={agent === 'codex' && codexProblem === 'missing'}
+          />
+        ))}
       </div>
     </>
   )

@@ -46,6 +46,8 @@ interface TurnItem {
 type Item = TextItem | ToolItem | ApprovalItem | TurnItem
 
 interface Change {
+  // The file, in an approval of more than one file.
+  file?: string
   lines: string[]
 }
 
@@ -77,17 +79,21 @@ interface Workspace {
 interface Model {
   value: string
   name: string
+  extra: boolean
 }
 
+type Agent = 'claude' | 'codex'
+
 interface Options {
+  agent: Agent
   model: string | null
   effort: string | null
   mode: string | null
 }
 
 interface ShownOptions extends Options {
-  // What Claude Code uses without a selection. Undefined while it loads, null if Claude Code does not say it.
-  claude?: Options | null
+  // What the agent uses without a selection. Undefined while it loads, null if the agent does not say it.
+  own?: Options | null
   modelName: string | null
   efforts: string[] | null
   auto: boolean
@@ -105,7 +111,7 @@ interface Session {
   suggestion: string | null
   // Null when no turn runs.
   workingSince: number | null
-  // What Claude Code reports, when it is not an action in the chat.
+  // What the agent reports, when it is not an action in the chat.
   activity: string | null
   // The work that continues after the turn, for example a command.
   background: string[]
@@ -141,11 +147,12 @@ interface StateEvent {
   type: 'state'
   workspaces: Workspace[]
   sessions: Session[]
-  models: Model[]
+  models: Record<Agent, Model[]>
+  codexProblem: 'missing' | 'failed' | null
   defaults: ShownOptions
   // The model that Claude Code uses without a selection.
   claudeModel: string | null
-  usage: Usage
+  usage: Record<Agent, Usage>
   front: string
   saveError: string | null
   closeQuestion: CloseQuestion | null

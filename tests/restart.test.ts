@@ -52,9 +52,9 @@ const newNotice = 'A new conversation started.'
 
 const getState = (page: Page) =>
   page.evaluate(async () => {
-    const { usage, defaults, sessions, ...saved } = await window.anvil.getState()
-    // Anvil asks Claude Code for its own settings again after a restart.
-    for (const options of [defaults, ...sessions.map(({ options }) => options)]) delete options.claude
+    const { usage, codexProblem, defaults, sessions, ...saved } = await window.anvil.getState()
+    // Anvil asks the agents for their own settings again after a restart.
+    for (const options of [defaults, ...sessions.map(({ options }) => options)]) delete options.own
     return { ...saved, defaults, sessions }
   })
 

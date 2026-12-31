@@ -18,6 +18,7 @@ interface Account {
 export interface Terminal {
   env: Environment
   claude?: string
+  codex?: string
   failure?: string
 }
 
@@ -95,9 +96,9 @@ function isProgram(file: string) {
   }
 }
 
-function findClaude({ PATH = '' }: Environment, home: string) {
+function findProgram(name: string, { PATH = '' }: Environment, home: string) {
   return [...PATH.split(':'), '.local/bin']
-    .map((folder) => resolve(home, folder, 'claude'))
+    .map((folder) => resolve(home, folder, name))
     .find(isProgram)
 }
 
@@ -109,5 +110,10 @@ export async function readTerminal(account: Account): Promise<Terminal> {
       failure: `Anvil could not read the environment of your terminal. ${message} Tools such as npm can be missing.`
     })
   )
-  return { env, claude: findClaude(env, account.home), failure }
+  return {
+    env,
+    claude: findProgram('claude', env, account.home),
+    codex: findProgram('codex', env, account.home),
+    failure
+  }
 }

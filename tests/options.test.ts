@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import {
+  defaultModel,
   effortControl,
   expect,
   expectOptions,
@@ -11,6 +12,7 @@ import {
   modelMenu,
   offeredModels,
   quitForShutdown,
+  selectDefaultModel,
   selectEffort,
   selectFolder,
   selectModel,
@@ -63,8 +65,7 @@ test('the keyboard operates the menu, and Escape or a click outside closes it', 
   await page.keyboard.press('Escape')
   await expect(modelMenu(page)).toHaveCount(0)
   await page.keyboard.press('Enter')
-  await page.keyboard.press('Tab')
-  await page.keyboard.press('Tab')
+  for (let tab = 0; tab < 4; tab++) await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   await expectOptions(page, 'Opus 5.6, Default effort', 'Default')
   await modelControl(page).click()
@@ -315,10 +316,9 @@ test.describe('settings that Claude Code reports', () => {
     await expectOptions(page, 'Opus 5.6, Medium effort', 'Ask')
     await page.getByRole('button', { name: 'Settings' }).click()
     const selected = page.getByRole('dialog', { name: 'Settings' }).locator('option:checked')
-    await expect(selected).toHaveText([
-      'Opus 5.6 (from Claude Code)', 'Medium (from Claude Code)', 'Ask (from Claude Code)'
-    ])
-    await page.getByRole('dialog').getByRole('combobox').first().selectOption('Sonnet 5.6')
-    await expect(selected).toHaveText(['Sonnet 5.6', 'High (from Claude Code)', 'Ask (from Claude Code)'])
+    await expect(defaultModel(page)).toHaveAccessibleName('Model: Opus 5.6 (from Claude Code)')
+    await expect(selected).toHaveText(['Medium (from Claude Code)', 'Ask (from Claude Code)'])
+    await selectDefaultModel(page, 'Sonnet 5.6')
+    await expect(selected).toHaveText(['High (from Claude Code)', 'Ask (from Claude Code)'])
   })
 })
