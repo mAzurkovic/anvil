@@ -137,6 +137,39 @@ test('the status line and the model menu have the colors of the theme', async ({
   await expect(settings(page).locator('.providers')).toHaveCSS('border-right-color', 'rgb(68, 71, 90)')
 })
 
+test('placeholder text has the weaker text color of the theme, and stays gray in Light', async ({
+  anvil, page, claude, folder
+}) => {
+  await startConversation(anvil, page, claude, folder)
+  claude.askToRun('q', 'AskUserQuestion', {
+    questions: [{ question: 'Which?', header: '', multiSelect: false, options: [{ label: 'A', description: '' }] }]
+  })
+  const fields = [
+    page.getByRole('textbox', { name: 'Message' }),
+    page.getByPlaceholder('Other answer'),
+    page.getByPlaceholder('Search sessions and workspaces')
+  ]
+  for (const [name, color] of [
+    ['System', 'rgb(117, 117, 117)'],
+    ['Light', 'rgb(117, 117, 117)'],
+    ['Dark', 'rgb(156, 156, 156)'],
+    ['Solarized Light', 'rgb(101, 123, 131)'],
+    ['Solarized Dark', 'rgb(131, 148, 150)'],
+    ['Nord', 'rgb(174, 180, 191)'],
+    ['Dracula', 'rgb(186, 186, 186)']
+  ]) {
+    await selectTheme(page, name)
+    await page.keyboard.press('Meta+k')
+    for (const field of fields) {
+      await expect.poll(() =>
+        field.evaluate((element) => getComputedStyle(element, '::placeholder').color)
+      ).toBe(color)
+    }
+    await page.keyboard.press('Escape')
+    await expect(page.locator('dialog')).toHaveCount(0)
+  }
+})
+
 test('the theme is the same after a restart, also for the parts that macOS draws', async ({ launch }) => {
   let anvil = await launch()
   await selectTheme(await anvil.firstWindow(), 'Nord')

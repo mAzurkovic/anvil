@@ -40,6 +40,7 @@
   --side-text: light-dark(#6b727b, var(--weak));
   --empty-text: light-dark(#6d737c, var(--weak));
   --disabled-text: light-dark(#a3abb3, color-mix(in srgb, var(--text) 45%, transparent));
+  --placeholder: light-dark(#757575, var(--weak));
   --working: light-dark(#7b8490, var(--weak));
   --ready: light-dark(#1f8a5b, var(--green));
   --code-added: light-dark(#1a7431, var(--green));
@@ -100,6 +101,7 @@
   --side-text: var(--weak);
   --empty-text: var(--weak);
   --disabled-text: color-mix(in srgb, var(--text) 45%, transparent);
+  --placeholder: var(--weak);
   --working: var(--weak);
   --ready: var(--green);
   --code-added: var(--green);
@@ -176,6 +178,10 @@ input,
 textarea {
   font: inherit;
   color: inherit;
+}
+
+::placeholder {
+  color: var(--placeholder);
 }
 
 button:enabled {
