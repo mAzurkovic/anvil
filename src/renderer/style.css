@@ -1215,6 +1215,13 @@ h1 {
   }
 }
 
+/* The motion needs about a third of a processor core. */
+.inactive .working,
+.inactive .working::before,
+.inactive .working-dot {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   dialog,
   dialog::backdrop {
