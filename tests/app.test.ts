@@ -38,6 +38,9 @@ test('shows the first screen after the state event arrives', async ({ page }) =>
         unread: false,
         question: null,
         suggestion: null,
+        workingSince: null,
+        activity: null,
+        background: [],
         updatedAt: null,
         options: expect.any(Object)
       }

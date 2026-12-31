@@ -30,6 +30,8 @@ export type AgentEvent =
   | { type: 'item'; item: Item }
   | { type: 'turnEnd'; more: boolean }
   | { type: 'suggestion'; text: string }
+  | { type: 'activity'; text: string | null }
+  | { type: 'background'; tasks: string[] }
   | { type: 'closed'; takenBack?: string[] }
 
 const REPLY_TIMEOUT_MS = 60_000
@@ -186,6 +188,10 @@ export function start(
     onEvent({ type: 'item', item })
   }
 
+  function showActivity(text: string | null) {
+    onEvent({ type: 'activity', text })
+  }
+
   function showNotice(text: string) {
     show({ id: randomUUID(), kind: 'notice', text })
   }
@@ -258,6 +264,12 @@ export function start(
       })
     } else if (message.type === 'system' && message.subtype === 'status') {
       if (message.permissionMode) onEvent({ type: 'mode', mode: message.permissionMode })
+      if (message.status === 'compacting') showActivity('Making the conversation shorter')
+    } else if (message.type === 'system' && message.subtype === 'api_retry') {
+      showActivity('No answer from Claude. Trying again')
+    } else if (message.type === 'system' && message.subtype === 'background_tasks_changed') {
+      const tasks = message.tasks.filter(({ ambient }) => !ambient)
+      onEvent({ type: 'background', tasks: tasks.map(({ description }) => description) })
     } else if (
       message.type === 'system' &&
       message.subtype === 'informational' &&
@@ -270,6 +282,9 @@ export function start(
       show({ id: randomUUID(), kind: 'info', text: 'A new conversation started.' })
     } else if (message.type === 'stream_event') {
       const { event } = message
+      if (event.type === 'content_block_start') {
+        showActivity(event.content_block.type === 'text' ? 'Writing' : null)
+      }
       if (event.type === 'content_block_start' && event.content_block.type === 'text') {
         openText = { id: openText?.id ?? randomUUID(), kind: 'text', text: '' }
       } else if (

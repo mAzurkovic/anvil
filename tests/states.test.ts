@@ -323,8 +323,8 @@ test('has the look of the design, aligned names, a tooltip and no motion when ma
   await expect(working).toHaveCSS('background-color', 'rgb(123, 132, 144)')
   await expect(working).toHaveCSS('animation-name', 'breathe')
   await expect(working).toHaveCSS('animation-iteration-count', 'infinite')
-  const text = page.locator('.working').first()
-  await expect(text).toHaveCSS('animation-name', 'glow')
+  const text = page.locator('.work-dots i').first()
+  await expect(text).toHaveCSS('animation-name', 'bounce')
   await expect(needs).toHaveAttribute('title', 'Needs your answer')
 
   const lefts = await rows(page)

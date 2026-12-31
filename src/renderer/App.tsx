@@ -29,6 +29,7 @@ import { Search } from './Search'
 import { Settings } from './Settings'
 import { isRenaming, Sidebar } from './Sidebar'
 import { CloseButton, Tabs } from './Tabs'
+import { shownDuration, WorkStatus } from './WorkStatus'
 
 const REPLY_TIMEOUT_MS = 5000
 const END_TOLERANCE_PX = 2
@@ -170,13 +171,6 @@ function groupState(actions: ToolItem[]) {
   return [failed && `${failed} failed`, denied && `${denied} denied`].filter(Boolean).join(', ')
 }
 
-function duration(turn: Turn) {
-  const seconds = Math.max(1, Math.round((turn.endedAt - turn.startedAt) / 1000))
-  const minutes = Math.floor(seconds / 60)
-  if (minutes >= 60) return `${Math.floor(minutes / 60)}h ${minutes % 60}m`
-  return minutes ? `${minutes}m ${seconds % 60}s` : `${seconds}s`
-}
-
 function endTime({ endedAt }: Turn) {
   const end = new Date(endedAt)
   const time = end.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
@@ -205,10 +199,9 @@ function Message({ sessionId, item }: { sessionId: string; item: TextItem }) {
   return <div className="answer"><Markdown text={item.text} /></div>
 }
 
-function Chat({ sessionId, items, working, onOpenFile }: {
+function Chat({ sessionId, items, onOpenFile }: {
   sessionId: string
   items: Item[]
-  working: boolean
   onOpenFile: (item: ToolItem) => void
 }) {
   const chat = useRef<HTMLDivElement>(null)
@@ -272,7 +265,7 @@ function Chat({ sessionId, items, working, onOpenFile }: {
           aria-expanded={isTurnOpen(row)}
           onClick={() => toggleTurn(row)}
         >
-          <span className="turn-title">Worked for {duration(row)}</span>
+          <span className="turn-title">Worked for {shownDuration(row.startedAt, row.endedAt)}</span>
           <span className="turn-time">{endTime(row)}</span>
         </button>
       )
@@ -319,7 +312,7 @@ function Chat({ sessionId, items, working, onOpenFile }: {
     lastTop.current = chat.current!.scrollTop
   }
 
-  useLayoutEffect(follow, [items, working])
+  useLayoutEffect(follow, [items])
   useLayoutEffect(() => { following.current = atEnd() }, [openActions, openGroups, openTurns])
 
   useLayoutEffect(() => {
@@ -347,7 +340,6 @@ function Chat({ sessionId, items, working, onOpenFile }: {
             <Approval key={item.id} sessionId={sessionId} item={item} />
           )
         )}
-        {working && !approvals.length && <div className="working" role="status">Working</div>}
       </div>
     </div>
   )
@@ -596,11 +588,11 @@ const SessionView = memo(function SessionView({
             <Chat
               sessionId={session.id}
               items={items}
-              working={session.state === 'working'}
               onOpenFile={openFile}
             />
           )
         )}
+        <WorkStatus session={session} items={items} />
         <PromptBox
           session={session}
           models={models}
