@@ -103,6 +103,12 @@ interface Session {
   updatedAt: number | null
   question: Prompt | null
   suggestion: string | null
+  // Null when no turn runs.
+  workingSince: number | null
+  // What Claude Code reports, when it is not an action in the chat.
+  activity: string | null
+  // The work that continues after the turn, for example a command.
+  background: string[]
   options: ShownOptions
 }
 

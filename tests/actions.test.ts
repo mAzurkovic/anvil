@@ -214,7 +214,7 @@ test('shows a running action as failed when the turn ends or Claude Code stops',
 
 const group = (page: Page) => page.locator('.group')
 const command = (page: Page) => action(page).locator('.command')
-const rows = (page: Page) => page.locator('.messages > :not(.prompt, .working)')
+const rows = (page: Page) => page.locator('.messages > :not(.prompt)')
 const longCommand = `npm test -- ${'--project=desktop '.repeat(30)}&& echo end`
 
 function read(claude: FakeClaude, id: string, file_path: string) {
@@ -271,7 +271,7 @@ test.describe('actions in a row', () => {
     claude.startAction('failed', 'Read', { file_path: '/no.ts' })
     claude.failAction('failed', 'No such file')
     pair('d')
-    const messages = page.locator('.messages > :not(.working)')
+    const messages = page.locator('.messages > *')
     const work = ['Searched 2 times', 'Text', 'Read 1 file, searched 6 times, ran 1 command1 failed']
     await expect(messages).toHaveText(['Hello', ...work])
     claude.fail('Notice')
@@ -387,7 +387,7 @@ test.describe('finished turn', () => {
 
   test('has no line when it used no tools', async ({ page, claude }) => {
     claude.answer('Answer')
-    await expect(page.locator('.working')).toHaveCount(0)
+    await expect(page.locator('.work-status')).toHaveCount(0)
     await expect(rows(page)).toHaveText(['Answer'])
   })
 })
