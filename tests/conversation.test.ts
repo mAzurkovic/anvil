@@ -285,13 +285,13 @@ test.describe('sent messages', () => {
 test.describe('turn', () => {
   test('shows the answer while it arrives, and Working until it ends', async ({ anvil, page, claude, folder }) => {
     await startConversation(anvil, page, claude, folder)
-    await expect(working(page)).toHaveText('Working')
+    await expect(working(page)).toHaveText(/\d+s$/)
     claude.openText()
     claude.addText('First')
     await expect(answer(page)).toHaveText('First')
     claude.addText(' second')
     await expect(answer(page)).toHaveText('First second')
-    await expect(working(page)).toHaveText('Working')
+    await expect(working(page)).toHaveText(/\d+s$/)
     expect((await working(page).boundingBox())!.y).toBeGreaterThan((await answer(page).boundingBox())!.y)
     claude.answer('First second.')
     await expect(working(page)).toHaveCount(0)
@@ -306,6 +306,20 @@ test.describe('turn', () => {
     const { pid } = claude.starts[0]
     expect(claude.starts).toHaveLength(1)
     expect(claude.prompts).toEqual([{ pid, text: 'Hello' }, { pid, text: 'Again' }])
+  })
+
+  test('shows text that changes the meaning of the text before it', async ({ anvil, page, claude, folder }) => {
+    await startConversation(anvil, page, claude, folder)
+    const long = 'word '.repeat(500).trim()
+    claude.openText()
+    claude.addText(`${long}\n\n${long}\n\nSee [the site][s].\n#`)
+    await expect(page.locator('.answer h1')).toHaveCount(1)
+    claude.addText('5 is fixed.')
+    await expect(page.locator('.answer h1')).toHaveCount(0)
+    await expect(page.locator('.answer p')).toHaveText([long, long, /^See \[the site\]\[s\]\.\s#5 is fixed\.$/])
+    claude.addText('\n\n[s]: https://example.com')
+    await expect(page.locator('.answer').getByRole('link', { name: 'the site' })).toHaveAttribute('href', 'https://example.com')
+    await expect(page.locator('.answer p')).toHaveCount(3)
   })
 
   test('replaces the partial text when the answer starts again', async ({ anvil, page, claude, folder }) => {
@@ -393,7 +407,7 @@ test.describe('stop', () => {
     claude.begin()
     claude.completeText('Reply to next')
     await expect(answer(page)).toHaveText('Reply to next')
-    await expect(working(page)).toHaveText('Working')
+    await expect(working(page)).toHaveText(/\d+s$/)
     await stopButton(page).click()
     await expect.poll(() => claude.promptsBeforeStop).toEqual([2, 2])
     claude.endStopped()
@@ -427,7 +441,7 @@ test.describe('message during a turn', () => {
     claude.completeText('First answer')
     claude.openText()
     claude.addText('New answer')
-    await expect(page.locator('.messages > :not(.working)')).toHaveText([
+    await expect(page.locator('.messages > *')).toHaveText([
       'Hello', 'First answer', 'Second', 'Third', 'New answer'
     ])
     claude.end()
@@ -445,7 +459,7 @@ test.describe('message during a turn', () => {
       claude.openText()
       claude.addText(`After ${text}`)
       await expect(answer(page)).toHaveText(`After ${text}`)
-      await expect(working(page)).toHaveText('Working')
+      await expect(working(page)).toHaveText(/\d+s$/)
       await expect(stopButton(page)).toBeEnabled()
     }
     claude.answer('Three')
@@ -472,7 +486,7 @@ test.describe('message during a turn', () => {
     await sendPrompt(page, claude, 'Second')
     await page.reload()
     await expect(page.locator('.prompt')).toHaveText(['Hello', 'Second'])
-    await expect(working(page)).toHaveText('Working')
+    await expect(working(page)).toHaveText(/\d+s$/)
     await stopButton(page).click()
     await expect.poll(() => claude.promptsBeforeStop).toEqual([2])
   })
@@ -965,7 +979,7 @@ test.describe('reload', () => {
     await reloaded
     await expect(answer(page)).toHaveText('Before during')
     await expect(page.locator('.prompt')).toHaveText(['Hello'])
-    await expect(working(page)).toHaveText('Working')
+    await expect(working(page)).toHaveText(/\d+s$/)
     claude.addText(' after')
     await expect(page.locator('.answer')).toHaveText(['Before during after'])
     claude.answer('Before during after')

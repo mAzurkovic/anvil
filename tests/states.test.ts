@@ -305,6 +305,31 @@ test('shows the state of a session while the user changes its name', async ({ pa
   expect(await left('input')).toBe(name - 5)
 })
 
+test('stops the motion of Working, but not of a question, while a different app is active', async ({ page, claudes, second }) => {
+  await startNext(page, claudes, 'Third')
+  second.askToRun('ask', 'Bash', { command: 'ls' })
+  const dot = rows(page).getByRole('img', { name: 'Working' }).last()
+  const status = page.getByRole('status').filter({ visible: true })
+  const moving = status.locator('i').first()
+  const needs = rows(page).getByRole('img', { name: 'Needs your answer' })
+  const setActive = (active: boolean) =>
+    page.evaluate((active) => {
+      document.hasFocus = () => active
+      window.dispatchEvent(new Event(active ? 'focus' : 'blur'))
+    }, active)
+
+  await setActive(false)
+  await expect(dot).toHaveCSS('animation-name', 'none')
+  await expect(moving).toHaveCSS('animation-name', 'none')
+  await expect(status).toHaveText(/\d+s$/)
+  await expect(dot).toBeVisible()
+  await expect(needs).toHaveCSS('animation-name', 'blink')
+
+  await setActive(true)
+  await expect(dot).toHaveCSS('animation-name', 'breathe')
+  await expect(moving).toHaveCSS('animation-name', 'bounce')
+})
+
 test('has the look of the design, aligned names, a tooltip and no motion when macOS reduces it', async ({ page, claude, claudes, second }) => {
   await startNext(page, claudes, 'Third')
   claude.answer('Hi')
@@ -323,8 +348,8 @@ test('has the look of the design, aligned names, a tooltip and no motion when ma
   await expect(working).toHaveCSS('background-color', 'rgb(123, 132, 144)')
   await expect(working).toHaveCSS('animation-name', 'breathe')
   await expect(working).toHaveCSS('animation-iteration-count', 'infinite')
-  const text = page.locator('.working').first()
-  await expect(text).toHaveCSS('animation-name', 'glow')
+  const text = page.locator('.work-dots i').first()
+  await expect(text).toHaveCSS('animation-name', 'bounce')
   await expect(needs).toHaveAttribute('title', 'Needs your answer')
 
   const lefts = await rows(page)

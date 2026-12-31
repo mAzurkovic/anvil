@@ -30,9 +30,12 @@ export type AgentEvent =
   | { type: 'item'; item: Item }
   | { type: 'turnEnd'; more: boolean }
   | { type: 'suggestion'; text: string }
+  | { type: 'activity'; text: string | null }
+  | { type: 'background'; tasks: string[] }
   | { type: 'closed'; takenBack?: string[] }
 
 const REPLY_TIMEOUT_MS = 60_000
+const UPDATE_MS = 16
 const LATE_ERROR_MS = 200
 const ERROR_OUTPUT_LIMIT = 2048
 
@@ -171,6 +174,8 @@ export function start(
   let conversationLost = false
   let signedOut = false
   let openText: TextItem | null = null
+  let soon: TextItem | null = null
+  let timer: NodeJS.Timeout | undefined
   let root: string | undefined
   const running = new Map<string, ToolItem>()
   const approvals = new Map<
@@ -182,8 +187,28 @@ export function start(
     }
   >()
 
+  // Many small pieces of text can arrive for one update of the screen.
+  function showSoon(item: TextItem) {
+    soon = item
+    timer ??= setTimeout(showNow, UPDATE_MS)
+  }
+
+  function showNow() {
+    clearTimeout(timer)
+    timer = undefined
+    const item = soon
+    soon = null
+    if (item) onEvent({ type: 'item', item })
+  }
+
   function show(item: Item) {
+    if (soon?.id === item.id) soon = null
+    showNow()
     onEvent({ type: 'item', item })
+  }
+
+  function showActivity(text: string | null) {
+    onEvent({ type: 'activity', text })
   }
 
   function showNotice(text: string) {
@@ -234,6 +259,7 @@ export function start(
   }
 
   function endTurn(result: SDKResultMessage) {
+    showNow()
     closeOpenActions()
     const stopped = result.terminal_reason?.startsWith('aborted_')
     if (result.is_error && !stopped) {
@@ -258,6 +284,12 @@ export function start(
       })
     } else if (message.type === 'system' && message.subtype === 'status') {
       if (message.permissionMode) onEvent({ type: 'mode', mode: message.permissionMode })
+      if (message.status === 'compacting') showActivity('Making the conversation shorter')
+    } else if (message.type === 'system' && message.subtype === 'api_retry') {
+      showActivity('No answer from Claude. Trying again')
+    } else if (message.type === 'system' && message.subtype === 'background_tasks_changed') {
+      const tasks = message.tasks.filter(({ ambient }) => !ambient)
+      onEvent({ type: 'background', tasks: tasks.map(({ description }) => description) })
     } else if (
       message.type === 'system' &&
       message.subtype === 'informational' &&
@@ -270,6 +302,9 @@ export function start(
       show({ id: randomUUID(), kind: 'info', text: 'A new conversation started.' })
     } else if (message.type === 'stream_event') {
       const { event } = message
+      if (event.type === 'content_block_start') {
+        showActivity(event.content_block.type === 'text' ? 'Writing' : null)
+      }
       if (event.type === 'content_block_start' && event.content_block.type === 'text') {
         openText = { id: openText?.id ?? randomUUID(), kind: 'text', text: '' }
       } else if (
@@ -278,7 +313,7 @@ export function start(
         openText
       ) {
         openText.text += event.delta.text
-        show(openText)
+        showSoon(openText)
       }
     } else if (message.type === 'assistant' && message.error) {
       signedOut = message.error === 'authentication_failed'
@@ -362,6 +397,7 @@ export function start(
     } catch (error) {
       reason = await reasonOf(error)
     }
+    showNow()
     closeOpenActions()
     if (conversationLost) return onEvent({ type: 'closed', takenBack: [...unanswered] })
     if (unanswered.size) showNotice(reason)

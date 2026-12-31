@@ -64,7 +64,7 @@ test.describe('work in two sessions', () => {
     await tabs(page).first().click()
     await expect(visible(page, '.answer')).toHaveText(['From first'])
     await expect(visible(page, '.prompt')).toHaveText(['Hello'])
-    await expect(page.getByRole('status')).toHaveText('Working')
+    await expect(page.getByRole('status')).toHaveText(/\d+s$/)
     second.answer('From second, complete')
     await tabs(page).last().click()
     await expect(visible(page, '.answer')).toHaveText(['From second, complete'])
@@ -106,7 +106,7 @@ test.describe('work in two sessions', () => {
     await expect(page.getByRole('alert')).toHaveCount(2)
     await tabs(page).last().click()
     await expect(page.getByRole('alert')).toHaveCount(0)
-    await expect(page.getByRole('status')).toHaveText('Working')
+    await expect(page.getByRole('status')).toHaveText(/\d+s$/)
     second.answer('Still here')
     await expect(visible(page, '.answer')).toHaveText(['Still here'])
 
@@ -240,6 +240,46 @@ test.describe('change of tab', () => {
     await expect(page.locator('details .action-box')).toBeVisible()
   })
 
+  test('closes old chats to free memory, and brings their scroll position and opened parts back', async ({ page, claude, claudes }) => {
+    claude.startAction('a', 'Bash', { command: 'npm test' })
+    claude.completeAction('a', 'passed')
+    claude.completeText('line\n\n'.repeat(60))
+    await expect(visible(page, '.answer p')).toHaveCount(60)
+    await page.locator('summary').click()
+    await visible(page, '.chat').hover()
+    await page.mouse.wheel(0, -200)
+    await expect.poll(() => distanceFromEnd(page)).toBeGreaterThan(100)
+    const top = await scrollTop(page)
+    for (const text of ['Second', 'Third', 'Fourth', 'Fifth', 'Sixth']) await startNext(page, claudes, text)
+    await expect(page.locator('.answer')).toHaveCount(0)
+    claude.completeText('More\n\n'.repeat(60))
+    await tabs(page).first().click()
+    await expect(visible(page, '.answer')).toHaveCount(2)
+    expect(await scrollTop(page)).toBe(top)
+    await expect(page.locator('details .action-box')).toBeVisible()
+    // The pointer on a row prepares its chat before the click.
+    for (const position of [1, 2, 3, 4, 5]) await tabs(page).nth(position).click()
+    await expect(page.locator('.answer')).toHaveCount(0)
+    const row = page.locator('.sidebar-sessions .sidebar-name').first()
+    await row.hover()
+    await expect(page.locator('.answer')).toHaveCount(2)
+    await row.click()
+    await expect(visible(page, '.answer')).toHaveCount(2)
+    expect(await scrollTop(page)).toBe(top)
+  })
+
+  test('keeps an answer that the user did not send while many other sessions come to the front', async ({ page, claude, claudes }) => {
+    const options = [{ label: 'Yes', description: '' }, { label: 'No', description: '' }]
+    claude.askToRun('q', 'AskUserQuestion', {
+      questions: [{ question: 'Continue?', header: 'Continue', options, multiSelect: false }]
+    })
+    const other = page.getByLabel('Other answer: Continue?')
+    await other.fill('Not yet')
+    for (const text of ['Second', 'Third', 'Fourth', 'Fifth', 'Sixth']) await startNext(page, claudes, text)
+    await tabs(page).first().click()
+    await expect(other).toHaveValue('Not yet')
+  })
+
   test('shows the newest text of a chat that was at its end', async ({ page, claude, claudes }) => {
     await startNext(page, claudes, 'Second')
     claude.completeText('line\n\n'.repeat(60))
@@ -334,7 +374,7 @@ test.describe('change of tab', () => {
     await page.keyboard.press('Meta+5')
     await expect(closeButton(page, 'Session 5')).toBeInViewport({ ratio: 0.9 })
     await sendPrompt(page, last, 'Next')
-    await expect(page.getByRole('status')).toHaveText('Working')
+    await expect(page.getByRole('status')).toHaveText(/\d+s$/)
     await expect(closeButton(page, 'Session 5')).toBeInViewport({ ratio: 0.9 })
   })
 
@@ -555,7 +595,7 @@ test('a reload during work keeps the tabs, their chats and the front tab', async
   claude.addText(' after')
   await tabs(page).first().click()
   await expect(visible(page, '.answer')).toHaveText(['Before during after'])
-  await expect(page.getByRole('status')).toHaveText('Working')
+  await expect(page.getByRole('status')).toHaveText(/\d+s$/)
   await tabs(page).last().click()
   await expect(page.getByRole('button', { name: '/code/api' })).toBeVisible()
   expect([claude.starts.length, second.starts.length]).toEqual([1, 1])

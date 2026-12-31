@@ -37,7 +37,7 @@ const visible = (page: Page, selector: string) => page.locator(selector).filter(
 const prompts = (page: Page) => visible(page, '.prompt')
 const notices = (page: Page) => visible(page, '.messages .notice')
 const infos = (page: Page) => visible(page, '.messages .info')
-const working = (page: Page) => visible(page, '.working')
+const working = (page: Page) => visible(page, '.work-status')
 const frontTab = (page: Page) => page.locator('.tab-name[aria-current="true"] .tab-title')
 const titles = (page: Page) => page.locator('.tab-title')
 const question = (page: Page) => page.getByRole('region', { name: 'Start a new conversation?' })

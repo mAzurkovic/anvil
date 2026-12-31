@@ -29,7 +29,7 @@ import { codexModels, readOnly, workspaceWrite, type FakeCodex } from './codex'
 const message = (page: Page) => page.getByRole('textbox', { name: 'Message' }).filter({ visible: true })
 const answers = (page: Page) => page.locator('.answer')
 const lines = (page: Page) => page.locator('.action-line')
-const working = (page: Page) => page.getByText('Working', { exact: true })
+const working = (page: Page) => page.locator('.work-status').filter({ visible: true })
 const alert = (page: Page) => page.locator('.notice')
 const approval = (page: Page) => page.locator('.approval')
 const ring = (page: Page) => page.getByRole('button', { name: /^Usage/ })

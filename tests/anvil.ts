@@ -57,7 +57,10 @@ export class FakeClaude {
   connect(socket: Socket) {
     this.socket = socket
     socket.on('error', () => {})
-    createInterface({ input: socket }).on('error', () => {}).on('line', (line) => {
+    const lines = createInterface({ input: socket })
+    // Anvil can stop the process before it reads all messages. The reader repeats the socket error.
+    lines.on('error', () => {})
+    lines.on('line', (line) => {
       const message = JSON.parse(line)
       if (message.pid) {
         this.starts.push(message)
