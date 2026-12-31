@@ -29,6 +29,14 @@ const lightPage = 'rgb(253, 253, 253)'
 const darkPage = 'rgb(25, 25, 25)'
 const nordPage = 'rgb(46, 52, 64)'
 
+const weakText: Record<string, string> = {
+  Dark: 'rgb(156, 156, 156)',
+  'Solarized Light': 'rgb(101, 123, 131)',
+  'Solarized Dark': 'rgb(131, 148, 150)',
+  Nord: 'rgb(174, 180, 191)',
+  Dracula: 'rgb(186, 186, 186)'
+}
+
 test('the theme is System at first, and follows macOS while Anvil is open', async ({ anvil, page }) => {
   await openAppearance(page)
   await expect(themeSelect(page).locator('option')).toHaveText([
@@ -149,15 +157,8 @@ test('placeholder text has the weaker text color of the theme, and stays gray in
     page.getByPlaceholder('Other answer'),
     page.getByPlaceholder('Search sessions and workspaces')
   ]
-  for (const [name, color] of [
-    ['System', 'rgb(117, 117, 117)'],
-    ['Light', 'rgb(117, 117, 117)'],
-    ['Dark', 'rgb(156, 156, 156)'],
-    ['Solarized Light', 'rgb(101, 123, 131)'],
-    ['Solarized Dark', 'rgb(131, 148, 150)'],
-    ['Nord', 'rgb(174, 180, 191)'],
-    ['Dracula', 'rgb(186, 186, 186)']
-  ]) {
+  const gray = 'rgb(117, 117, 117)'
+  for (const [name, color] of Object.entries({ System: gray, Light: gray, ...weakText })) {
     await selectTheme(page, name)
     await page.keyboard.press('Meta+k')
     for (const field of fields) {
@@ -167,6 +168,41 @@ test('placeholder text has the weaker text color of the theme, and stays gray in
     }
     await page.keyboard.press('Escape')
     await expect(page.locator('dialog')).toHaveCount(0)
+  }
+})
+
+test('Settings has its sections in order, and a screen reader gets which one is selected', async ({ page }) => {
+  await openAppearance(page)
+  const sections = settings(page).getByRole('navigation', { name: 'Settings sections' }).getByRole('button')
+  await expect(sections).toHaveText(['General', 'Appearance', 'Alerts'])
+  await expect(sections.locator('svg')).toHaveCount(3)
+  await section(page, 'Alerts').click()
+  await expect(section(page, 'Alerts')).toHaveAttribute('aria-current', 'true')
+  await expect(section(page, 'Appearance')).toHaveAttribute('aria-current', 'false')
+  await expect(settings(page).getByRole('switch')).toBeVisible()
+  await expect(settings(page).getByRole('combobox')).toHaveCount(0)
+})
+
+test('the sound switch is filled when it is on, and in each theme except Light an outline when it is off', async ({ page }) => {
+  const toggle = settings(page).getByRole('switch')
+  const look = () =>
+    toggle.evaluate((element) => {
+      const { backgroundColor, boxShadow } = getComputedStyle(element)
+      return [backgroundColor, boxShadow.split(' 0px')[0], getComputedStyle(element, '::before').backgroundColor]
+    })
+  await openAppearance(page)
+  for (const [name, , , , , button, onButton] of looks) {
+    await section(page, 'Appearance').click()
+    await themeSelect(page).selectOption(name)
+    await section(page, 'Alerts').click()
+    await expect.poll(look).toEqual([button, 'none', onButton])
+    await toggle.click()
+    const off = name === 'Light'
+      ? ['rgb(127, 138, 148)', 'rgb(127, 138, 148)', 'rgb(255, 255, 255)']
+      : ['rgba(0, 0, 0, 0)', weakText[name], weakText[name]]
+    await expect.poll(look).toEqual(off)
+    await toggle.click()
+    await expect(toggle).toBeChecked()
   }
 })
 
@@ -255,6 +291,8 @@ test('the keyboard selects a section and a theme, and Settings opens on General 
   await page.keyboard.press('Enter')
   await expect(section(page, 'Appearance')).toHaveAttribute('aria-current', 'true')
   await expect(section(page, 'General')).toHaveAttribute('aria-current', 'false')
+  await page.keyboard.press('Tab')
+  await expect(section(page, 'Alerts')).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(themeSelect(page)).toBeFocused()
   await page.keyboard.type('Nord')

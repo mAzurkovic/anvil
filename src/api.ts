@@ -150,6 +150,7 @@ interface StateEvent {
   models: Record<Agent, Model[]>
   codexProblem: 'missing' | 'failed' | null
   defaults: ShownOptions
+  sound: boolean
   // The model that Claude Code uses without a selection.
   claudeModel: string | null
   theme: string
@@ -195,9 +196,13 @@ interface AnvilApi {
   setOptions(sessionId: string, patch: Partial<Options>): Promise<void>
   setDefaults(patch: Partial<Options>): Promise<void>
   setTheme(theme: string): Promise<void>
+  setSound(on: boolean): Promise<void>
   updateUsage(): Promise<void>
   loadItems(sessionId: string): Promise<Item[]>
-  readFile(sessionId: string, itemId: string): Promise<FileContent | undefined>
+  // The short path of a file that a message names, if the file exists.
+  findFile(sessionId: string, itemId: string, name: string): Promise<string | undefined>
+  // A message can name many files, so it also needs the name.
+  readFile(sessionId: string, itemId: string, name?: string): Promise<FileContent | undefined>
   complete(sessionId: string, word: string): Promise<Completion[]>
   isOnDisk(file: File): boolean
   addPicture(data: Uint8Array): Promise<string>

@@ -24,10 +24,14 @@ const sections = [
         <path d="M8 2v12M8 5h4.8M8 8h6M8 11h4.8" />
       </>
     )
+  },
+  {
+    name: 'Alerts',
+    icon: <path d="M4 11.5V7a4 4 0 0 1 8 0v4.5h1.5h-11zM6.5 14h3" />
   }
 ]
 
-export function Settings({ state: { defaults, claudeModel, models, codexProblem, theme }, onClose }: {
+export function Settings({ state: { defaults, claudeModel, models, codexProblem, sound, theme }, onClose }: {
   state: StateEvent
   onClose: () => void
 }) {
@@ -108,7 +112,7 @@ export function Settings({ state: { defaults, claudeModel, models, codexProblem,
                 />
               </label>
             </fieldset>
-          ) : (
+          ) : section === 'Appearance' ? (
             <fieldset>
               <legend>Appearance</legend>
               <label>
@@ -116,6 +120,19 @@ export function Settings({ state: { defaults, claudeModel, models, codexProblem,
                 <select value={theme} onChange={({ target }) => window.anvil.setTheme(target.value)}>
                   {themes.map(({ value, name }) => <option key={value} value={value}>{name}</option>)}
                 </select>
+              </label>
+            </fieldset>
+          ) : (
+            <fieldset>
+              <legend>Alerts</legend>
+              <label>
+                Sound when a session needs you or is ready
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={sound}
+                  onChange={({ target }) => window.anvil.setSound(target.checked)}
+                />
               </label>
             </fieldset>
           )}

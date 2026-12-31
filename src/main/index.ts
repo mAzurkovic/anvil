@@ -1,12 +1,15 @@
 import type { ModelInfo } from '@anthropic-ai/claude-agent-sdk'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, powerMonitor, protocol, shell } from 'electron'
+import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { homedir, userInfo } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { colors } from '../colors'
 import { fileTools, pictureType } from '../files'
+import { inboxState } from '../states'
 import { themes } from '../themes'
+import { shortPath } from './actions'
 import {
   loadClaudeSettings,
   loadFolderSettings,
@@ -16,7 +19,7 @@ import {
 } from './claude'
 import * as codex from './codex'
 import { complete } from './completions'
-import { readContent } from './files'
+import { isFile, namedPath, readContent } from './files'
 import { endProcesses } from './processes'
 import { openStorage, optionNames, type SavedSession, type SavedWorkspace } from './storage'
 import { readTerminal } from './terminal'
@@ -48,8 +51,11 @@ interface OpenSession extends Omit<Session, 'options' | 'workingSince'>, SavedSe
   items: Map<string, Item>
   process: ReturnType<typeof start | typeof codex.start> | null
   turnStartedAt?: number
+  backgroundEnd?: NodeJS.Timeout
 }
 
+const MIN_MS_BETWEEN_SOUNDS = 1000
+const NEW_TURN_AFTER_BACKGROUND_MS = 1000
 const FIRST_MODELS = 4
 
 const defaultTitle = 'New session'
@@ -70,6 +76,9 @@ const noUsage: Usage = {
   updatedAt: null,
   failed: false
 }
+let sound = true
+let lastSoundAt = -Infinity
+let waiting = new Map<string, ReturnType<typeof inboxState>>()
 const usage = { claude: noUsage, codex: noUsage }
 const usageUpdating = new Set<Agent>()
 const usageRequested = new Set<Agent>()
@@ -251,6 +260,7 @@ function stateEvent(): StateEvent {
     models: { claude: listModels('claude'), codex: listModels('codex') },
     codexProblem,
     defaults: { ...shownOptions(defaults), ...defaults },
+    sound,
     claudeModel: shownOptions(noOptions).modelName,
     theme,
     usage,
@@ -273,6 +283,7 @@ function openSavedData() {
     const saved = storage.load()
     Object.assign(defaults, saved.defaults)
     setTheme(saved.theme)
+    sound = saved.sound
     for (const { inFront, ...workspace } of saved.workspaces) {
       workspace.color = colors.find(({ old }) => old === workspace.color)?.value ?? workspace.color
       workspaces.set(workspace.id, workspace)
@@ -422,7 +433,7 @@ app.whenReady().then(() => {
 
   function saveBeforeQuit() {
     for (const session of sessions.values()) {
-      if (!['working', 'needs'].includes(stateOf(session))) continue
+      if (!['working', 'needs'].includes(stateOf(session)) && !session.background.length) continue
       session.unread = true
       closeOpenItems(session)
       if (session.state !== 'working') continue
@@ -434,7 +445,7 @@ app.whenReady().then(() => {
       const items = [...sessions.values()].flatMap(({ id, items }) =>
         [...items.values()].map((item) => ({ sessionId: id, item }))
       )
-      save(() => storage!.saveState(workspaces.values(), sessions.values(), front, defaults, theme, items))
+      save(() => storage!.saveState(workspaces.values(), sessions.values(), front, defaults, sound, theme, items))
       for (const { sessionId, item } of items) {
         if (item.kind === 'user') savePictures(sessionId, item.pictures)
       }
@@ -443,7 +454,23 @@ app.whenReady().then(() => {
   }
 
   function emit(event: AnvilEvent) {
-    if (!window.isDestroyed()) window.webContents.send('event', event)
+    if (window.isDestroyed()) return
+    window.webContents.send('event', event)
+    if (event.type === 'state') updateAlerts(event)
+  }
+
+  function updateAlerts({ sessions, front }: StateEvent) {
+    const before = waiting
+    waiting = new Map(sessions.map((session) => [session.id, inboxState(session)]))
+    app.setBadgeCount([...waiting.values()].filter(Boolean).length)
+    const startsToWait = [...waiting].some(
+      ([id, state]) => state && id !== front && before.has(id) && before.get(id) !== state
+    )
+    if (!sound || !startsToWait || performance.now() - lastSoundAt < MIN_MS_BETWEEN_SOUNDS) return
+    lastSoundAt = performance.now()
+    execFile('/usr/bin/afplay', ['/System/Library/Sounds/Glass.aiff'], (error) => {
+      if (error) console.error(error)
+    })
   }
 
   function save(write: () => void) {
@@ -459,7 +486,7 @@ app.whenReady().then(() => {
 
   function changed() {
     sessions.get(front.front)!.unread = false
-    save(() => storage!.saveState(workspaces.values(), sessions.values(), front, defaults, theme))
+    save(() => storage!.saveState(workspaces.values(), sessions.values(), front, defaults, sound, theme))
     emit(stateEvent())
     loadAgentOptions()
   }
@@ -638,6 +665,15 @@ app.whenReady().then(() => {
     if (session.mode) session.mode = notOffered.includes(mode) ? null : mode
   }
 
+  function endBackground(session: OpenSession) {
+    clearTimeout(session.backgroundEnd)
+    session.backgroundEnd = undefined
+    if (quitting || !sessions.has(session.id)) return
+    session.background = []
+    if (session.state === 'ready') session.unread = true
+    changed()
+  }
+
   function onAgentEvent(session: OpenSession, event: codex.CodexEvent) {
     if (quitting) return
     if (event.type === 'turnEnd' || (event.type === 'closed' && session.state === 'working')) {
@@ -669,6 +705,12 @@ app.whenReady().then(() => {
       session.activity = event.text
       emit(stateEvent())
     } else if (event.type === 'background') {
+      if (!event.tasks.length && session.background.length) {
+        session.backgroundEnd ??= setTimeout(() => endBackground(session), NEW_TURN_AFTER_BACKGROUND_MS)
+        return
+      }
+      clearTimeout(session.backgroundEnd)
+      session.backgroundEnd = undefined
       session.background = event.tasks
       emit(stateEvent())
     } else if (event.type === 'item') {
@@ -676,14 +718,14 @@ app.whenReady().then(() => {
       if (event.item.kind === 'approval') emit(stateEvent())
     } else if (event.type === 'closed' || !event.more) {
       session.activity = null
-      if (event.type === 'closed') {
-        session.process = null
-        session.background = []
-        if (event.takenBack) askForNewConversation(session, event.takenBack)
-      }
       if (event.type === 'turnEnd' || session.state === 'working') {
         session.unread = true
         session.updatedAt = Date.now()
+      }
+      if (event.type === 'closed') {
+        session.process = null
+        if (session.background.length) endBackground(session)
+        if (event.takenBack) askForNewConversation(session, event.takenBack)
       }
       const { turnStartedAt: startedAt } = session
       if (startedAt) {
@@ -819,16 +861,34 @@ app.whenReady().then(() => {
     event.returnValue = theme
   })
 
+  ipcMain.handle('settings.setSound', (_, on: boolean) => {
+    sound = on
+    changed()
+  })
+
   ipcMain.handle('usage.update', updateAllUsage)
 
   ipcMain.handle('session.load', (_, sessionId: string) => [
     ...(sessions.get(sessionId)?.items.values() ?? [])
   ])
 
-  ipcMain.handle('file.read', (_, sessionId: string, itemId: string) => {
+  ipcMain.handle('file.find', async (_, sessionId: string, itemId: string, name: string) => {
     const session = sessions.get(sessionId)
     const item = session?.items.get(itemId)
-    if (!session?.folder || item?.kind !== 'tool') return
+    if (!session?.folder || item?.kind !== 'text') return
+    const path = namedPath(item.text, name, session.folder)
+    if (path && (await isFile(path))) return shortPath(path, session.folder)
+  })
+
+  ipcMain.handle('file.read', (_, sessionId: string, itemId: string, name = '') => {
+    const session = sessions.get(sessionId)
+    const item = session?.items.get(itemId)
+    if (!session?.folder) return
+    if (item?.kind === 'text') {
+      const path = namedPath(item.text, name, session.folder)
+      return path && readContent(path)
+    }
+    if (item?.kind !== 'tool') return
     if (item.summary && fileTools.includes(item.name)) {
       return readContent(resolve(session.folder, item.summary))
     }
@@ -913,6 +973,7 @@ app.whenReady().then(() => {
     if (event.url !== window.webContents.getURL()) event.preventDefault()
   })
 
+  updateAlerts(stateEvent())
   loadModels(app.getPath('userData'), terminal)
     .then((loaded) => {
       models.claude = loaded

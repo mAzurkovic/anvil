@@ -9,8 +9,9 @@ import {
 } from 'react'
 import logo from '../../design/logo/logo.svg'
 import { colors } from '../colors'
+import { inboxStates, showsDot } from '../states'
 import { ColorPicker } from './ColorPicker'
-import { showsDot, StateDot } from './StateDot'
+import { StateDot } from './StateDot'
 import { CloseSession, IconButton, SidebarButton } from './Tabs'
 import { UsageRing } from './Usage'
 
@@ -144,7 +145,7 @@ function Inbox({ state, onPoint, focusPrompt }: {
   onPoint: (sessionId: string) => void
   focusPrompt: () => void
 }) {
-  const rows = (['needs', 'ready'] as const).flatMap((wanted) =>
+  const rows = inboxStates.flatMap((wanted) =>
     state.workspaces.flatMap((workspace) =>
       state.sessions
         .filter((session) => session.workspaceId === workspace.id && showsDot(session, wanted))

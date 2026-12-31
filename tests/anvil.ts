@@ -174,6 +174,11 @@ export class FakeClaude {
     this.end(readCount)
   }
 
+  runInBackground(...descriptions: string[]) {
+    const tasks = descriptions.map((description) => ({ task_id: description, task_type: 'local_agent', description }))
+    this.send({ type: 'system', subtype: 'background_tasks_changed', tasks })
+  }
+
   suggest(suggestion: string) {
     this.send({ type: 'prompt_suggestion', suggestion })
   }
@@ -380,12 +385,12 @@ export async function selectFolder(anvil: ElectronApplication, page: Page, folde
   await expect(page.getByRole('button', { name: folder })).toBeVisible()
 }
 
-export async function sendPrompt(page: Page, claude: FakeClaude, text: string) {
-  const count = claude.prompts.length
+export async function sendPrompt(page: Page, agent: FakeClaude | FakeCodex, text: string) {
+  const count = agent.prompts.length
   const message = page.getByRole('textbox', { name: 'Message' })
   await message.fill(text)
   await message.press('Enter')
-  await expect.poll(() => claude.prompts.length).toBe(count + 1)
+  await expect.poll(() => agent.prompts.length).toBe(count + 1)
   await expect(frontTitle(page)).not.toHaveText('New session')
 }
 
