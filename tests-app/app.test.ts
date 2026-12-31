@@ -131,7 +131,7 @@ test.describe('while the shell is slow', () => {
   test('keeps an early prompt until the environment is ready', async ({ anvil, page, claude, folder, home }) => {
     await selectFolder(anvil, page, folder)
     await typeAndSend(page, 'Hello')
-    await expect(page.getByRole('status')).toHaveText('Working')
+    await expect(page.getByRole('status')).toHaveText(/\d+s$/)
     expect(claude.starts).toEqual([])
     await writeFile(join(home, 'ready'), '')
     await expect.poll(() => claude.prompts.map(({ text }) => text)).toEqual(['Hello'])
@@ -145,7 +145,7 @@ test.describe('while the shell is slow', () => {
     await expect(page.getByRole('status')).toHaveCount(0)
     await expect(page.locator('.prompt')).toHaveText('First')
     await typeAndSend(page, 'Second')
-    await expect(page.getByRole('status')).toHaveText('Working')
+    await expect(page.getByRole('status')).toHaveText(/\d+s$/)
     await writeFile(join(home, 'ready'), '')
     await expect.poll(() => claude.prompts.map(({ text }) => text)).toEqual(['Second'])
     expect(claude.starts).toHaveLength(1)
@@ -157,7 +157,7 @@ test.describe('while the shell is slow', () => {
   test('starts no agent for a chat that the user closed', async ({ anvil, page, claude, folder, home }) => {
     await selectFolder(anvil, page, folder)
     await typeAndSend(page, 'First')
-    await expect(page.getByRole('status')).toHaveText('Working')
+    await expect(page.getByRole('status')).toHaveText(/\d+s$/)
     await page.locator('.tabs').getByRole('button', { name: 'Close First' }).click()
     await confirmClose(page)
     await expect(page.getByRole('status')).toHaveCount(0)
