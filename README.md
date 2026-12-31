@@ -33,6 +33,7 @@
 | **Inbox:** see which sessions wait for you | ✅ Available |
 | **Alerts:** hear a sound when a different session starts to wait, and see the number of waiting sessions on the app icon | ✅ Available |
 | **Settings:** set the model, effort and permission mode for new sessions, and turn the sound off | ✅ Available |
+| **Themes:** use System, Light, Dark, Solarized, Nord or Dracula | ✅ Available |
 | **Usage:** see how much of your Claude and ChatGPT plans is used, and when each limit resets | ✅ Available |
 | **Workspaces:** group related sessions | 🚧 Planned |
 | **History:** continue your open sessions after a restart | ✅ Available |

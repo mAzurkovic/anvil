@@ -132,7 +132,7 @@ pre i{font-style:normal}.k{color:light-dark(#0451a5,#9cdcfe)}.s{color:light-dark
 <tr><th><code>session</code></th><td>id, position, workspaceId, title, agent, model, effort, mode, folder, state, unread, closed, resumeId, updatedAt</td><td><code>resumeId</code> lets the agent continue its conversation. <code>closed</code> keeps the history of a session that is not in the sidebar.</td></tr>
 <tr><th><code>item</code></th><td>id, sessionId, position, data</td><td>One part of the chat. Anvil keeps its own copy, because Claude Code deletes its history after 30 days by default.</td></tr>
 <tr><th><code>picture</code></th><td>id, sessionId, data</td><td>The pictures in sent prompts. They are not in <code>item</code>, so that a chat stays small and loads fast.</td></tr>
-<tr><th><code>setting</code></th><td>key, value</td><td>Defaults for new sessions, and the alert sound.</td></tr>
+<tr><th><code>setting</code></th><td>key, value</td><td>Defaults for new sessions, the theme, and the alert sound.</td></tr>
 </tbody></table></div>
 <pre class="ts" tabindex="0"><code><i class="b">type</i> Item = { <i class="k">id</i>: <i class="b">string</i> } &amp; (
   | { <i class="k">kind</i>: <i class="s">'user'</i>, <i class="k">text</i>: <i class="b">string</i>, <i class="k">pictures</i>?: <i class="b">string</i>[] }  <i class="c">// pictures: IDs in the picture table</i>
@@ -166,10 +166,10 @@ pre i{font-style:normal}.k{color:light-dark(#0451a5,#9cdcfe)}.s{color:light-dark
 <tr><th>Workspace</th><td><code>workspace.create</code>, <code>workspace.update</code>, <code>workspace.close</code>, <code>workspace.delete</code></td></tr>
 <tr><th>Session</th><td><code>session.create</code>, <code>session.update</code>, <code>session.close</code>, <code>session.reopen</code>, <code>session.delete</code>, <code>closeQuestion.answer</code></td></tr>
 <tr><th>Chat</th><td><code>session.load</code>, <code>session.seen</code>, <code>session.send</code>, <code>session.answer</code>, <code>session.answerQuestion</code>, <code>session.stop</code>, <code>file.read</code>, <code>picture.add</code></td></tr>
-<tr><th>App</th><td><code>settings.update</code>, <code>usage.update</code>, <code>folder.select</code></td></tr>
+<tr><th>App</th><td><code>settings.update</code>, <code>theme.update</code>, <code>usage.update</code>, <code>folder.select</code></td></tr>
 </tbody></table></div>
 <ul>
-<li>There are four events. <code>state</code> has all workspaces, sessions, settings, and the models and plan usage of each agent. <code>item</code> has one new or changed item. <code>items</code> replaces a chat, when Anvil moves a prompt that the agent did not read back to the prompt box. <code>settings</code> opens Settings from the Mac menu bar.</li>
+<li>There are four events. <code>state</code> has all workspaces, sessions, settings, the theme, and the models and plan usage of each agent. <code>item</code> has one new or changed item. <code>items</code> replaces a chat, when Anvil moves a prompt that the agent did not read back to the prompt box. <code>settings</code> opens Settings from the Mac menu bar.</li>
 <li>Anvil sends the full <code>state</code> after each change. It is small, and the UI cannot become different from the app process.</li>
 <li>Search has no command, because the UI already has all names and titles.</li>
 </ul>

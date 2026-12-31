@@ -1,5 +1,5 @@
 import type { ModelInfo } from '@anthropic-ai/claude-agent-sdk'
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, powerMonitor, protocol, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, powerMonitor, protocol, shell } from 'electron'
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { homedir, userInfo } from 'node:os'
@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url'
 import { colors } from '../colors'
 import { fileTools, pictureType } from '../files'
 import { inboxState } from '../states'
+import { themes } from '../themes'
 import { shortPath } from './actions'
 import {
   loadClaudeSettings,
@@ -87,6 +88,7 @@ type ReportedOptions = Options &
 
 const noOptions: Options = { agent: 'claude', model: null, effort: null, mode: null }
 const defaults = { ...noOptions }
+let theme: string
 const notOffered = ['bypassPermissions', 'fullAccess', 'custom']
 const agentOptions = new Map<string, Options | null>()
 
@@ -260,11 +262,18 @@ function stateEvent(): StateEvent {
     defaults: { ...shownOptions(defaults), ...defaults },
     sound,
     claudeModel: shownOptions(noOptions).modelName,
+    theme,
     usage,
     front: front.front,
     saveError,
     closeQuestion
   }
+}
+
+function setTheme(value?: string) {
+  const selected = themes.find((known) => known.value === value) ?? themes[0]
+  theme = selected.value
+  nativeTheme.themeSource = selected.scheme
 }
 
 function openSavedData() {
@@ -273,6 +282,7 @@ function openSavedData() {
     const storage = openStorage(file)
     const saved = storage.load()
     Object.assign(defaults, saved.defaults)
+    setTheme(saved.theme)
     sound = saved.sound
     for (const { inFront, ...workspace } of saved.workspaces) {
       workspace.color = colors.find(({ old }) => old === workspace.color)?.value ?? workspace.color
@@ -349,10 +359,17 @@ app.whenReady().then(() => {
   const window = new BrowserWindow({
     width: 1440,
     height: 900,
+    show: false,
     titleBarStyle: 'hidden',
     titleBarOverlay: true,
     trafficLightPosition: { x: 16, y: 13 },
     webPreferences: { preload: join(__dirname, '../preload/index.js') }
+  })
+
+  window.once('ready-to-show', () => {
+    window.show()
+    app.on('second-instance', showWindow)
+    app.on('activate', showWindow)
   })
 
   function showWindow() {
@@ -369,9 +386,6 @@ app.whenReady().then(() => {
     if (minimized) showWindow()
     emit({ type: 'settings', toggle: !minimized })
   }
-
-  app.on('second-instance', showWindow)
-  app.on('activate', showWindow)
 
   let quitting = false
   let agentsEnded = false
@@ -431,7 +445,7 @@ app.whenReady().then(() => {
       const items = [...sessions.values()].flatMap(({ id, items }) =>
         [...items.values()].map((item) => ({ sessionId: id, item }))
       )
-      save(() => storage!.saveState(workspaces.values(), sessions.values(), front, defaults, sound, items))
+      save(() => storage!.saveState(workspaces.values(), sessions.values(), front, defaults, sound, theme, items))
       for (const { sessionId, item } of items) {
         if (item.kind === 'user') savePictures(sessionId, item.pictures)
       }
@@ -472,7 +486,7 @@ app.whenReady().then(() => {
 
   function changed() {
     sessions.get(front.front)!.unread = false
-    save(() => storage!.saveState(workspaces.values(), sessions.values(), front, defaults, sound))
+    save(() => storage!.saveState(workspaces.values(), sessions.values(), front, defaults, sound, theme))
     emit(stateEvent())
     loadAgentOptions()
   }
@@ -834,6 +848,17 @@ app.whenReady().then(() => {
     if ('model' in patch && lacksEffort(defaults)) defaults.effort = null
     applyDefaults()
     changed()
+  })
+
+  ipcMain.handle('theme.update', (_, value: string) => {
+    theme = value
+    if (value !== 'system') emit(stateEvent())
+    setTheme(value)
+    changed()
+  })
+
+  ipcMain.on('theme', (event) => {
+    event.returnValue = theme
   })
 
   ipcMain.handle('settings.setSound', (_, on: boolean) => {

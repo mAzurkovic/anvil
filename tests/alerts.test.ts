@@ -29,6 +29,8 @@ const test = base.extend<{ second: FakeClaude }>({
 
 const soundSwitch = (page: Page) =>
   page.getByRole('switch', { name: 'Sound when a session needs you or is ready' })
+const showSection = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name }).click()
 const tab = (page: Page, title: string) => page.locator('.tab-name').filter({ hasText: title })
 const allow = (page: Page) => page.getByRole('button', { name: 'Allow' }).filter({ visible: true })
 
@@ -270,6 +272,7 @@ test('a quit during work in the background puts the session in the Inbox, but no
 
 test('the switch turns the sound off and on, but not the number', async ({ anvil, page, claude, second }) => {
   await clickMenuItem(anvil)
+  await showSection(page, 'Alerts')
   await expect(soundSwitch(page)).toBeChecked()
   await soundSwitch(page).focus()
   await page.keyboard.press('Space')
@@ -288,7 +291,8 @@ test('the switch turns the sound off and on, but not the number', async ({ anvil
 test('the switch has the look of the design', async ({ anvil, page }) => {
   await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible()
   await clickMenuItem(anvil)
-  await expect(page.locator('.settings legend')).toHaveText(['Defaults for new sessions', 'Alerts'])
+  await showSection(page, 'Alerts')
+  await expect(page.locator('.settings legend')).toHaveText('Alerts')
   await expect(soundSwitch(page)).toHaveCSS('background-color', 'rgb(37, 99, 235)')
   const { width, height } = (await soundSwitch(page).boundingBox())!
   expect([width, height]).toEqual([42, 24])
@@ -301,6 +305,7 @@ test('the sound stays off after a restart, and is on after an update', async ({ 
   let page = await anvil.firstWindow()
   await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible()
   await clickMenuItem(anvil)
+  await showSection(page, 'Alerts')
   await soundSwitch(page).click()
   await expect(soundSwitch(page)).not.toBeChecked()
   await anvil.close()
@@ -309,6 +314,7 @@ test('the sound stays off after a restart, and is on after an update', async ({ 
   page = await anvil.firstWindow()
   await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible()
   await clickMenuItem(anvil)
+  await showSection(page, 'Alerts')
   await expect(soundSwitch(page)).not.toBeChecked()
   await anvil.close()
 
@@ -319,6 +325,7 @@ test('the sound stays off after a restart, and is on after an update', async ({ 
   page = await anvil.firstWindow()
   await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible()
   await clickMenuItem(anvil)
+  await showSection(page, 'Alerts')
   await expect(soundSwitch(page)).toBeChecked()
 })
 
@@ -330,6 +337,7 @@ test('a sound setting that Anvil cannot save shows the notice and applies until 
   try {
     other.exec("CREATE TRIGGER fail BEFORE INSERT ON setting BEGIN SELECT RAISE(ABORT, 'Disk full'); END")
     await clickMenuItem(anvil)
+    await showSection(page, 'Alerts')
     await soundSwitch(page).click()
     await expect(page.locator('.save-error')).toContainText('Anvil cannot save your chats: Disk full')
     await expect(soundSwitch(page)).not.toBeChecked()
@@ -411,6 +419,7 @@ test.describe('with ChatGPT', () => {
 
     let { anvil, page } = await openSettings()
     await selectDefaultModel(page, 'GPT-6.1 Sol', 'ChatGPT')
+    await showSection(page, 'Alerts')
     await expect(soundSwitch(page)).toBeChecked()
     await soundSwitch(page).click()
     await expect(soundSwitch(page)).not.toBeChecked()
@@ -418,21 +427,25 @@ test.describe('with ChatGPT', () => {
 
     ;({ anvil, page } = await openSettings())
     await expect(defaultModel(page)).toHaveAccessibleName('Model: GPT-6.1 Sol')
+    await showSection(page, 'Alerts')
     await expect(soundSwitch(page)).not.toBeChecked()
     await anvil.close()
 
     change("DELETE FROM setting WHERE key = 'sound'")
     ;({ anvil, page } = await openSettings())
     await expect(defaultModel(page)).toHaveAccessibleName('Model: GPT-6.1 Sol')
+    await showSection(page, 'Alerts')
     await expect(soundSwitch(page)).toBeChecked()
     await soundSwitch(page).click()
     await expect(soundSwitch(page)).not.toBeChecked()
+    await showSection(page, 'General')
     await selectDefaultModel(page, 'Opus 5.6', 'Claude Code')
     await anvil.close()
 
     change("DELETE FROM setting WHERE key = 'agent'; ALTER TABLE session DROP COLUMN agent")
     ;({ anvil, page } = await openSettings())
     await expect(defaultModel(page)).toHaveAccessibleName('Model: Opus 5.6')
+    await showSection(page, 'Alerts')
     await expect(soundSwitch(page)).not.toBeChecked()
   })
 })

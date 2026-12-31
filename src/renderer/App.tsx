@@ -773,6 +773,10 @@ export function App() {
     if (!dialog) focusPrompt()
   }, [dialog])
 
+  useLayoutEffect(() => {
+    if (state) document.documentElement.dataset.theme = state.theme
+  }, [state?.theme])
+
   // A layout effect, so a shortcut never uses the tabs from before the last change.
   useLayoutEffect(() => {
     if (!state) return
@@ -872,14 +876,7 @@ export function App() {
       </div>
       {dialog === 'search' && <Search state={state} onClose={closeDialog} />}
       {dialog === 'settings' && (
-        <Settings
-          defaults={state.defaults}
-          claudeModel={state.claudeModel}
-          models={state.models}
-          codexProblem={state.codexProblem}
-          sound={state.sound}
-          onClose={closeDialog}
-        />
+        <Settings state={state} onClose={closeDialog} />
       )}
       {closeQuestion}
     </main>
