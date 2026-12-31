@@ -45,17 +45,12 @@ test('shows the first screen after the state event arrives', async ({ page }) =>
     models: expect.any(Array),
     defaults: expect.objectContaining({ model: null, modelName: null, effort: null, mode: null }),
     claudeModel: null,
+    theme: 'system',
     usage: expect.any(Object),
     front: expect.any(String),
     saveError: null,
     closeQuestion: null
   })
-})
-
-test('keeps its colors in dark mode', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'dark' })
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(253, 253, 253)')
-  await expect(page.getByRole('heading')).toHaveCSS('color', 'rgb(43, 46, 52)')
 })
 
 test('shows no text, then an error, when no reply arrives in 5 seconds', async ({ anvil, page }) => {

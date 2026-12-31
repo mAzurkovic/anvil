@@ -139,6 +139,7 @@ interface StateEvent {
   defaults: ShownOptions
   // The model that Claude Code uses without a selection.
   claudeModel: string | null
+  theme: string
   usage: Usage
   front: string
   saveError: string | null
@@ -165,6 +166,7 @@ interface SettingsEvent {
 type AnvilEvent = StateEvent | ItemEvent | ItemsEvent | SettingsEvent
 
 interface AnvilApi {
+  startTheme: string
   getState(): Promise<StateEvent>
   createWorkspace(): Promise<void>
   renameWorkspace(workspaceId: string, name: string): Promise<void>
@@ -179,6 +181,7 @@ interface AnvilApi {
   selectFolder(sessionId: string): Promise<void>
   setOptions(sessionId: string, patch: Partial<Options>): Promise<void>
   setDefaults(patch: Partial<Options>): Promise<void>
+  setTheme(theme: string): Promise<void>
   updateUsage(): Promise<void>
   loadItems(sessionId: string): Promise<Item[]>
   readFile(sessionId: string, itemId: string): Promise<FileContent | undefined>

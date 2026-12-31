@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
 const api: AnvilApi = {
+  startTheme: ipcRenderer.sendSync('theme'),
   getState: () => ipcRenderer.invoke('state'),
   createWorkspace: () => ipcRenderer.invoke('workspace.create'),
   renameWorkspace: (workspaceId, name) =>
@@ -18,6 +19,7 @@ const api: AnvilApi = {
   selectFolder: (sessionId) => ipcRenderer.invoke('folder.select', sessionId),
   setOptions: (sessionId, patch) => ipcRenderer.invoke('session.setOptions', sessionId, patch),
   setDefaults: (patch) => ipcRenderer.invoke('settings.update', patch),
+  setTheme: (theme) => ipcRenderer.invoke('theme.update', theme),
   updateUsage: () => ipcRenderer.invoke('usage.update'),
   loadItems: (sessionId) => ipcRenderer.invoke('session.load', sessionId),
   readFile: (sessionId, itemId) => ipcRenderer.invoke('file.read', sessionId, itemId),

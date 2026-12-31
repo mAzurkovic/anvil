@@ -1,11 +1,12 @@
 import type { ModelInfo } from '@anthropic-ai/claude-agent-sdk'
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, powerMonitor, protocol, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, powerMonitor, protocol, shell } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { homedir, userInfo } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { colors } from '../colors'
 import { fileTools, pictureType } from '../files'
+import { themes } from '../themes'
 import {
   loadClaudeSettings,
   loadFolderSettings,
@@ -69,6 +70,7 @@ type ReportedOptions = Options &
 
 const noOptions: Options = { model: null, effort: null, mode: null }
 const defaults = { ...noOptions }
+let theme: string
 const claudeOptions = new Map<string, Options | null>()
 
 function claudeKey({ folder, model, reportedModel }: ReportedOptions) {
@@ -224,11 +226,18 @@ function stateEvent(): StateEvent {
       .map(({ value, displayName }) => ({ value, name: displayName })),
     defaults: { ...shownOptions(defaults), ...defaults },
     claudeModel: shownOptions(noOptions).modelName,
+    theme,
     usage,
     front: front.front,
     saveError,
     closeQuestion
   }
+}
+
+function setTheme(value?: string) {
+  const selected = themes.find((known) => known.value === value) ?? themes[0]
+  theme = selected.value
+  nativeTheme.themeSource = selected.scheme
 }
 
 function openSavedData() {
@@ -237,6 +246,7 @@ function openSavedData() {
     const storage = openStorage(file)
     const saved = storage.load()
     Object.assign(defaults, saved.defaults)
+    setTheme(saved.theme)
     for (const { inFront, ...workspace } of saved.workspaces) {
       workspace.color = colors.find(({ old }) => old === workspace.color)?.value ?? workspace.color
       workspaces.set(workspace.id, workspace)
@@ -310,11 +320,14 @@ app.whenReady().then(() => {
   const window = new BrowserWindow({
     width: 1440,
     height: 900,
+    show: false,
     titleBarStyle: 'hidden',
     titleBarOverlay: true,
     trafficLightPosition: { x: 16, y: 13 },
     webPreferences: { preload: join(__dirname, '../preload/index.js') }
   })
+
+  window.once('ready-to-show', () => window.show())
 
   function showWindow() {
     if (window.isDestroyed()) return
@@ -391,7 +404,7 @@ app.whenReady().then(() => {
       const items = [...sessions.values()].flatMap(({ id, items }) =>
         [...items.values()].map((item) => ({ sessionId: id, item }))
       )
-      save(() => storage!.saveState(workspaces.values(), sessions.values(), front, defaults, items))
+      save(() => storage!.saveState(workspaces.values(), sessions.values(), front, defaults, theme, items))
       for (const { sessionId, item } of items) {
         if (item.kind === 'user') savePictures(sessionId, item.pictures)
       }
@@ -416,7 +429,7 @@ app.whenReady().then(() => {
 
   function changed() {
     sessions.get(front.front)!.unread = false
-    save(() => storage!.saveState(workspaces.values(), sessions.values(), front, defaults))
+    save(() => storage!.saveState(workspaces.values(), sessions.values(), front, defaults, theme))
     emit(stateEvent())
     loadClaudeOptions()
   }
@@ -738,6 +751,15 @@ app.whenReady().then(() => {
     if ('model' in patch && lacksEffort(defaults)) defaults.effort = null
     applyDefaults()
     changed()
+  })
+
+  ipcMain.handle('theme.update', (_, value: string) => {
+    setTheme(value)
+    changed()
+  })
+
+  ipcMain.on('theme', (event) => {
+    event.returnValue = theme
   })
 
   ipcMain.handle('usage.update', updateUsage)
