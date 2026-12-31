@@ -877,6 +877,7 @@ export function App() {
           claudeModel={state.claudeModel}
           models={state.models}
           codexProblem={state.codexProblem}
+          sound={state.sound}
           onClose={closeDialog}
         />
       )}

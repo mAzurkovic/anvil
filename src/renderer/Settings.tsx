@@ -3,11 +3,12 @@ import { ModelMenu } from './ModelMenu'
 import { EffortSelect, levelName, ModeSelect, modeName } from './Options'
 import { agentName } from './ProviderIcon'
 
-export function Settings({ defaults, claudeModel, models, codexProblem, onClose }: {
+export function Settings({ defaults, claudeModel, models, codexProblem, sound, onClose }: {
   defaults: ShownOptions
   claudeModel: string | null
   models: StateEvent['models']
   codexProblem: StateEvent['codexProblem']
+  sound: boolean
   onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -62,6 +63,18 @@ export function Settings({ defaults, claudeModel, models, codexProblem, onClose 
               isNew
               unselected={from(agent, own?.mode && modeName(own.mode))}
               onChange={window.anvil.setDefaults}
+            />
+          </label>
+        </fieldset>
+        <fieldset>
+          <legend>Alerts</legend>
+          <label>
+            Sound when a session needs you or is ready
+            <input
+              type="checkbox"
+              role="switch"
+              checked={sound}
+              onChange={({ target }) => window.anvil.setSound(target.checked)}
             />
           </label>
         </fieldset>

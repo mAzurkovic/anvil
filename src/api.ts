@@ -150,6 +150,7 @@ interface StateEvent {
   models: Record<Agent, Model[]>
   codexProblem: 'missing' | 'failed' | null
   defaults: ShownOptions
+  sound: boolean
   // The model that Claude Code uses without a selection.
   claudeModel: string | null
   usage: Record<Agent, Usage>
@@ -192,6 +193,7 @@ interface AnvilApi {
   selectFolder(sessionId: string): Promise<void>
   setOptions(sessionId: string, patch: Partial<Options>): Promise<void>
   setDefaults(patch: Partial<Options>): Promise<void>
+  setSound(on: boolean): Promise<void>
   updateUsage(): Promise<void>
   loadItems(sessionId: string): Promise<Item[]>
   // The short path of a file that a message names, if the file exists.

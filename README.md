@@ -31,7 +31,8 @@
 | **Session states:** see which sessions work, need your answer or are ready | ✅ Available |
 | **Search:** find an open session or workspace by its name | ✅ Available |
 | **Inbox:** see which sessions wait for you | ✅ Available |
-| **Settings:** set the model, effort and permission mode for new sessions | ✅ Available |
+| **Alerts:** hear a sound when a different session starts to wait, and see the number of waiting sessions on the app icon | ✅ Available |
+| **Settings:** set the model, effort and permission mode for new sessions, and turn the sound off | ✅ Available |
 | **Usage:** see how much of your Claude and ChatGPT plans is used, and when each limit resets | ✅ Available |
 | **Workspaces:** group related sessions | 🚧 Planned |
 | **History:** continue your open sessions after a restart | ✅ Available |
