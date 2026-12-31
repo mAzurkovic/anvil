@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import {
   closeQuestion,
   confirmClose,
+  defaultModel,
   effortControl,
   expect,
   expectOptions,
@@ -12,7 +13,9 @@ import {
   modeControl,
   modelControl,
   modelMenu,
+  provider,
   quitForShutdown,
+  selectDefaultModel,
   selectEffort,
   selectFolder,
   selectModel,
@@ -36,7 +39,7 @@ const setting = (page: Page, name: string) =>
   page.getByRole('dialog', { name: 'Settings' }).getByRole('combobox', { name })
 const settingsButton = (page: Page) => page.getByRole('button', { name: 'Settings', exact: true })
 
-const missing = 'Anvil cannot find Codex. Install it, then quit Anvil and open it again.'
+const missing = 'ChatGPT needs Codex, which is not installed.'
 
 function modeSettings(
   sandboxPolicy: object, model: string, effort: string, mode = 'default', reviewer = 'user'
@@ -65,7 +68,7 @@ async function sendToCodex(page: Page, codex: FakeCodex, text: string) {
 
 async function prepare(anvil: ElectronApplication, page: Page, folder: string) {
   await selectFolder(anvil, page, folder)
-  await selectModel(page, 'GPT-6.1 Sol')
+  await selectModel(page, 'GPT-6.1 Sol', 'ChatGPT')
 }
 
 async function begin(anvil: ElectronApplication, page: Page, codex: FakeCodex, folder: string) {
@@ -83,17 +86,18 @@ test.describe('without Codex', () => {
     anvil, page, claude, folder
   }) => {
     await modelControl(page).click()
-    const group = modelMenu(page).getByRole('group', { name: 'Codex' })
-    await expect(group).toHaveText('CodexCodex is not installed')
-    await expect(group.getByRole('button')).toHaveCount(0)
+    await provider(page, 'ChatGPT').click()
+    await expect(modelMenu(page)).toHaveText(missing)
+    await expect(modelMenu(page).getByRole('button')).toHaveCount(0)
     await page.keyboard.press('Escape')
     await settingsButton(page).click()
-    await expect(
-      setting(page, 'Model').getByRole('option', { name: 'Codex is not installed' })
-    ).toBeDisabled()
+    await defaultModel(page).click()
+    await provider(page, 'ChatGPT').click()
+    await expect(modelMenu(page)).toHaveText(missing)
+    await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
     await ring(page).click()
-    await expect(section(page, 'Codex')).toHaveText('CodexCodex is not installed')
+    await expect(section(page, 'ChatGPT')).toHaveText(`ChatGPT${missing}`)
     await page.keyboard.press('Escape')
     await startConversation(anvil, page, claude, folder)
     claude.answer('Hi')
@@ -112,7 +116,9 @@ test.describe('without Codex', () => {
     const page = await anvil.firstWindow()
     await selectFolder(anvil, page, folder)
     await send(page, 'Hello')
-    await expect(alert(page)).toHaveText(missing)
+    await expect(alert(page)).toHaveText(
+      `${missing} Install Codex, then quit Anvil and open it again.`
+    )
     await expect(working(page)).toHaveCount(0)
   })
 })
@@ -138,27 +144,27 @@ test('data from before Codex stays on Claude Code', async ({ launch, claude, dat
 test.describe('with Codex', () => {
   test.use({ codexInstalled: true })
 
-  test('a new session lists the models of both agents, and a sent session only its own', async ({
+  test('a new session offers both providers, and a sent session only the models of its own', async ({
     anvil, page, codex, folder
   }) => {
     await modelControl(page).click()
-    const groups = modelMenu(page).getByRole('group')
-    await expect(groups).toHaveText([
-      'Claude CodeDefault modelOpus 5.6Sonnet 5.6Haiku 5.5',
-      'CodexGPT-6.1 SolGPT-6.1 Luna'
-    ])
+    const models = modelMenu(page).getByRole('button')
+    await expect(models).toHaveText(['Default model', 'Opus 5.6', 'Sonnet 5.6', 'Haiku 5.5'])
+    await provider(page, 'ChatGPT').click()
+    await expect(models).toHaveText(['GPT-6.1 Sol', 'GPT-6.1 Luna'])
     await page.keyboard.press('Escape')
     await begin(anvil, page, codex, folder)
     await modelControl(page).click()
-    await expect(groups).toHaveText(['CodexGPT-6.1 SolGPT-6.1 Luna'])
+    await expect(models).toHaveText(['GPT-6.1 Sol', 'GPT-6.1 Luna'])
+    await expect(page.getByRole('group', { name: 'Provider' })).toHaveCount(0)
     expect(codex.args.every((args) => args.join() === 'app-server')).toBe(true)
   })
 
-  test('the tab and search show the Codex icon', async ({ page }) => {
-    await selectModel(page, 'GPT-6.1 Sol')
-    await expect(page.locator('.tab').getByRole('img', { name: 'Codex' })).toBeVisible()
+  test('the tab and search show the ChatGPT icon', async ({ page }) => {
+    await selectModel(page, 'GPT-6.1 Sol', 'ChatGPT')
+    await expect(page.locator('.tab').getByRole('img', { name: 'ChatGPT' })).toBeVisible()
     await page.keyboard.press('Meta+k')
-    await expect(page.getByRole('option').getByRole('img', { name: 'Codex' })).toBeVisible()
+    await expect(page.getByRole('option').getByRole('img', { name: 'ChatGPT' })).toBeVisible()
   })
 
   test('reads each page of the model list', async ({ launch, codex }) => {
@@ -166,7 +172,8 @@ test.describe('with Codex', () => {
       cursor ? { data: [codexModels[1]], nextCursor: null } : { data: [codexModels[0]], nextCursor: 'b' }
     const page = await (await launch()).firstWindow()
     await modelControl(page).click()
-    await expect(modelMenu(page).getByRole('group', { name: 'Codex' }).getByRole('button')).toHaveText([
+    await provider(page, 'ChatGPT').click()
+    await expect(modelMenu(page).getByRole('button')).toHaveText([
       'GPT-6.1 Sol', 'GPT-6.1 Luna'
     ])
   })
@@ -181,7 +188,8 @@ test.describe('with Codex', () => {
       fail(codex)
       const page = await (await launch()).firstWindow()
       await modelControl(page).click()
-      await expect(modelMenu(page).getByText('Anvil cannot get the models from Codex.')).toBeVisible()
+      await provider(page, 'ChatGPT').click()
+      await expect(modelMenu(page)).toHaveText('Anvil cannot get the models from ChatGPT.')
     })
   }
 
@@ -197,16 +205,16 @@ test.describe('with Codex', () => {
       }
     })
     await settingsButton(page).click()
-    await expect(setting(page, 'Model').locator('option:checked')).toHaveText('Default')
-    await setting(page, 'Model').selectOption('GPT-6.1 Sol')
-    await expect(setting(page, 'Effort').locator('option:checked')).toHaveText('High (from Codex)')
+    await expect(defaultModel(page)).toHaveAccessibleName('Model: Default')
+    await selectDefaultModel(page, 'GPT-6.1 Sol', 'ChatGPT')
+    await expect(setting(page, 'Effort').locator('option:checked')).toHaveText('High (from ChatGPT)')
     await expect(setting(page, 'Permission mode').locator('option:checked')).toHaveText(
-      'Accept edits (from Codex)'
+      'Accept edits (from ChatGPT)'
     )
     await setting(page, 'Effort').selectOption('Ultra')
     await setting(page, 'Permission mode').selectOption('Auto')
-    await setting(page, 'Model').selectOption('GPT-6.1 Luna')
-    await expect(setting(page, 'Effort').locator('option:checked')).toHaveText('High (from Codex)')
+    await selectDefaultModel(page, 'GPT-6.1 Luna')
+    await expect(setting(page, 'Effort').locator('option:checked')).toHaveText('High (from ChatGPT)')
     await page.keyboard.press('Escape')
     await expectOptions(page, 'GPT-6.1 Luna, High effort', 'Auto')
     await selectFolder(anvil, page, folder)
@@ -277,7 +285,7 @@ test.describe('with Codex', () => {
   }) => {
     codex.replies['config/read'] = () => ({ config: { model_reasoning_effort: 'ultra' } })
     await selectFolder(anvil, page, folder)
-    await selectModel(page, 'GPT-6.1 Luna')
+    await selectModel(page, 'GPT-6.1 Luna', 'ChatGPT')
     await expectOptions(page, 'GPT-6.1 Luna, Low effort', 'Default')
     await sendToCodex(page, codex, 'Hello')
     expect(codex.sent('thread/settings/update')[0].effort).toBe('low')
@@ -423,7 +431,7 @@ test.describe('with Codex', () => {
   test('does not send the prompt when Codex refuses the options', async ({ anvil, page, codex, folder }) => {
     codex.refuse('thread/settings/update', 'The model is not allowed')
     await selectFolder(anvil, page, folder)
-    await selectModel(page, 'GPT-6.1 Luna')
+    await selectModel(page, 'GPT-6.1 Luna', 'ChatGPT')
     await selectEffort(page, 'High')
     await modeControl(page).selectOption('Auto')
     await send(page, 'Hello')
@@ -789,7 +797,7 @@ test.describe('with Codex', () => {
     codex.request('item/commandExecution/requestApproval', { itemId: 'c', command: 'ls' })
     await expect(approval(page)).toBeVisible()
     codex.exit(1, '\u001b[31mout of memory\u001b[0m\n')
-    await expect(alert(page)).toHaveText('Codex stopped.\nout of memory')
+    await expect(alert(page)).toHaveText('ChatGPT stopped.\nout of memory')
     await expect(approval(page)).toHaveCount(0)
     await expect(working(page)).toHaveCount(0)
     codex.turn = undefined
@@ -804,11 +812,11 @@ test.describe('with Codex', () => {
     await expect(working(page)).toHaveCount(0)
     await sendToCodex(page, codex, 'Again')
     codex.end({ message: 'Expired', codexErrorInfo: 'unauthorized', additionalDetails: null })
-    await expect(alert(page).nth(1)).toHaveText('Expired\nSign in to Codex in the terminal.')
+    await expect(alert(page).nth(1)).toHaveText('Expired\nSign in to ChatGPT: run `codex login` in the terminal.')
     codex.replies['account/read'] = () => ({ account: null, requiresOpenaiAuth: true })
     codex.refuse('turn/start', 'No credentials')
     await send(page, 'Third')
-    await expect(alert(page).nth(2)).toHaveText('No credentials\nSign in to Codex in the terminal.')
+    await expect(alert(page).nth(2)).toHaveText('No credentials\nSign in to ChatGPT: run `codex login` in the terminal.')
     await expect(working(page)).toHaveCount(0)
   })
 
@@ -826,7 +834,7 @@ test.describe('with Codex', () => {
 
     anvil = await launch()
     page = await anvil.firstWindow()
-    await expect(page.getByText('Anvil quit before Codex finished.')).toBeVisible()
+    await expect(page.getByText('Anvil quit before ChatGPT finished.')).toBeVisible()
     await expectOptions(page, 'GPT-6.1 Sol, Medium effort', 'Plan')
     await sendToCodex(page, codex, 'Again')
     expect(codex.sent('thread/resume')).toEqual([{
@@ -857,7 +865,7 @@ test.describe('with Codex', () => {
     await send(page, 'Again')
     await expect(alert(page)).toHaveText('no rollout found')
     const question = page.getByRole('region', { name: 'Start a new conversation?' })
-    await expect(question).toContainText('Codex cannot continue this conversation.')
+    await expect(question).toContainText('ChatGPT cannot continue this conversation.')
     await expect(message(page)).toHaveValue('Again')
     await question.getByRole('button', { name: 'Start new conversation' }).click()
     await expect.poll(() => codex.prompts).toEqual(['Hello', 'Again'])
@@ -991,13 +999,13 @@ test.describe('usage of Codex', () => {
     const page = await (await launch()).firstWindow()
     await expect(ring(page)).toHaveAccessibleName('Usage: 19%')
     await ring(page).click()
-    await expect(section(page, 'Codex').getByRole('listitem')).toHaveText([
+    await expect(section(page, 'ChatGPT').getByRole('listitem')).toHaveText([
       '5 hours85%Resets 14:00', 'Week40%Resets 14:00', 'Week, Spark7%Resets 14:00'
     ])
-    await expect(section(page, 'Codex')).toContainText('Plus')
+    await expect(section(page, 'ChatGPT')).toContainText('Plus')
     await expect(section(page, 'Claude Code').getByRole('listitem')).toHaveText(['Current session19%'])
     await page.keyboard.press('Escape')
-    await selectModel(page, 'GPT-6.1 Sol')
+    await selectModel(page, 'GPT-6.1 Sol', 'ChatGPT')
     await expect(ring(page)).toHaveAccessibleName('Usage: 85%')
   })
 
@@ -1014,16 +1022,16 @@ test.describe('usage of Codex', () => {
     await expect(ring(page)).toHaveAccessibleName('Usage: 20%')
     codex.refuse('account/rateLimits/read', 'No connection')
     await ring(page).click()
-    await expect(section(page, 'Codex').getByText(/^Last update/)).toBeVisible()
+    await expect(section(page, 'ChatGPT').getByText(/^Last update/)).toBeVisible()
     await expect(ring(page)).toHaveAccessibleName('Usage: 20%')
   })
 
   test('says that an API key has no plan limits', async ({ page, codex }) => {
     await ring(page).click()
-    await expect(section(page, 'Codex')).toHaveText('CodexCodex gives no plan limits for this account.')
+    await expect(section(page, 'ChatGPT')).toHaveText('ChatGPTChatGPT gives no plan limits for this account.')
     expect(codex.sent('account/rateLimits/read')).toEqual([])
     await page.keyboard.press('Escape')
-    await selectModel(page, 'GPT-6.1 Sol')
+    await selectModel(page, 'GPT-6.1 Sol', 'ChatGPT')
     await expect(ring(page)).toHaveAccessibleName('Usage')
   })
 
@@ -1031,6 +1039,6 @@ test.describe('usage of Codex', () => {
     codex.replies['account/read'] = () => ({ account: null, requiresOpenaiAuth: true })
     const page = await (await launch()).firstWindow()
     await ring(page).click()
-    await expect(section(page, 'Codex')).toHaveText('CodexAnvil cannot get the usage from Codex.')
+    await expect(section(page, 'ChatGPT')).toHaveText('ChatGPTAnvil cannot get the usage from ChatGPT.')
   })
 })

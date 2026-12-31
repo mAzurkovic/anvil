@@ -39,6 +39,7 @@ protocol.registerSchemesAsPrivileged([
 
 type AgentModel = Pick<ModelInfo, 'value' | 'resolvedModel' | 'displayName' | 'supportsAutoMode'> & {
   supportedEffortLevels?: string[]
+  overflow?: boolean
 }
 
 interface OpenSession extends Omit<Session, 'options'>, SavedSession {
@@ -47,6 +48,8 @@ interface OpenSession extends Omit<Session, 'options'>, SavedSession {
   process: ReturnType<typeof start | typeof codex.start> | null
   turnStartedAt?: number
 }
+
+const FIRST_MODELS = 4
 
 const defaultTitle = 'New session'
 const workspaces = new Map<string, SavedWorkspace>()
@@ -208,9 +211,13 @@ function shownOptions(options: ReportedOptions): ShownOptions {
 }
 
 function listModels(agent: Agent) {
-  return models[agent]
-    .filter(({ value }) => value !== 'default')
-    .map(({ value, displayName }) => ({ value, name: displayName }))
+  const listed = models[agent].filter(({ value }) => value !== 'default')
+  const marked = listed.some(({ overflow }) => overflow)
+  return listed.map(({ value, displayName, overflow = false }, index) => ({
+    value,
+    name: displayName,
+    extra: marked ? overflow : index >= FIRST_MODELS
+  }))
 }
 
 function stateEvent(): StateEvent {
@@ -398,7 +405,7 @@ app.whenReady().then(() => {
       session.unread = true
       closeOpenItems(session)
       if (session.state !== 'working') continue
-      const name = session.agent === 'codex' ? 'Codex' : 'Claude'
+      const name = session.agent === 'codex' ? 'ChatGPT' : 'Claude'
       setItem(session, { id: randomUUID(), kind: 'info', text: `Anvil quit before ${name} finished.` })
     }
     changed()

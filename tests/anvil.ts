@@ -432,12 +432,30 @@ export const modeControl = (page: Page) =>
   page.locator('.session-options').getByRole('combobox', { name: 'Permission mode' }).filter({ visible: true })
 export const modelControl = (page: Page) =>
   page.getByRole('button', { name: /^Model and effort: / }).filter({ visible: true })
-export const modelMenu = (page: Page) => page.getByRole('group', { name: 'Model' })
+export const modelMenu = (page: Page) => page.getByRole('group', { name: 'Model', exact: true })
+export const provider = (page: Page, name: string) =>
+  page.getByRole('group', { name: 'Provider' }).getByRole('button', { name })
+export const moreModels = (page: Page) => page.getByRole('button', { name: 'More models' })
+export const moreMenu = (page: Page) => page.getByRole('group', { name: 'More models' })
+export const defaultModel = (page: Page) =>
+  page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: /^Model: / })
 export const effortControl = (page: Page) => page.getByRole('combobox', { name: 'Effort' })
 
-export async function selectModel(page: Page, name: string) {
+async function chooseInMenu(page: Page, name: string, from?: string) {
+  if (from) await provider(page, from).click()
+  await modelMenu(page).getByRole('button', { name, exact: true }).click()
+  await expect(modelMenu(page)).toHaveCount(0)
+}
+
+export async function selectModel(page: Page, name: string, from?: string) {
   await modelControl(page).click()
-  await modelMenu(page).getByRole('button', { name }).click()
+  await chooseInMenu(page, name, from)
+}
+
+export async function selectDefaultModel(page: Page, name: string, from?: string) {
+  await defaultModel(page).click()
+  await chooseInMenu(page, name, from)
+  await expect(defaultModel(page)).toHaveAccessibleName(`Model: ${name}`)
 }
 
 export async function selectEffort(page: Page, name: string) {

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type MouseEvent } from 'react'
-import { codexProblems, EffortSelect, levelName, ModeSelect, modeName } from './Options'
-import { agentName, agents } from './ProviderIcon'
+import { ModelMenu } from './ModelMenu'
+import { EffortSelect, levelName, ModeSelect, modeName } from './Options'
+import { agentName } from './ProviderIcon'
 
 export function Settings({ defaults, claudeModel, models, codexProblem, onClose }: {
   defaults: ShownOptions
@@ -13,12 +14,8 @@ export function Settings({ defaults, claudeModel, models, codexProblem, onClose 
   const { own, agent, model, modelName, effort, efforts } = defaults
   const from = (agent: Agent, name?: string | null) =>
     name ? `${name} (from ${agentName(agent)})` : 'Default'
-  const listed = model === null || models[agent].some(({ value }) => value === model)
-
-  function selectModel(model: string | null) {
-    const isCodex = models.codex.some(({ value }) => value === model)
-    window.anvil.setDefaults({ agent: isCodex ? 'codex' : 'claude', model })
-  }
+  const claudeDefault = from('claude', claudeModel)
+  const shownModel = model === null ? claudeDefault : modelName
 
   useLayoutEffect(() => dialog.current!.showModal(), [])
 
@@ -34,26 +31,19 @@ export function Settings({ defaults, claudeModel, models, codexProblem, onClose 
         <h2>Settings</h2>
         <fieldset>
           <legend>Defaults for new sessions</legend>
-          <label>
+          <div className="settings-line">
             Model
-            <select
-              value={model ?? ''}
-              onChange={({ target }) => selectModel(target.value || null)}
-            >
-              <option value="">{from('claude', claudeModel)}</option>
-              {agents.map((group) => (
-                <optgroup key={group} label={agentName(group)}>
-                  {models[group].map(({ value, name }) => (
-                    <option key={value} value={value}>{name}</option>
-                  ))}
-                  {group === 'codex' && codexProblem && (
-                    <option disabled>{codexProblems[codexProblem]}</option>
-                  )}
-                </optgroup>
-              ))}
-              {!listed && <option value={model}>{modelName}</option>}
-            </select>
-          </label>
+            <ModelMenu
+              label={`Model: ${shownModel}`}
+              control={shownModel}
+              agent={agent}
+              model={model}
+              models={models}
+              codexProblem={codexProblem}
+              defaultName={claudeDefault}
+              onSelect={window.anvil.setDefaults}
+            />
+          </div>
           {efforts && (
             <label>
               Effort

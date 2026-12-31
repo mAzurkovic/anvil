@@ -1,6 +1,6 @@
 import { _electron } from '@playwright/test'
 import { join } from 'node:path'
-import { expect, hiddenArgs, selectFolder, test } from '../tests/anvil'
+import { expect, hiddenArgs, modelMenu, provider, selectFolder, test } from '../tests/anvil'
 
 test('answers a prompt with the real Codex', async ({ dataFolder, folder }) => {
   const anvil = await _electron.launch({
@@ -10,7 +10,8 @@ test('answers a prompt with the real Codex', async ({ dataFolder, folder }) => {
   const page = await anvil.firstWindow()
   await selectFolder(anvil, page, folder)
   await page.getByRole('button', { name: /^Model and effort: / }).click()
-  const models = page.getByRole('group', { name: 'Codex' }).getByRole('button')
+  await provider(page, 'ChatGPT').click()
+  const models = modelMenu(page).getByRole('button')
   await models.first().click({ timeout: 30_000 })
   await page.getByLabel('Message').fill('Reply with only the word ready.')
   await page.getByRole('button', { name: 'Send' }).click()

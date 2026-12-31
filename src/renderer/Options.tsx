@@ -1,4 +1,4 @@
-import { agentName, agents } from './ProviderIcon'
+import { ModelMenu } from './ModelMenu'
 
 const modes = [
   { value: 'default', name: 'Ask' },
@@ -8,11 +8,6 @@ const modes = [
 ]
 
 const reportedModes: Record<string, string> = { fullAccess: 'Full access', custom: 'Custom' }
-
-export const codexProblems = {
-  missing: 'Codex is not installed',
-  failed: 'Anvil cannot get the models from Codex.'
-}
 
 export function levelName(level: string) {
   return level[0].toUpperCase() + level.slice(1)
@@ -75,9 +70,6 @@ export function Options({ session, models, codexProblem }: {
 }) {
   const { own, agent, model, modelName, effort, efforts, mode } = session.options
   const isNew = session.state === 'new'
-  const groups = isNew ? agents : [agent]
-  const defaultModel = { value: null, name: 'Default model' }
-  const menuId = `options-${session.id}`
   // "Default" shows only if the agent does not say what it uses.
   const unselected = own === undefined ? '…' : 'Default'
   const shownModel = modelName ?? (own === undefined ? '…' : 'Default model')
@@ -99,43 +91,16 @@ export function Options({ session, models, codexProblem }: {
           onChange={change}
         />
       </label>
-      <button
-        type="button"
-        aria-label={`Model and effort: ${[shownModel, shownEffort].filter(Boolean).join(', ')}`}
-        popoverTarget={menuId}
-      >
-        <b>{shownModel}</b>
-        {shownEffort && ` · ${shownEffort}`}
-        <svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10">
-          <path d="M2 3.5l3 3 3-3" />
-        </svg>
-      </button>
-      <div id={menuId} className={isNew ? 'menu' : 'menu above'} popover="auto">
-        <div role="group" aria-label="Model">
-          {groups.map((group) => (
-            <div key={group} role="group" aria-label={agentName(group)}>
-              <div className="model-group">{agentName(group)}</div>
-              {[
-                ...(group === 'claude' && !(own && agent === 'claude') ? [defaultModel] : []),
-                ...models[group]
-              ].map(({ value, name }) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={group === agent && value === model}
-                  popoverTarget={menuId}
-                  onClick={() => change({ agent: group, model: value })}
-                >
-                  {name}
-                </button>
-              ))}
-              {group === 'codex' && codexProblem && (
-                <div className="codex-problem">{codexProblems[codexProblem]}</div>
-              )}
-            </div>
-          ))}
-        </div>
-        {efforts && (
+      <ModelMenu
+        label={`Model and effort: ${[shownModel, shownEffort].filter(Boolean).join(', ')}`}
+        control={<><b>{shownModel}</b>{shownEffort && ` · ${shownEffort}`}</>}
+        agent={agent}
+        model={model}
+        models={models}
+        codexProblem={codexProblem}
+        defaultName={own && agent === 'claude' ? undefined : 'Default model'}
+        fixedAgent={!isNew}
+        effort={efforts && (
           <label className="effort">
             Effort
             <EffortSelect
@@ -146,7 +111,8 @@ export function Options({ session, models, codexProblem }: {
             />
           </label>
         )}
-      </div>
+        onSelect={change}
+      />
     </div>
   )
 }

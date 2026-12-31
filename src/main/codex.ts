@@ -197,7 +197,9 @@ const states: Record<string, ToolItem['state']> = {
 
 export class CodexMissing extends Error {
   constructor() {
-    super('Anvil cannot find Codex. Install it, then quit Anvil and open it again.')
+    super(
+      'ChatGPT needs Codex, which is not installed. Install Codex, then quit Anvil and open it again.'
+    )
   }
 }
 
@@ -267,7 +269,7 @@ function connect(
     end(error.code === 'ENOENT' ? new CodexMissing() : error)
   )
   child.on('close', () =>
-    end(new Error(`Codex stopped.\n${stripVTControlCharacters(errors)}`.trim()))
+    end(new Error(`ChatGPT stopped.\n${stripVTControlCharacters(errors)}`.trim()))
   )
 
   const clientInfo = { name: 'anvil', title: 'Anvil', version: app.getVersion() }
@@ -472,7 +474,7 @@ function describeChanges(changes: FileChange[], folder: string) {
   }
   return {
     title: files.length ? `Change ${files.length} files?` : 'Change files?',
-    detail: 'Codex did not say which files.',
+    detail: 'ChatGPT did not say which files.',
     changes: files.length
       ? files.flatMap(({ title, parts: [first = { lines: [] }, ...rest] }) => [
           { ...first, file: title },
@@ -628,7 +630,7 @@ export function start(
 
   async function showFailure({ message, additionalDetails, codexErrorInfo }: Failure) {
     const signedOut = codexErrorInfo === 'unauthorized' || (await isSignedOut())
-    const advice = signedOut && 'Sign in to Codex in the terminal.'
+    const advice = signedOut && 'Sign in to ChatGPT: run `codex login` in the terminal.'
     showNotice([message, additionalDetails, advice].filter(Boolean).join('\n'))
   }
 

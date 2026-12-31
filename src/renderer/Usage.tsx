@@ -1,5 +1,5 @@
 import { useRef, type ToggleEvent } from 'react'
-import { codexProblems } from './Options'
+import { codexProblems } from './ModelMenu'
 import { agentName, agents } from './ProviderIcon'
 
 const WARNING_PERCENT = 80

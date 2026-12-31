@@ -79,6 +79,7 @@ interface Workspace {
 interface Model {
   value: string
   name: string
+  extra: boolean
 }
 
 type Agent = 'claude' | 'codex'
