@@ -64,8 +64,7 @@ export function toRequest(
       title: 'ChatGPT asks a question',
       detail: '',
       actionId: itemId,
-      questions: questions.map(({ id, question, options, isOther, isSecret }) => ({
-        id,
+      questions: questions.map(({ question, options, isOther, isSecret }) => ({
         question,
         options: (options ?? []).map(({ label, description }) => ({
           label,

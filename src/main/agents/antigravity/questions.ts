@@ -10,9 +10,14 @@ interface ParsedOption {
 interface ParsedField {
   key: string
   otherKey?: string
-  multiSelect: boolean
+  kind: 'boolean' | 'multi' | 'single' | 'text'
   options: ParsedOption[]
 }
+
+const booleanOptions: ParsedOption[] = [
+  { value: 'true', label: 'Yes', description: '' },
+  { value: 'false', label: 'No', description: '' }
+]
 
 function fromChoices(choices: SchemaOption[]): ParsedOption[] {
   return choices.map(({ const: value, title, description }) => ({
@@ -59,7 +64,11 @@ export function createQuestionRequest(params?: ElicitationParams) {
   const companionKeys = new Set<string>()
   for (const [key, property] of entries) {
     const otherKey = `${key}_other`
-    if (optionsOf(property).length && isPlainString(properties[otherKey])) {
+    if (
+      (!property.type || property.type === 'string' || property.type === 'array') &&
+      optionsOf(property).length &&
+      isPlainString(properties[otherKey])
+    ) {
       companionFor.set(key, otherKey)
       companionKeys.add(otherKey)
     }
@@ -69,21 +78,27 @@ export function createQuestionRequest(params?: ElicitationParams) {
   if (!primaryEntries.length) return
 
   const fields: ParsedField[] = []
-  const questions: Question[] = primaryEntries.map(([key, property]) => {
-    const multiSelect = property.type === 'array'
-    const options = optionsOf(property)
-    const otherKey = companionFor.get(key)
+  const questions: Question[] = []
+  for (const [key, property] of primaryEntries) {
+    const { type } = property
+    const isString = !type || type === 'string'
+    const isBoolean = type === 'boolean'
+    const isArray = type === 'array'
+    if (!isString && !isBoolean && !isArray) return
+    const options = isBoolean ? booleanOptions : optionsOf(property)
+    if (isArray && !options.length) return
+    const otherKey = isBoolean ? undefined : companionFor.get(key)
     const otherProperty = otherKey ? properties[otherKey] : undefined
-    fields.push({ key, otherKey, multiSelect, options })
-    return {
-      id: key,
+    const kind = isBoolean ? 'boolean' : isArray ? 'multi' : options.length ? 'single' : 'text'
+    fields.push({ key, otherKey, kind, options })
+    questions.push({
       question: property.title || property.description || (primaryEntries.length === 1 && params.message) || key,
       options: options.map(({ label, description }) => ({ label, description })),
-      multiSelect,
-      allowOther: options.length === 0 ? true : Boolean(otherKey),
-      secret: isSecret(property) || isSecret(otherProperty)
-    }
-  })
+      multiSelect: isArray,
+      allowOther: kind === 'text' ? true : Boolean(otherKey),
+      secret: !isBoolean && (isSecret(property) || isSecret(otherProperty))
+    })
+  }
 
   return {
     item: {
@@ -99,7 +114,7 @@ export function createQuestionRequest(params?: ElicitationParams) {
       if (fields.every((_, index) => !given[index] || given[index].skipped)) {
         return { action: 'decline' as const }
       }
-      const content: Record<string, string | string[]> = {}
+      const content: Record<string, string | string[] | boolean> = {}
       fields.forEach((field, index) => {
         const answer = given[index]
         if (!answer || answer.skipped) return
@@ -107,9 +122,11 @@ export function createQuestionRequest(params?: ElicitationParams) {
           (label) => field.options.find((option) => option.label === label)?.value ?? label
         )
         const other = answer.other.trim()
-        if (!field.options.length) {
+        if (field.kind === 'boolean') {
+          if (values.length) content[field.key] = values[0] === 'true'
+        } else if (field.kind === 'text') {
           if (other) content[field.key] = other
-        } else if (field.multiSelect) {
+        } else if (field.kind === 'multi') {
           if (values.length) content[field.key] = values
           if (other && field.otherKey) content[field.otherKey] = other
         } else if (values.length) {

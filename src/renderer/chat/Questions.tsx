@@ -126,18 +126,18 @@ export function Questions({ sessionId, items }: { sessionId: string; items: Appr
       }}
     >
       <fieldset key={entry.key}>
-        <legend className="question-header">
+        <legend>
           <span className="approval-title">{question}</span>
           {multi && <span className="question-count">{index + 1}/{entries.length}</span>}
         </legend>
         {multiSelect && <div className="question-hint">Select one or more.</div>}
-        {multi && answer.skipped && <div className="question-hint">Skipped</div>}
+        {answer.skipped && <div className="question-hint">Skipped</div>}
         {options.map(({ label, description }) => (
           <button
             key={label}
             type="button"
             className="choice"
-            aria-pressed={oneClick ? undefined : answer.selected.includes(label)}
+            aria-pressed={!oneClick || answer.selected.length > 0 ? answer.selected.includes(label) : undefined}
             onClick={(event) => select(event, label)}
           >
             <span className="choice-label">{label}</span>
@@ -169,8 +169,8 @@ export function Questions({ sessionId, items }: { sessionId: string; items: Appr
         <div className="question-group question-submit">
           <button
             type="button"
-            className={multi && answer.skipped ? 'skipped' : undefined}
-            aria-pressed={multi ? answer.skipped : undefined}
+            className={answer.skipped ? 'skipped' : undefined}
+            aria-pressed={multi || answer.skipped ? answer.skipped : undefined}
             onClick={skip}
           >
             Skip

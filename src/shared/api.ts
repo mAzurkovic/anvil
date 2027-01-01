@@ -19,7 +19,6 @@ interface ToolItem {
 }
 
 interface Question {
-  id?: string
   question: string
   options: { label: string; description: string }[]
   multiSelect: boolean

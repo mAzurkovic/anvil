@@ -233,6 +233,44 @@ test.describe('Claude Code questions', () => {
     ])
     await expect(page.getByRole('region', { name: 'Run this command?' })).toBeVisible()
   })
+
+  test('keeps preserved choice and skip visible when a second request cancels and one question remains', async ({
+    page, claude
+  }) => {
+    claude.askToRun('q1', 'AskUserQuestion', { questions: [library] })
+    claude.askToRun('q2', 'AskUserQuestion', { questions: [style] })
+    await choice(page, 'date-fns').click()
+    await expect(counter(page)).toHaveText('2/2')
+
+    claude.withdrawApproval('q2')
+    await expect(counter(page)).toHaveCount(0)
+    await expect(choice(page, 'date-fns')).toHaveAttribute('aria-pressed', 'true')
+    await expect(choice(page, 'Luxon')).toHaveAttribute('aria-pressed', 'false')
+    await expect(button(page, 'Answer')).toBeEnabled()
+    await button(page, 'Answer').click()
+    await expect.poll(() => claude.answers.filter(({ behavior }) => behavior === 'allow')).toEqual([
+      { id: 'q1', behavior: 'allow', message: undefined, answers: { 'Which library?': 'date-fns' } }
+    ])
+
+    claude.askToRun('q3', 'AskUserQuestion', { questions: [library] })
+    claude.askToRun('q4', 'AskUserQuestion', { questions: [style] })
+    await button(page, 'Skip').click()
+    await expect(counter(page)).toHaveText('2/2')
+
+    claude.withdrawApproval('q4')
+    await expect(counter(page)).toHaveCount(0)
+    await expect(card(page)).toContainText('Skipped')
+    await expect(button(page, 'Skip')).toHaveClass(/skipped/)
+    await expect(button(page, 'Skip')).toHaveAttribute('aria-pressed', 'true')
+    await expect(button(page, 'Answer')).toBeEnabled()
+    await button(page, 'Answer').click()
+    await expect.poll(() => claude.answers.filter(({ behavior }) => behavior === 'allow').at(-1)).toEqual({
+      id: 'q3',
+      behavior: 'allow',
+      message: undefined,
+      answers: { 'Which library?': '[No preference]' }
+    })
+  })
 })
 
 test.describe('Codex questions', () => {
@@ -326,6 +364,18 @@ test.describe('Codex questions', () => {
     })
     await expect(card(page)).toBeVisible()
     codex.notify('serverRequest/resolved', { requestId: reqId })
+    await expect(card(page)).toHaveCount(0)
+    expect(codex.answers).toEqual([])
+
+    codex.request('item/tool/requestUserInput', {
+      itemId: 'ask-3',
+      isBlocking: true,
+      questions: [
+        { id: 'q2', header: 'Q2', question: 'Still waiting?', isOther: false, isSecret: false, options: [{ label: 'Yes', description: '' }] }
+      ]
+    })
+    await expect(card(page)).toContainText('Still waiting?')
+    codex.end()
     await expect(card(page)).toHaveCount(0)
     expect(codex.answers).toEqual([])
   })
@@ -542,5 +592,135 @@ test.describe('Antigravity questions', () => {
     await expect.poll(() => antigravity.answers).toEqual([
       { id: reqId, result: { action: 'cancel' } }
     ])
+  })
+
+  test('closes waiting Antigravity questions on server cancellation with no reply', async ({
+    page, antigravity
+  }) => {
+    const reqId = antigravity.requestElicitation({
+      requestedSchema: {
+        type: 'object',
+        properties: {
+          q1: { type: 'string', title: 'Cancelled by server?' }
+        }
+      }
+    })
+
+    await expect(card(page)).toContainText('Cancelled by server?')
+    antigravity.cancelRequest(reqId)
+    await expect(card(page)).toHaveCount(0)
+    expect(antigravity.answers).toEqual([])
+  })
+
+  test('handles boolean choices and refuses unsupported Antigravity schema types', async ({
+    page, antigravity
+  }) => {
+    const numId = antigravity.requestElicitation({
+      requestedSchema: {
+        type: 'object',
+        properties: { count: { type: 'number', title: 'How many?' } }
+      }
+    })
+    const intId = antigravity.requestElicitation({
+      requestedSchema: {
+        type: 'object',
+        properties: { retries: { type: 'integer', title: 'Retries?' } }
+      }
+    })
+    const arrId = antigravity.requestElicitation({
+      requestedSchema: {
+        type: 'object',
+        properties: { tags: { type: 'array', title: 'Tags?' } }
+      }
+    })
+
+    await expect.poll(() => antigravity.answers).toEqual([
+      { id: numId, error: { code: -32601, message: 'Anvil does not support this elicitation.' } },
+      { id: intId, error: { code: -32601, message: 'Anvil does not support this elicitation.' } },
+      { id: arrId, error: { code: -32601, message: 'Anvil does not support this elicitation.' } }
+    ])
+    await expect(card(page)).toHaveCount(0)
+
+    const boolId = antigravity.requestElicitation({
+      requestedSchema: {
+        type: 'object',
+        properties: {
+          confirm: { type: 'boolean', title: 'Continue?' },
+          dryRun: { type: 'boolean', title: 'Dry run?' }
+        }
+      }
+    })
+
+    await expect(counter(page)).toHaveText('1/2')
+    await expect(card(page).locator('input')).toHaveCount(0)
+    await choice(page, 'Yes').click()
+    await expect(counter(page)).toHaveText('2/2')
+    await choice(page, 'No').click()
+    await button(page, 'Answer').click()
+
+    await expect.poll(() => antigravity.answers[3]).toEqual({
+      id: boolId,
+      result: { action: 'accept', content: { confirm: true, dryRun: false } }
+    })
+  })
+
+  test('refuses URL elicitation and supports enumNames write-in and secret text fields', async ({
+    page, antigravity
+  }) => {
+    const urlId = antigravity.requestElicitation({
+      mode: 'url',
+      url: 'https://example.com/auth',
+      message: 'Sign in'
+    })
+    await expect.poll(() => antigravity.answers).toEqual([
+      { id: urlId, error: { code: -32601, message: 'Anvil does not support this elicitation.' } }
+    ])
+
+    const formId = antigravity.requestElicitation({
+      requestedSchema: {
+        type: 'object',
+        properties: {
+          mode: {
+            type: 'string',
+            title: 'Which mode?',
+            enum: ['fast', 'safe'],
+            enumNames: ['Fast mode', 'Safe mode']
+          },
+          mode_other: {
+            type: 'string',
+            title: 'Other'
+          },
+          apiKey: {
+            type: 'string',
+            title: 'API key?',
+            format: 'password'
+          }
+        }
+      }
+    })
+
+    await expect(counter(page)).toHaveText('1/2')
+    await expect(choice(page, 'Fast mode')).toBeVisible()
+    await expect(choice(page, 'Safe mode')).toBeVisible()
+    const other = card(page).getByLabel('Other answer: Which mode?')
+    await other.fill('Balanced')
+    await other.press('Enter')
+
+    await expect(counter(page)).toHaveText('2/2')
+    const secret = card(page).getByLabel('API key?')
+    await expect(secret).toHaveAttribute('type', 'password')
+    await secret.fill('top-secret')
+    await secret.press('Enter')
+
+    await expect.poll(() => antigravity.answers[1]).toEqual({
+      id: formId,
+      result: {
+        action: 'accept',
+        content: {
+          mode_other: 'Balanced',
+          apiKey: 'top-secret'
+        }
+      }
+    })
   })
 })
