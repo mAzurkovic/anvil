@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url'
 import { colors } from '../colors'
 import { fileTools, pictureType } from '../files'
 import { inboxState } from '../states'
+import { needOf } from './need'
 import { themes } from '../themes'
 import { shortPath } from './actions'
 import {
@@ -46,7 +47,7 @@ type AgentModel = Pick<ModelInfo, 'value' | 'resolvedModel' | 'displayName' | 's
   overflow?: boolean
 }
 
-interface OpenSession extends Omit<Session, 'options' | 'workingSince'>, SavedSession {
+interface OpenSession extends Omit<Session, 'options' | 'workingSince' | 'need'>, SavedSession {
   state: 'new' | 'working' | 'ready'
   items: Map<string, Item>
   process: ReturnType<typeof start | typeof codex.start> | null
@@ -233,6 +234,12 @@ function listModels(agent: Agent) {
   }))
 }
 
+function withNeed(session: Omit<Session, 'need'>): Session {
+  const shown = { ...session, need: null }
+  if (!inboxState(shown)) return shown
+  return { ...shown, need: needOf(sessions.get(session.id)!.items, session.question) }
+}
+
 function stateEvent(): StateEvent {
   return {
     type: 'state',
@@ -242,7 +249,7 @@ function stateEvent(): StateEvent {
       color: workspace.color,
       front: workspace.front
     })),
-    sessions: [...sessions.values()].map((session) => ({
+    sessions: [...sessions.values()].map((session) => withNeed({
       id: session.id,
       workspaceId: session.workspaceId,
       title: session.title,

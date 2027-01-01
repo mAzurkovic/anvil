@@ -36,6 +36,7 @@ test('shows the first screen after the state event arrives', async ({ page }) =>
         folder: null,
         state: 'new',
         unread: false,
+        need: null,
         question: null,
         suggestion: null,
         workingSince: null,

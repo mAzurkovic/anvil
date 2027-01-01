@@ -118,6 +118,8 @@ interface Session {
   folder: string | null
   state: 'new' | 'working' | 'needs' | 'ready'
   unread: boolean
+  // What the session wants from the user, while it is in the Inbox.
+  need: string | null
   updatedAt: number | null
   question: Prompt | null
   suggestion: string | null

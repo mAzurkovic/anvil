@@ -28,7 +28,7 @@ async function expectInbox(page: Page, expected: string[]) {
     .poll(() =>
       entries(page).evaluateAll((rows) =>
         rows.map((row) =>
-          [row.querySelector('.state')!.getAttribute('aria-label'), ...[...row.children].slice(1).map((part) => part.textContent)].join(' | ')
+          [row.querySelector('.state')!.getAttribute('aria-label'), ...[...row.children].slice(1).filter((part) => part.className !== 'inbox-need').map((part) => part.textContent)].join(' | ')
         )
       )
     )
@@ -254,6 +254,36 @@ test.describe('sessions in two workspaces', () => {
     await expect(page.locator('.inbox')).toBeHidden()
     await page.getByRole('button', { name: 'Show sidebar' }).click()
     await expect(entries(page)).toHaveCount(4)
+  })
+
+  test('say in one line what each session needs', async ({ page, claude }) => {
+    const needs = page.locator('.inbox-need')
+    claude.answer('## Fixed the **login** bug\n\nAll tests pass.')
+    await expect(needs).toHaveText(['Fixed the login bug'])
+    third.answer('I found two ways.\n\n- One\n- Two\n\nBoth work. Which one do you want?')
+    await expect(needs).toHaveText(['Fixed the login bug', 'Which one do you want?'])
+    second.askToRun('edit', 'Write', { file_path: 'notes.md', content: 'Hi' })
+    askToRun(fourth)
+    fourth.askToRun('more', 'Bash', { command: 'pwd' })
+    const all = ['Edit notes.md?', 'Run ls (+1 more)', 'Fixed the login bug', 'Which one do you want?']
+    await expect(needs).toHaveText(all)
+    await page.reload()
+    await expect(needs).toHaveText(all)
+    await entry(page, 'Fourth').click()
+    await allow(page).first().click()
+    await expect(needs.nth(1)).toHaveText('Run pwd')
+  })
+
+  test('show the first question of a card, and cut a long line with all of it in the tooltip', async ({ page }) => {
+    const question = 'Which of these libraries do you want to use for the dates in the calendar?'
+    const options = [{ label: 'One', description: '' }, { label: 'Two', description: '' }]
+    fourth.askToRun('q', 'AskUserQuestion', {
+      questions: [{ question, header: 'Library', multiSelect: false, options }]
+    })
+    const need = page.locator('.inbox-need')
+    await expect(need).toHaveText(question)
+    await expect(need).toHaveAttribute('title', question)
+    expect(await need.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
   })
 
   test('have a blue number, and cut a long name with the full name in the tooltip', async ({ page }) => {

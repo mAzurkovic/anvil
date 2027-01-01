@@ -301,7 +301,7 @@ test.describe('actions in a row', () => {
     claude.askToRun('fetch', 'WebFetch', { url: 'https://example.com' })
     search(claude, 'b')
     await expect(group(page)).toHaveText('Searched 2 times')
-    await page.getByRole('button', { name: 'Allow' }).click()
+    await page.getByRole('button', { name: 'Allow', exact: true }).click()
     await expect(group(page)).toHaveText('Searched 2 times, used WebFetch 1 timeWebFetch')
     await group(page).click()
     await expect(page.locator('.action')).toHaveText(['Grepadone', 'WebFetchrunning', 'Grepbdone'])
