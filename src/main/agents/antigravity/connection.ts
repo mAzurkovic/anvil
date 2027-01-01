@@ -53,7 +53,7 @@ export function connect(
     ...rpc,
     ready: rpc.request('initialize', {
       protocolVersion: 1,
-      clientCapabilities: {},
+      clientCapabilities: { elicitation: { form: {} } },
       clientInfo: { name: 'anvil', version: app.getVersion() }
     })
   }

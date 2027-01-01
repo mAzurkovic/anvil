@@ -21,7 +21,7 @@ export interface StartOptions {
 export interface AgentProcess {
   send(id: UUID, text: string, pictures: Uint8Array[]): void
   askSideQuestion?(question: string): Promise<string>
-  answer(itemId: string, allow: boolean, answers?: Record<string, string>): void
+  answer(itemId: string, allow: boolean, answers?: QuestionAnswer[]): void
   // Returns what the agent uses in place of the patch, if the agent says it.
   change(patch: Partial<Options>): Promise<Partial<Options>>
   stop(): void

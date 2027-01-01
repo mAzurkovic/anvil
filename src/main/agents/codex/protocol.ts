@@ -46,6 +46,15 @@ export interface Failure {
   codexErrorInfo?: unknown
 }
 
+export interface UserInputQuestion {
+  id: string
+  header: string
+  question: string
+  isOther: boolean
+  isSecret: boolean
+  options: { label: string; description: string }[] | null
+}
+
 export interface FileChange {
   path: string
   kind: { type: 'add' | 'delete' | 'update'; move_path?: string | null }
@@ -101,6 +110,10 @@ export type Message = { id: number | string; params: { threadId: string; itemId:
       }
     }
   | { method: 'item/fileChange/requestApproval'; params: { reason?: string | null } }
+  | {
+      method: 'item/tool/requestUserInput'
+      params: { questions: UserInputQuestion[]; isBlocking?: boolean }
+    }
   | {
       method: 'item/permissions/requestApproval'
       params: { reason: string | null; permissions: object }

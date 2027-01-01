@@ -78,6 +78,21 @@ function describe(name: string, input: Record<string, unknown>, folder: string) 
   return { title: `Allow ${name}?`, detail: allInput }
 }
 
+const NO_ANSWER = '[No preference]'
+
+export function formatAnswers(questions: Question[], given: QuestionAnswer[]) {
+  return Object.fromEntries(
+    questions.map(({ question }, index) => {
+      const answer = given[index]
+      const text =
+        answer && !answer.skipped
+          ? [...answer.selected, answer.other.trim()].filter(Boolean).join(', ')
+          : NO_ANSWER
+      return [question, text || NO_ANSWER]
+    })
+  )
+}
+
 export function createApproval(
   name: string,
   input: Record<string, unknown>,

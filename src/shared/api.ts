@@ -19,9 +19,23 @@ interface ToolItem {
 }
 
 interface Question {
+  id?: string
   question: string
   options: { label: string; description: string }[]
   multiSelect: boolean
+  allowOther?: boolean
+  secret?: boolean
+}
+
+interface QuestionAnswer {
+  selected: string[]
+  other: string
+  skipped: boolean
+}
+
+interface QuestionReply {
+  itemId: string
+  answers: QuestionAnswer[]
 }
 
 interface ApprovalItem {
@@ -32,8 +46,8 @@ interface ApprovalItem {
   detail: string
   changes?: Change[]
   reason?: string
-  // Claude asks the user, and no action waits.
   questions?: Question[]
+  blocking?: boolean
   answer: 'allow' | 'deny' | 'closed' | null
 }
 
@@ -223,13 +237,8 @@ interface AnvilApi {
   addPicture(data: Uint8Array<ArrayBuffer>): Promise<string>
   send(sessionId: string, text: string, pictures?: string[]): Promise<void>
   askSideQuestion(sessionId: string, question: string): Promise<void>
-  // The answers have the text of the question as their key.
-  answer(
-    sessionId: string,
-    itemId: string,
-    allow: boolean,
-    answers?: Record<string, string>
-  ): Promise<void>
+  answer(sessionId: string, itemId: string, allow: boolean): Promise<void>
+  answerQuestions(sessionId: string, replies: QuestionReply[]): Promise<void>
   answerQuestion(sessionId: string, start: boolean): Promise<void>
   stop(sessionId: string): Promise<void>
   removeNotice(sessionId: string, itemId: string): Promise<void>

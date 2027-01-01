@@ -4,7 +4,7 @@ export const requestNames = [
   'closeWorkspace', 'createSession', 'renameSession', 'showSession', 'closeSession',
   'answerCloseQuestion', 'selectFolder', 'setOptions', 'setDefaults', 'setTheme', 'setSound',
   'updateUsage', 'loadItems', 'findFile', 'readFile', 'complete', 'addPicture', 'send',
-  'askSideQuestion', 'answer', 'answerQuestion', 'stop', 'removeNotice'
+  'askSideQuestion', 'answer', 'answerQuestions', 'answerQuestion', 'stop', 'removeNotice'
 ] as const
 
 type Answer<T> = T extends (...args: infer Args) => Promise<infer Reply>

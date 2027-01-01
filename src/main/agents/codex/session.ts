@@ -3,12 +3,11 @@ import { existsSync } from 'node:fs'
 import { pictureType } from '../../../shared/files'
 import { terminal } from '../../environment'
 import type { AgentEvent, AgentProcess, StartOptions } from '../agent'
-import { cleanReason } from '../changes'
 import { createUpdates } from '../updates'
-import { toRequest, type Request } from './approvals'
+import { createApprovalItem, toRequest, type Request } from './approvals'
 import { connect, Refusal, type Connection } from './connection'
 import { listModels, readConfig, supportedEffort } from './info'
-import { messageText, toLines } from './items'
+import { messageText, suggestedQuestionItem, toLines } from './items'
 import { modeOf, modes } from './modes'
 import type { AccountReply, Config, Failure, FileChange, Message, Model, OpenThread } from './protocol'
 
@@ -64,14 +63,16 @@ export function start(
     for (const line of action ? [action] : lines) show({ ...line, state: 'denied' })
   }
 
-  function settle(itemId: string, answer: 'allow' | 'deny' | 'closed') {
+  function settle(itemId: string, answer: 'allow' | 'deny' | 'closed', given?: QuestionAnswer[]) {
     const approval = approvals.get(itemId)
     if (!approval) return
     const { item, requestId, request } = approval
     approvals.delete(itemId)
     if (answer === 'deny') refuseAction(item.actionId, request.deniedLines)
     show({ ...item, answer })
-    if (answer !== 'closed') codex.respond(requestId, request[answer])
+    if (answer !== 'closed') {
+      codex.respond(requestId, given && request.respond ? request.respond(given) : request[answer])
+    }
   }
 
   function closeOpenActions(ofThread?: string) {
@@ -143,17 +144,7 @@ export function start(
   function answerRequest(message: Message) {
     const request = toRequest(message, folder, fileChanges, running)
     if (request) {
-      const { title, detail, changes, actionId, reason } = request
-      const item: ApprovalItem = {
-        id: randomUUID(),
-        kind: 'approval',
-        actionId,
-        title,
-        detail,
-        changes,
-        reason: cleanReason(reason ?? ''),
-        answer: null
-      }
+      const item = createApprovalItem(request)
       const { threadId } = message.params
       approvals.set(item.id, { item, threadId, requestId: message.id, request })
       show(item)
@@ -214,6 +205,8 @@ export function start(
       texts.delete(item.id)
       showActivity(null)
       showText(item.id, messageText(item))
+      const suggested = suggestedQuestionItem(item)
+      if (suggested) show(suggested)
       for (const line of toLines(item, true, folder)) {
         const denied = line.state === 'failed' && refused.has(item.id)
         show(denied ? { ...line, state: 'denied' } : line)
@@ -263,7 +256,7 @@ export function start(
   }
 
   async function openThread() {
-    const settings = { config: { 'tools.experimental_request_user_input.enabled': false } }
+    const settings = { config: { 'tools.experimental_request_user_input.enabled': true } }
     if (!resumeId) return codex.request<OpenThread>('thread/start', { cwd: folder, ...settings })
     try {
       return await codex.request<OpenThread>('thread/resume', {
@@ -339,8 +332,8 @@ export function start(
       await lastChange
       if (waiting.delete(uuid) && opened && !closed) startTurn(uuid, input)
     },
-    answer(itemId: string, allow: boolean) {
-      settle(itemId, allow ? 'allow' : 'deny')
+    answer(itemId: string, allow: boolean, answers?: QuestionAnswer[]) {
+      settle(itemId, allow ? 'allow' : 'deny', answers)
     },
     change(patch: Partial<Options>) {
       const result = lastChange.then(() => change(patch))

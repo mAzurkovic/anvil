@@ -416,7 +416,7 @@ test.describe('with Codex', () => {
     expect(codex.sent('thread/resume')).toEqual([{
       threadId: 'thread-1',
       excludeTurns: true,
-      config: { 'tools.experimental_request_user_input.enabled': false }
+      config: { 'tools.experimental_request_user_input.enabled': true }
     }])
     expect(codex.sent('thread/settings/update')[2]).toEqual({
       threadId: 'thread-1', model: 'gpt-sol', effort: 'medium', ...modeSettings(readOnly, 'gpt-sol', 'medium', 'plan')

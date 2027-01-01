@@ -89,7 +89,9 @@ export function sessionsOf(workspace: SavedWorkspace) {
 }
 
 export function stateOf({ state, question, items }: OpenSession) {
-  const asks = [...items.values()].some((item) => item.kind === 'approval' && item.answer === null)
+  const asks = [...items.values()].some(
+    (item) => item.kind === 'approval' && item.answer === null && item.blocking !== false
+  )
   return asks || question !== null ? 'needs' : state
 }
 

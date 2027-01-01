@@ -1,4 +1,5 @@
 import { parsePatch } from 'diff'
+import { randomUUID } from 'node:crypto'
 import { markLines, shortPath } from '../changes'
 import type { FileChange, ThreadItem } from './protocol'
 
@@ -88,10 +89,24 @@ export function toLines(item: ThreadItem, completed: boolean, folder: string): T
 }
 
 export function messageText(item: ThreadItem) {
-  if (item.type === 'plan') return item.text
-  if (item.type !== 'agentMessage') return ''
-  const questions = (item.questions ?? []).map(({ title, options }) =>
-    [title, ...(options ?? []).map((option) => `- ${option}`)].join('\n')
-  )
-  return [item.text, ...questions].filter(Boolean).join('\n\n')
+  return item.type === 'plan' || item.type === 'agentMessage' ? item.text : ''
+}
+
+export function suggestedQuestionItem(item: ThreadItem): ApprovalItem | undefined {
+  if (item.type !== 'agentMessage' || !item.questions?.length) return
+  return {
+    id: randomUUID(),
+    kind: 'approval',
+    actionId: '',
+    title: 'ChatGPT asks a question',
+    detail: '',
+    questions: item.questions.map(({ title, options }) => ({
+      question: title,
+      options: (options ?? []).map((label) => ({ label, description: '' })),
+      multiSelect: false,
+      allowOther: true
+    })),
+    blocking: false,
+    answer: null
+  }
 }

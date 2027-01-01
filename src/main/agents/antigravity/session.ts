@@ -8,7 +8,14 @@ import { rememberCommands } from './completions'
 import { AUTH_REQUIRED, connect, Refusal, SESSION_NOT_FOUND, type Connection } from './connection'
 import { extractSnapshot } from './info'
 import { allowOutcome, createPermission, mergeToolCall, toToolItem, type PermissionDecision } from './items'
-import type { ConfigOption, Message, PermissionOption, SessionReply, SessionUpdate, ToolCall } from './protocol'
+import type {
+  ConfigOption, ElicitationParams, Message, PermissionOption, SessionReply, SessionUpdate, ToolCall
+} from './protocol'
+import { createQuestionRequest, type QuestionDecision } from './questions'
+
+type PendingRequest =
+  | { kind: 'permission'; requestId: number | string; decision: PermissionDecision }
+  | { kind: 'question'; requestId: number | string; decision: QuestionDecision }
 
 const isTurbo = (id: string) => id === 'turbo' || id === 'always-proceed'
 
@@ -21,7 +28,7 @@ export function start(
   const tools = new Map<string, ToolCall>()
   const running = new Map<string, ToolItem>()
   const refused = new Set<string>()
-  const approvals = new Map<string, { requestId: number | string; decision: PermissionDecision }>()
+  const approvals = new Map<string, PendingRequest>()
 
   let antigravity: Connection
   let sessionId: string
@@ -43,11 +50,28 @@ export function start(
     openText = null
   }
 
-  function settle(itemId: string, answer: 'allow' | 'deny' | 'closed') {
+  function settle(
+    itemId: string,
+    answer: 'allow' | 'deny' | 'closed',
+    given?: QuestionAnswer[],
+    respond = true
+  ) {
     const approval = approvals.get(itemId)
     if (!approval) return
-    const { requestId, decision } = approval
     approvals.delete(itemId)
+    if (approval.kind === 'question') {
+      const response =
+        answer === 'closed'
+          ? approval.decision.cancelled
+          : approval.decision.buildResponse(given ?? [])
+      show({
+        ...approval.decision.item,
+        answer: answer === 'closed' ? 'closed' : response.action === 'accept' ? 'allow' : 'deny'
+      })
+      if (respond) antigravity.respond(approval.requestId, response)
+      return
+    }
+    const { requestId, decision } = approval
     if (answer === 'deny') {
       refused.add(decision.item.actionId)
       const action = running.get(decision.item.actionId)
@@ -55,7 +79,7 @@ export function start(
       show({ ...(action ?? decision.deniedLine), state: 'denied' })
     }
     show({ ...decision.item, answer })
-    antigravity.respond(requestId, answer === 'closed' ? decision.cancelled : decision[answer])
+    if (respond) antigravity.respond(requestId, answer === 'closed' ? decision.cancelled : decision[answer])
   }
 
   function closeOpenActions() {
@@ -105,7 +129,15 @@ export function start(
     flushText()
     const merged = toolCall.toolCallId ? mergeToolCall(tools.get(toolCall.toolCallId), toolCall) : toolCall
     const decision = createPermission(merged, permOptions, folder)
-    approvals.set(decision.item.id, { requestId, decision })
+    approvals.set(decision.item.id, { kind: 'permission', requestId, decision })
+    show(decision.item)
+  }
+
+  function handleElicitation(requestId: number | string, params?: ElicitationParams) {
+    const decision = createQuestionRequest(params)
+    if (!decision) return antigravity.refuse(requestId, 'Anvil does not support this elicitation.')
+    flushText()
+    approvals.set(decision.item.id, { kind: 'question', requestId, decision })
     show(decision.item)
   }
 
@@ -157,7 +189,16 @@ export function start(
         const params = message.params as { toolCall?: ToolCall; options?: PermissionOption[] } | undefined
         return handlePermission(message.id, params?.toolCall, params?.options)
       }
+      if (message.method === 'elicitation/create') {
+        return handleElicitation(message.id, message.params as ElicitationParams | undefined)
+      }
       return antigravity.refuse(message.id, `Anvil does not support ${message.method}.`)
+    }
+    if (message.method === '$/cancelRequest' || message.method === 'notifications/cancelled') {
+      const requestId = message.params?.requestId ?? message.params?.id
+      const pending = [...approvals.entries()].find(([, value]) => value.requestId === requestId)
+      if (pending) settle(pending[0], 'closed', undefined, false)
+      return
     }
     if (message.method === 'session/update') {
       const params = message.params as { sessionId?: string; update?: SessionUpdate } | undefined
@@ -282,7 +323,8 @@ export function start(
       await lastChange
       if (waiting.delete(uuid) && opened && !closed) startTurn(uuid, prompt)
     },
-    answer: (itemId: string, allow: boolean) => settle(itemId, allow ? 'allow' : 'deny'),
+    answer: (itemId: string, allow: boolean, answers?: QuestionAnswer[]) =>
+      settle(itemId, allow ? 'allow' : 'deny', answers),
     change(patch: Partial<Options>) {
       const result = lastChange.then(async () => {
         if (!opened || closed) return {}
@@ -296,6 +338,7 @@ export function start(
       if (!opened) return close()
       for (const uuid of waiting) unanswered.delete(uuid)
       waiting.clear()
+      closeOpenActions()
       if (!activePrompts && !unanswered.size) return reportTurnEnd()
       antigravity.notify('session/cancel', { sessionId })
     },
