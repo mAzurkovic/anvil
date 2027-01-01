@@ -1,23 +1,13 @@
-import {
-  Fragment,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type MouseEvent
-} from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { CloseButton } from '../ui/buttons'
 import { Icon } from '../ui/Icon'
 
 const plain = (text: string) => text.normalize().toLowerCase()
-
-function shorten(path: string, home: string) {
-  return home && home !== '/' && `${path}/`.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path
-}
+const inHome = (path: string, home: string) => Boolean(home && home !== '/' && `${path}/`.startsWith(`${home}/`))
+const shorten = (path: string, home: string) => (inHome(path, home) ? `~${path.slice(home.length)}` : path)
 
 function pathSegments(path: string, home: string) {
-  if (home && home !== '/' && `${path}/`.startsWith(`${home}/`)) {
+  if (inHome(path, home)) {
     const rest = path.slice(home.length).split('/').filter(Boolean)
     return [
       { label: '~', path: home },
@@ -89,9 +79,7 @@ export function FolderExplorer({ sessionId, onClose }: {
         setFilter('')
         setSelected(null)
       }
-      if (options?.fromInput || (result.listing.path === '/' && document.activeElement?.classList.contains('folder-up'))) {
-        filterRef.current?.focus()
-      }
+      filterRef.current?.focus()
       return
     }
     setPathError(result.error ?? 'Anvil cannot open this folder.')
@@ -102,18 +90,13 @@ export function FolderExplorer({ sessionId, onClose }: {
     filterRef.current?.focus()
   }, [])
 
-  useEffect(() => {
-    void load()
-  }, [sessionId])
+  useEffect(() => void load(), [sessionId])
 
   useLayoutEffect(() => {
-    if (!editingPath) return
-    pathInputRef.current?.focus()
-    pathInputRef.current?.select()
-  }, [editingPath])
-
-  useLayoutEffect(() => {
-    if (!editingPath && breadcrumbsRef.current) {
+    if (editingPath) {
+      pathInputRef.current?.focus()
+      pathInputRef.current?.select()
+    } else if (breadcrumbsRef.current) {
       breadcrumbsRef.current.scrollLeft = breadcrumbsRef.current.scrollWidth
     }
   }, [path, editingPath])
@@ -127,12 +110,6 @@ export function FolderExplorer({ sessionId, onClose }: {
     setPathInput(shorten(path, home))
     setPathError(null)
     setEditingPath(true)
-  }
-
-  function exitEditingPath() {
-    if (!editingPath && !pathError) return
-    setEditingPath(false)
-    setPathError(null)
   }
 
   function goUp() {
@@ -183,7 +160,10 @@ export function FolderExplorer({ sessionId, onClose }: {
         key === 'ArrowDown'
           ? visibleFolders[index < 0 ? 0 : Math.min(index + 1, visibleFolders.length - 1)]
           : visibleFolders[index < 0 ? visibleFolders.length - 1 : Math.max(index - 1, 0)]
-      if (next) setSelected(next.name)
+      if (next) {
+        setSelected(next.name)
+        filterRef.current?.focus()
+      }
       return
     }
     if (plainKey && key === 'Backspace' && filter === '') {
@@ -199,19 +179,27 @@ export function FolderExplorer({ sessionId, onClose }: {
   }
 
   function onMouseDown(event: MouseEvent<HTMLDialogElement>) {
-    if (event.target !== dialog.current) return
+    if (event.target === dialog.current) {
+      event.preventDefault()
+      if (event.detail < 2) onClose()
+      return
+    }
+    if (event.target instanceof Element && event.target.closest('input, button, label')) return
     event.preventDefault()
-    if (event.detail < 2) onClose()
+    if (editingPath && !pathError) {
+      setEditingPath(false)
+      filterRef.current?.focus()
+    }
   }
 
   function selectRow(name: string) {
-    exitEditingPath()
+    if (editingPath) setEditingPath(false)
     setSelected(name)
     filterRef.current?.focus()
   }
 
   function openRow(target: string) {
-    exitEditingPath()
+    if (editingPath) setEditingPath(false)
     void load(target)
   }
 
@@ -245,8 +233,12 @@ export function FolderExplorer({ sessionId, onClose }: {
                 if (pathError) setPathError(null)
               }}
               onKeyDown={onPathKeyDown}
-              onBlur={() => {
-                if (document.hasFocus() && !pathError) setEditingPath(false)
+              onBlur={(event) => {
+                if (!document.hasFocus() || pathError) return
+                setEditingPath(false)
+                if (!event.relatedTarget || !dialog.current?.contains(event.relatedTarget)) {
+                  filterRef.current?.focus()
+                }
               }}
             />
           ) : (
@@ -268,6 +260,7 @@ export function FolderExplorer({ sessionId, onClose }: {
                       onClick={() => {
                         setPathError(null)
                         if (segment.path !== path || loadError) void load(segment.path)
+                        else filterRef.current?.focus()
                       }}
                     >
                       {segment.label}
@@ -299,8 +292,10 @@ export function FolderExplorer({ sessionId, onClose }: {
             aria-activedescendant={selectedIndex >= 0 ? `folder-item-${selectedIndex}` : undefined}
             placeholder="Filter this folder..."
             value={filter}
-            onFocus={exitEditingPath}
+            onFocus={() => editingPath && setEditingPath(false)}
+            onClick={() => pathError && setPathError(null)}
             onChange={({ target }) => {
+              if (pathError) setPathError(null)
               setFilter(target.value)
               setSelected(null)
             }}
@@ -322,7 +317,6 @@ export function FolderExplorer({ sessionId, onClose }: {
                 role="option"
                 aria-selected={entry.folder && selectedEntry?.path === entry.path}
                 aria-disabled={entry.folder ? undefined : true}
-                onMouseDown={entry.folder ? undefined : (event) => event.preventDefault()}
                 onClick={entry.folder ? () => selectRow(entry.name) : undefined}
                 onDoubleClick={entry.folder ? () => openRow(entry.path) : undefined}
               >

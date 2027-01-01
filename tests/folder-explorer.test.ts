@@ -182,12 +182,25 @@ test('navigates with breadcrumbs, Up button, and path input including errors', a
   await expect(dialog(page).getByRole('alert')).toHaveText('This folder does not exist.')
   await expect(pathInput(page)).toBeVisible()
 
+  await pathInput(page).fill('   ')
+  await pathInput(page).press('Enter')
+  await expect(dialog(page).getByRole('alert')).toHaveText('Enter a folder path.')
+  await expect(pathInput(page)).toBeVisible()
+
   await pathInput(page).fill(file)
   await pathInput(page).press('Enter')
   await expect(dialog(page).getByRole('alert')).toHaveText('This path is not a folder.')
 
-  await pathInput(page).fill('/')
+  await pathInput(page).fill('projects/demo')
   await pathInput(page).press('Enter')
+  await expect(pathInput(page)).toHaveCount(0)
+  await expect(breadcrumbs(page).getByRole('button')).toHaveText(['~', 'projects', 'demo'])
+
+  await enterPath(page, '../demo/sub')
+  await expect(pathInput(page)).toHaveCount(0)
+  await expect(breadcrumbs(page).getByRole('button')).toHaveText(['~', 'projects', 'demo', 'sub'])
+
+  await enterPath(page, '/')
   await expect(pathInput(page)).toHaveCount(0)
   await expect(breadcrumbs(page).getByRole('button')).toHaveText(['/'])
   await expect(upButton(page)).toBeDisabled()
@@ -208,6 +221,113 @@ test('navigates with breadcrumbs, Up button, and path input including errors', a
   await pathInput(page).fill('~/projects')
   await pathInput(page).press('Enter')
   await expect(breadcrumbs(page).getByRole('button')).toHaveText(['~', 'projects'])
+})
+
+test('double-clicking a folder row with a path error banner opens that row', async ({
+  anvil,
+  page,
+  folder
+}) => {
+  const home = join(folder, 'home')
+  await mkdir(join(home, 'alpha'), { recursive: true })
+  await mkdir(join(home, 'beta'), { recursive: true })
+  await setHome(anvil, home)
+
+  await openExplorer(page)
+  await enterPath(page, '~/missing-folder')
+  await expect(dialog(page).getByRole('alert')).toHaveText('This folder does not exist.')
+
+  await row(page, 'alpha').dblclick()
+  await expect(breadcrumbs(page).getByRole('button')).toHaveText(['~', 'alpha'])
+  await expect(dialog(page).getByRole('alert')).toHaveCount(0)
+})
+
+test('keeps keyboard controls after clicking empty space, Up, or breadcrumbs', async ({
+  anvil,
+  page,
+  folder
+}) => {
+  const home = join(folder, 'home')
+  await mkdir(join(home, 'alpha/nested'), { recursive: true })
+  await mkdir(join(home, 'beta'), { recursive: true })
+  await setHome(anvil, home)
+
+  await openExplorer(page)
+  await dialog(page).getByRole('heading', { name: 'Select a folder' }).click()
+  await page.keyboard.press('ArrowDown')
+  await expect(row(page, 'alpha')).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Enter')
+  await expect(breadcrumbs(page).getByRole('button')).toHaveText(['~', 'alpha'])
+
+  const list = (await dialog(page).getByRole('listbox', { name: 'Folder contents' }).boundingBox())!
+  await page.mouse.click(list.x + list.width / 2, list.y + list.height - 10)
+  await page.keyboard.press('Backspace')
+  await expect(breadcrumbs(page).getByRole('button')).toHaveText(['~'])
+
+  await editPathButton(page).click()
+  await expect(pathInput(page)).toBeFocused()
+  await dialog(page).getByRole('heading', { name: 'Select a folder' }).click()
+  await expect(pathInput(page)).toHaveCount(0)
+  await page.keyboard.press('ArrowDown')
+  await expect(row(page, 'alpha')).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Enter')
+  await expect(breadcrumbs(page).getByRole('button')).toHaveText(['~', 'alpha'])
+
+  await upButton(page).click()
+  await expect(breadcrumbs(page).getByRole('button')).toHaveText(['~'])
+  await page.keyboard.press('ArrowDown')
+  await expect(row(page, 'alpha')).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Enter')
+  await expect(breadcrumbs(page).getByRole('button')).toHaveText(['~', 'alpha'])
+
+  await breadcrumbs(page).getByRole('button', { name: '~', exact: true }).click()
+  await expect(breadcrumbs(page).getByRole('button')).toHaveText(['~'])
+  await page.keyboard.press('ArrowDown')
+  await expect(row(page, 'alpha')).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Enter')
+  await expect(breadcrumbs(page).getByRole('button')).toHaveText(['~', 'alpha'])
+
+  await breadcrumbs(page).getByRole('button', { name: 'alpha', exact: true }).click()
+  await page.keyboard.press('Enter')
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(folderButton(page)).toHaveText('~/alpha')
+
+  await openExplorer(page)
+  await upButton(page).click()
+  await expect(breadcrumbs(page).getByRole('button')).toHaveText(['~'])
+  await page.keyboard.press('Enter')
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(folderButton(page)).toHaveText('~')
+
+  await openExplorer(page)
+  await cancelButton(page).focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(row(page, 'alpha')).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Enter')
+  await expect(breadcrumbs(page).getByRole('button')).toHaveText(['~', 'alpha'])
+})
+
+test('handles trailing slash in HOME for Up navigation and tilde shortening', async ({
+  anvil,
+  page,
+  folder
+}) => {
+  const home = join(folder, 'home')
+  await mkdir(join(home, 'demo'), { recursive: true })
+  await setHome(anvil, `${home}/`)
+
+  await openExplorer(page)
+  await expect(breadcrumbs(page).getByRole('button')).toHaveText(['~'])
+
+  await upButton(page).click()
+  await expect(breadcrumbs(page).getByRole('button').last()).toHaveText(folder.split('/').at(-1)!)
+  await expect(row(page, 'home')).toBeVisible()
+
+  await row(page, 'home').dblclick()
+  await expect(breadcrumbs(page).getByRole('button')).toHaveText(['~'])
+  await selectButton(page).click()
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(folderButton(page)).toHaveText('~')
 })
 
 test('filters items, clears filter and selection on navigation, and toggles hidden items', async ({
