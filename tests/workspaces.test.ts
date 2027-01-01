@@ -277,6 +277,7 @@ test('shows the time since the last message or answer of each session, also afte
   await page.clock.runFor(30_000)
   await expect(ages(page)).toHaveText(['2d'])
   await page.reload()
+  await expect(ages(page)).toHaveCount(1)
   await page.clock.setSystemTime(Date.now())
   await page.clock.runFor(30_000)
   await expect(ages(page)).toHaveText(['now'])

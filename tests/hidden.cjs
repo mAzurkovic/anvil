@@ -1,4 +1,4 @@
-const { app, dialog } = require('electron')
+const { app, dialog, ipcMain } = require('electron')
 const childProcess = require('node:child_process')
 
 if (!app.commandLine.getSwitchValue('user-data-dir')) {
@@ -42,4 +42,12 @@ if (delay) {
       setTimeout(() => contents.isDestroyed() || receiver !== page || send(...args), delay)
     }
   })
+  // The first state must be as late as the updates. If not, an older update replaces it.
+  const handle = ipcMain.handle.bind(ipcMain)
+  ipcMain.handle = (channel, listener) =>
+    handle(channel, channel !== 'state' ? listener : async (...args) => {
+      const reply = await listener(...args)
+      await new Promise((resolve) => setTimeout(resolve, delay))
+      return reply
+    })
 }
