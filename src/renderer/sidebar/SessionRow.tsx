@@ -2,8 +2,8 @@ import { useState, type RefObject } from 'react'
 import { shownAge } from '../time'
 import { CloseSession } from '../ui/buttons'
 import { Icon } from '../ui/Icon'
+import { NameField } from '../ui/NameField'
 import { StateDot } from '../ui/StateDot'
-import { NameField } from './NameField'
 
 export function SessionRow({ session, current, firstClick, onPoint, focusPrompt }: {
   session: Session

@@ -1,9 +1,9 @@
 import { useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { colors } from '../../shared/colors'
 import { Icon } from '../ui/Icon'
+import { isRenaming, NameField } from '../ui/NameField'
 import { StateDot } from '../ui/StateDot'
 import { ColorPicker } from './ColorPicker'
-import { isRenaming, NameField } from './NameField'
 import { SessionRow } from './SessionRow'
 
 export function WorkspaceGroup({ workspace, isFirst, isLast, sessions, front, firstClick, onPoint, focusPrompt }: {

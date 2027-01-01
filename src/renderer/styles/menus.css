@@ -102,6 +102,17 @@ option::checkmark {
   border-radius: 12px;
 }
 
+.tab-menu {
+  position-area: none;
+  inset: auto;
+  padding: 6px;
+  border-radius: 12px;
+}
+
+.tab-menu > button {
+  color: var(--text);
+}
+
 .workspace-menu > button {
   display: flex;
   align-items: center;
