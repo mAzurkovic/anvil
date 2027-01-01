@@ -1,7 +1,7 @@
 import { app, dialog, nativeTheme } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { colors } from '../shared/colors'
 import { perAgent } from '../shared/providers'
 import { inboxState } from '../shared/states'
@@ -100,7 +100,7 @@ export function nameOf({ name, folder }: SavedWorkspace) {
 }
 
 function shortFolder(folder: string | null) {
-  const home = homedir()
+  const home = resolve(homedir())
   return folder && `${folder}/`.startsWith(`${home}/`) ? `~${folder.slice(home.length)}` : folder
 }
 

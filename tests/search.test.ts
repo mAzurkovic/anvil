@@ -2,9 +2,9 @@ import type { ElectronApplication, Page } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
-  chooseInFolderWindow,
   expect,
   FakeClaude,
+  selectFolder,
   sendPrompt,
   startConversation,
   test
@@ -45,9 +45,7 @@ async function startIn(
   await mkdir(folder)
   await page.getByRole('button', { name: 'New workspace', exact: true }).click()
   await expect(tabs(page)).toHaveText(['New session'])
-  await chooseInFolderWindow(anvil, [folder])
-  await page.locator('button.folder').filter({ visible: true }).click()
-  await expect(page.getByRole('button', { name: folder })).toBeVisible()
+  await selectFolder(anvil, page, folder)
   const claude = new FakeClaude(`conversation-${claudes.length + 1}`)
   claudes.push(claude)
   await sendPrompt(page, claude, text)

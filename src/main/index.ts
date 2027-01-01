@@ -64,7 +64,7 @@ app.whenReady().then(() => {
   const window = openWindow()
   sendEventsTo(window)
   handleQuit(window)
-  handleRequests(window)
+  handleRequests()
 
   updateAlerts(stateEvent())
   loadAllModels()

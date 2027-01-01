@@ -1,0 +1,228 @@
+.folder-explorer {
+  display: flex;
+  flex-direction: column;
+  height: 480px;
+  min-height: 0;
+}
+
+.folder-explorer-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 10px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.folder-explorer h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.folder-explorer-bar .close:hover,
+.folder-up:enabled:hover,
+.folder-edit-path:enabled:hover,
+.folder-breadcrumbs button:hover {
+  background: var(--hover);
+}
+
+.folder-path-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.folder-up,
+.folder-edit-path {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 6px;
+}
+
+.folder-up:disabled,
+.folder-edit-path:disabled {
+  color: var(--disabled-text);
+}
+
+.folder-edit-path {
+  color: var(--weak);
+}
+
+.folder-edit-path:enabled:hover {
+  color: var(--text);
+}
+
+.folder-breadcrumbs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 0 4px;
+  overflow-x: auto;
+  white-space: nowrap;
+  cursor: text;
+}
+
+.folder-breadcrumbs button {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 13px;
+}
+
+.folder-separator {
+  flex: none;
+  color: var(--weak);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  user-select: none;
+}
+
+.folder-path-input {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--strong-line);
+  border-radius: 6px;
+  background: var(--box);
+  font-size: 13px;
+  outline: 0;
+}
+
+.folder-path-input:focus {
+  border-color: var(--link);
+}
+
+.folder-path-error {
+  flex: none;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--red-line);
+  background: var(--red-back);
+  color: var(--red);
+  font-size: 12px;
+}
+
+.folder-filter-bar {
+  flex: none;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.folder-filter {
+  width: 100%;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--box-line);
+  border-radius: 8px;
+  background: var(--box);
+  outline: 0;
+}
+
+.folder-filter:focus {
+  border-color: var(--strong-line);
+}
+
+.folder-list {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 8px;
+  overflow-y: auto;
+  scroll-padding: 6px;
+}
+
+.folder-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  user-select: none;
+}
+
+.folder-row svg {
+  flex: none;
+}
+
+.folder-row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-row.is-folder {
+  cursor: pointer;
+}
+
+.folder-row.is-folder:hover {
+  background: var(--hover);
+}
+
+.folder-row.is-folder[aria-selected='true'] {
+  background: var(--row);
+}
+
+.folder-row.is-file {
+  color: var(--disabled-text);
+  cursor: default;
+}
+
+.folder-empty {
+  margin: 0;
+  padding: 20px 12px;
+  color: var(--weak);
+  text-align: center;
+}
+
+.folder-load-error {
+  margin: 8px 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--red-line);
+  border-radius: 8px;
+  background: var(--red-back);
+  color: var(--red);
+  font-size: 13px;
+}
+
+.folder-explorer-footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.folder-hidden {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.folder-hidden input {
+  margin: 0;
+  accent-color: var(--main);
+  cursor: pointer;
+}
+
+.folder-explorer-footer .approval-buttons {
+  margin-top: 0;
+}

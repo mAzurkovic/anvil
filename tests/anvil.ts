@@ -423,16 +423,20 @@ export async function confirmClose(page: Page) {
   await expect(closeQuestion(page)).toHaveCount(0)
 }
 
-export async function chooseInFolderWindow(anvil: ElectronApplication, filePaths: string[]) {
-  await anvil.evaluate(({ dialog }, filePaths) => {
-    dialog.showOpenDialog = async () => ({ canceled: !filePaths.length, filePaths })
-  }, filePaths)
-}
-
 export async function selectFolder(anvil: ElectronApplication, page: Page, folder: string) {
-  await chooseInFolderWindow(anvil, [folder])
-  await page.getByRole('button', { name: 'Select a folder' }).click()
-  await expect(page.getByRole('button', { name: folder })).toBeVisible()
+  await page.locator('button.folder').filter({ visible: true }).click()
+  const explorer = page.getByRole('dialog', { name: 'Select a folder' })
+  await expect(explorer).toBeVisible()
+  await explorer.getByRole('button', { name: 'Edit path' }).click()
+  const input = explorer.getByRole('textbox', { name: 'Folder path' })
+  await input.fill(folder)
+  await input.press('Enter')
+  await expect(input).toHaveCount(0)
+  await explorer.getByRole('button', { name: 'Select', exact: true }).click()
+  await expect(explorer).toHaveCount(0)
+  const home = await anvil.evaluate(() => process.env.HOME ?? '')
+  const shown = home && `${folder}/`.startsWith(`${home}/`) ? `~${folder.slice(home.length)}` : folder
+  await expect(page.getByRole('button', { name: shown })).toBeVisible()
 }
 
 export async function sendPrompt(
@@ -482,9 +486,7 @@ export async function startIn(
   await expect(page.locator('.tab-title')).toHaveText(['New session'])
   const claude = new FakeClaude(`conversation-${claudes.length + 1}`)
   claudes.push(claude)
-  await chooseInFolderWindow(anvil, [folder])
-  await page.locator('button.folder').filter({ visible: true }).click()
-  await expect(page.getByRole('button', { name: folder })).toBeVisible()
+  await selectFolder(anvil, page, folder)
   await sendPrompt(page, claude, text)
   claude.begin()
   return claude
