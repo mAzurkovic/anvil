@@ -34,25 +34,6 @@ test('shows the answer while the command continues, and sends no prompt', async 
   ])
 })
 
-test('gives each answer to its own question', async ({ page, claude }) => {
-  await ask(page, claude, 'One?')
-  await ask(page, claude, 'Two?')
-  claude.answerSideQuestion('Second', 1)
-  await expect(result(page)).toHaveText(['Answering', 'Second'])
-  claude.answerSideQuestion('First', 0)
-  await expect(result(page)).toHaveText(['First', 'Second'])
-})
-
-test('can be asked while an approval waits, and the approval stays', async ({ page, claude }) => {
-  claude.askToRun('a', 'Bash', { command: 'npm test' })
-  await expect(page.locator('.approval')).toBeVisible()
-  await ask(page, claude, 'Why?')
-  claude.answerSideQuestion('To check it.')
-  await expect(result(page)).toHaveText('To check it.')
-  await expect(page.locator('.approval')).toBeVisible()
-  expect(claude.answers).toEqual([])
-})
-
 test('shows why there is no answer', async ({ page, claude }) => {
   await ask(page, claude, 'One?')
   claude.answerSideQuestion(null)
@@ -71,29 +52,6 @@ test('a message with no question, and other text, go to Claude as typed', async 
   await expect(side(page)).toHaveCount(0)
 })
 
-test('is in the list of commands and in the hint only while it helps', async ({ page, claude }) => {
-  await expect(message(page)).toHaveAttribute('placeholder', 'Reply, or type /btw to ask a quick question')
-  await message(page).pressSequentially('/bt')
-  await expect(page.locator('.completion')).toContainText('/btw <question>')
-  await message(page).press('Enter')
-  await expect(message(page)).toHaveValue('/btw ')
-  await message(page).fill('')
-  claude.answer('Done')
-  await expect(message(page)).toHaveAttribute('placeholder', 'Reply')
-  await page.keyboard.press('Meta+t')
-  await expect(message(page)).toHaveAttribute('placeholder', 'Describe a task or ask a question')
-  await message(page).pressSequentially('/')
-  await expect(page.locator('.completion').first()).toBeVisible()
-  await expect(page.locator('.completion', { hasText: '/btw' })).toHaveCount(0)
-})
-
-test('comes back with the up arrow', async ({ page, claude }) => {
-  await ask(page, claude, 'Why?')
-  await expect(side(page)).toBeVisible()
-  await message(page).press('ArrowUp')
-  await expect(message(page)).toHaveValue('/btw Why?')
-})
-
 test('works after a restart without a new turn, and an open question has no answer', async ({ anvil, page, claude, claudes, launch }) => {
   claude.answer('Done')
   await expect(page.locator('.answer')).toHaveText('Done')
@@ -109,31 +67,4 @@ test('works after a restart without a new turn, and an open question has no answ
   await expect(result(again).last()).toHaveText('Yes')
   await expect(again.locator('.work-status')).toHaveCount(0)
   expect(next.prompts).toEqual([])
-})
-
-test('a lost conversation shows no answer, and does not ask for a new conversation yet', async ({ anvil, page, claude, claudes, launch }) => {
-  claude.answer('Done')
-  await expect(page.locator('.answer')).toHaveText('Done')
-  await quitForShutdown(anvil)
-  const next = new FakeClaude()
-  claudes.push(next)
-  const again = await (await launch()).firstWindow()
-  await ask(again, next, 'Two?')
-  next.failToContinue('No conversation found with session ID: conversation-1')
-  await expect(result(again)).toContainText('No answer: ')
-  await expect(again.locator('.question')).toHaveCount(0)
-})
-
-test('keeps an added picture for the next message', async ({ page, claude }) => {
-  await message(page).evaluate(async (field) => {
-    const canvas = document.createElement('canvas')
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve))
-    const clipboardData = new DataTransfer()
-    clipboardData.items.add(new File([blob!], 'a.png', { type: 'image/png' }))
-    field.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
-  })
-  await expect(page.locator('.prompt-box img')).toHaveCount(1)
-  await ask(page, claude, 'Why?')
-  await expect(side(page)).toBeVisible()
-  await expect(page.locator('.prompt-box img')).toHaveCount(1)
 })

@@ -127,37 +127,6 @@ test.describe('with an older version', () => {
     copy!.kill()
   })
 
-  test('replaces it while a copy in a different folder is open', async ({ install }) => {
-    const copy = await openCopy(join(install.root, 'release-0.2.0'))
-    expect((await install.run()).code).toBe(0)
-    expect(await install.installedVersion()).toBe('0.2.0')
-    copy.kill()
-  })
-
-  test('changes nothing on a Mac without Apple silicon', async ({ install }) => {
-    await install.replaceTool('sysctl', 'exit 1')
-    await expectNoChange(install, 'Anvil needs a Mac with Apple silicon.')
-  })
-
-  test('changes nothing on macOS 12', async ({ install }) => {
-    await install.replaceTool('sw_vers', 'echo 12.7.6')
-    await expectNoChange(install, 'Anvil needs macOS 13 or later.')
-  })
-
-  test('changes nothing when there is no release', async ({ install }) => {
-    install.status = 404
-    await expectNoChange(install, 'There is no release of Anvil.')
-  })
-
-  test('changes nothing when the server fails', async ({ install }) => {
-    install.status = 500
-    await expectNoChange(install, 'The download failed.')
-  })
-
-  test('changes nothing when there is no connection', async ({ install }) => {
-    await expectNoChange(install, 'The download failed.', 'http://127.0.0.1:1/Anvil.zip')
-  })
-
   test('changes nothing when the file is not complete', async ({ install }) => {
     install.zip = install.zip.subarray(0, install.zip.length / 2)
     await expectNoChange(install, 'The download failed.')

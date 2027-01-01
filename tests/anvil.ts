@@ -198,10 +198,6 @@ export class FakeClaude {
     this.endTurn({ subtype: 'success', is_error: true, result })
   }
 
-  failDuringExecution(errors: string[]) {
-    this.endTurn({ subtype: 'error_during_execution', is_error: true, errors })
-  }
-
   failToContinue(error: string) {
     this.send({ type: 'result', subtype: 'error_during_execution', is_error: true, errors: [error] })
     this.exit(1)
@@ -377,11 +373,6 @@ export const closeQuestion = (page: Page) => page.locator('.close-question')
 export async function confirmClose(page: Page) {
   await closeQuestion(page).getByRole('button', { name: 'Stop and close' }).click()
   await expect(closeQuestion(page)).toHaveCount(0)
-}
-
-export async function endTurns(page: Page, claudes: FakeClaude[]) {
-  for (const claude of claudes) claude.end()
-  await expect(page.getByRole('img', { name: 'Working' })).toHaveCount(0)
 }
 
 export async function chooseInFolderWindow(anvil: ElectronApplication, filePaths: string[]) {

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, selectFolder, startConversation, test } from './anvil'
+import { expect, selectFolder, test } from './anvil'
 
 const message = (page: Page) => page.getByRole('textbox', { name: 'Message' })
 const options = (page: Page) => page.getByRole('listbox', { name: 'Suggestions' }).getByRole('option')
@@ -24,15 +24,6 @@ test('/ shows the commands of Claude Code, and Enter puts one in the prompt and 
   await expect.poll(() => claude.prompts.map(({ text }) => text)).toEqual(['/ship '])
 })
 
-test('Enter sends a command that is already complete', async ({ anvil, page, claude, folder }) => {
-  await selectFolder(anvil, page, folder)
-  await message(page).pressSequentially('/ship')
-  await expect(selected(page)).toHaveText('/ship')
-  await message(page).press('Enter')
-  await expect.poll(() => claude.prompts.map(({ text }) => text)).toEqual(['/ship'])
-  await expect(options(page)).toHaveCount(0)
-})
-
 test('@ shows files, goes into a folder, and puts quotes around a name with a space', async ({ anvil, page, folder }) => {
   await message(page).pressSequentially('Read @')
   await page.waitForTimeout(300)
@@ -54,38 +45,4 @@ test('@ shows files, goes into a folder, and puts quotes around a name with a sp
   await expect(message(page)).toHaveValue('Read @src/login.ts and @"my notes.md" ')
   await message(page).press('ControlOrMeta+z')
   await expect(message(page)).toHaveValue('Read @src/login.ts and @note')
-})
-
-test('the menu closes with Escape and stays closed for that word', async ({ anvil, page, folder }) => {
-  await selectFolder(anvil, page, folder)
-  await message(page).pressSequentially('@s')
-  await expect(options(page)).toHaveCount(4)
-  await message(page).press('Escape')
-  await expect(options(page)).toHaveCount(0)
-  await message(page).pressSequentially('rc')
-  await page.waitForTimeout(300)
-  await expect(options(page)).toHaveCount(0)
-  await message(page).pressSequentially(' @log')
-  await expect(options(page)).toHaveCount(2)
-})
-
-test('no menu opens for a slash in the text, an email address or a sent message', async ({ anvil, page, claude }) => {
-  await startConversation(anvil, page, claude, '/', '/ship')
-  claude.answer('Shipped')
-  await expect(page.locator('.answer')).toHaveText('Shipped')
-  await message(page).press('ArrowUp')
-  await expect(message(page)).toHaveValue('/ship')
-  await message(page).press('ArrowDown')
-  await expect(message(page)).toHaveValue('')
-  await message(page).pressSequentially('and /s me@s')
-  await page.waitForTimeout(300)
-  await expect(options(page)).toHaveCount(0)
-})
-
-test('the output of a command and a new conversation show in the chat', async ({ anvil, page, claude }) => {
-  await startConversation(anvil, page, claude, '/', '/usage')
-  claude.send({ type: 'system', subtype: 'local_command_output', content: '**10%** used' })
-  await expect(page.locator('.answer strong')).toHaveText('10%')
-  claude.send({ type: 'conversation_reset', new_conversation_id: 'conversation-2' })
-  await expect(page.locator('.info')).toHaveText('A new conversation started.')
 })

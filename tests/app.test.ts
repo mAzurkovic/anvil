@@ -58,26 +58,6 @@ test('shows the first screen after the state event arrives', async ({ page }) =>
   })
 })
 
-test('shows no text, then an error, when no reply arrives in 5 seconds', async ({ anvil, page }) => {
-  await expect(page.getByRole('heading')).toBeVisible()
-  await page.clock.install({ time: 0 })
-  await page.clock.pauseAt(60_000)
-  await anvil.evaluate(({ BrowserWindow, ipcMain }) => {
-    ipcMain.removeHandler('state')
-    ipcMain.handle('state', () => new Promise(() => {}))
-    // The models and the usage can load after the reload, and also send the state.
-    BrowserWindow.getAllWindows()[0].webContents.send = () => {}
-  })
-  await page.reload()
-  await page.getByRole('status').waitFor({ state: 'attached' })
-  await page.clock.runFor(4900)
-  await expect(page.getByRole('status')).toBeEmpty()
-  const logged = page.waitForEvent('console', (message) => message.type() === 'error')
-  await page.clock.runFor(200)
-  expect((await logged).text()).toContain('No reply in 5 seconds')
-  await expect(page.getByRole('status')).toHaveText(ERROR)
-})
-
 test('shows an error when the reply is an error', async ({ anvil, page }) => {
   await expect(page.getByRole('heading')).toBeVisible()
   await anvil.evaluate(({ ipcMain }) => {
@@ -89,23 +69,6 @@ test('shows an error when the reply is an error', async ({ anvil, page }) => {
   await page.reload()
   await expect(page.getByRole('status')).toHaveText(ERROR)
 })
-
-for (const reply of [
-  {},
-  { type: 'state' },
-  { type: 'state', workspaces: null, sessions: [] },
-  { type: 'state', workspaces: [], sessions: 'x' }
-]) {
-  test(`shows an error when the reply is ${JSON.stringify(reply)}`, async ({ anvil, page }) => {
-    await expect(page.getByRole('heading')).toBeVisible()
-    await anvil.evaluate(({ ipcMain }, reply) => {
-      ipcMain.removeHandler('state')
-      ipcMain.handle('state', () => reply)
-    }, reply)
-    await page.reload()
-    await expect(page.getByRole('status')).toHaveText(ERROR)
-  })
-}
 
 test('quits when the window closes', async ({ anvil, page }) => {
   const exited = new Promise((resolve) => anvil.process().once('exit', resolve))

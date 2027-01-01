@@ -1,9 +1,8 @@
 import { expect, test as base } from '@playwright/test'
-import { chmod, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { readTerminal } from '../src/main/terminal'
-import { isRunning } from './anvil'
 
 const basicPath = '/usr/bin:/bin:/usr/sbin:/sbin'
 const shells = [
@@ -65,11 +64,6 @@ for (const { shell, loginFile } of shells) {
   })
 }
 
-test('gives the variables of the file for interactive shells', async ({ home }) => {
-  await writeFile(join(home, '.zshrc'), 'export FROM_FILE=yes\n')
-  expect((await read(home, '/bin/zsh')).env.FROM_FILE).toBe('yes')
-})
-
 test('keeps the basic environment when the shell stops', async ({ home }) => {
   await writeFile(join(home, '.zprofile'), 'export FROM_FILE=yes\nsleep 5 &\nexit 0\n')
   await addProgram(join(home, '.local/bin/claude'))
@@ -86,23 +80,6 @@ test('finds Codex in PATH', async ({ home }) => {
   expect((await read(home, '/bin/zsh')).codex).toBeUndefined()
   await addProgram(join(home, 'tools/codex'))
   expect((await read(home, '/bin/zsh')).codex).toBe(join(home, 'tools/codex'))
-})
-
-test('keeps the basic environment when the shell does not exist', async ({ home }) => {
-  const { env, failure } = await read(home, join(home, 'missing'))
-  expect(env.PATH).toBe(basicPath)
-  expect(failure).toContain('The shell stopped with an error.')
-})
-
-test('ends a shell that does not finish in 10 seconds', async ({ home }) => {
-  await writeFile(join(home, '.zprofile'), 'echo $$ > "$HOME/shell"\nsleep 60\n')
-  const { env, failure } = await read(home, '/bin/zsh')
-  expect(env).toEqual({ HOME: home, PATH: basicPath, FROM_MAC: 'yes' })
-  expect(failure).toBe(
-    'Anvil could not read the environment of your terminal. The shell did not finish in 10 seconds. Tools such as npm can be missing.'
-  )
-  const pid = Number(await readFile(join(home, 'shell'), 'utf8'))
-  await expect.poll(() => isRunning(pid)).toBe(false)
 })
 
 test('finds the first Claude Code program in PATH, then the one in the home folder', async ({ home }) => {

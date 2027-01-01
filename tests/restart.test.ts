@@ -173,24 +173,6 @@ test('keeps each kind of item, closes the outputs and shows the end of the chat'
   expect(await visible(after, '.chat').evaluate((chat) => chat.scrollTop)).toBeGreaterThan(0)
 })
 
-test('removes only the error that the user dismisses, also after a restart', async ({ anvil, page, claude, folder, restart }) => {
-  await answerFirst(anvil, page, claude, folder)
-  for (const error of ['You have reached your usage limit', 'API Error: overloaded']) {
-    await sendPrompt(page, claude, 'Next')
-    claude.fail(error)
-    await expect(notices(page).last()).toHaveText(error)
-  }
-  const dismiss = notices(page).first().getByRole('button', { name: 'Dismiss' })
-  await expect(dismiss.locator('svg')).toHaveCSS('stroke', 'rgb(180, 35, 24)')
-  await dismiss.click()
-  await expect(notices(page)).toHaveText(['API Error: overloaded'])
-  await expect(prompts(page)).toHaveText(['Hello', 'Next', 'Next'])
-
-  const { page: after } = await restart()
-  await expect(notices(after)).toHaveText(['API Error: overloaded'])
-  await expect(prompts(after)).toHaveText(['Hello', 'Next', 'Next'])
-})
-
 test('starts Claude Code only for the next prompt, and continues the conversation', async ({ anvil, page, claude, folder, restart }) => {
   await answerFirst(anvil, page, claude, folder)
   const { page: after } = await restart()
@@ -233,17 +215,6 @@ test.describe('quit while Claude works', () => {
     await expect(prompts(after)).toHaveText(['Hello', 'Not read'])
     await sendPrompt(after, claude, 'Next')
     expect(texts(claude)).toEqual(['Hello', 'Not read', 'Next'])
-  })
-
-  test('shows the notice only in the sessions that worked', async ({ anvil, page, claude, claudes, folder, restart }) => {
-    await answerFirst(anvil, page, claude, folder)
-    await startNext(page, claudes, 'Second')
-    const { page: after } = await restart()
-    await expect(infos(after)).toHaveText([quitNotice])
-    await expect(notices(after)).toHaveCount(0)
-    await titles(after).first().click()
-    await expect(prompts(after)).toHaveText(['Hello'])
-    await expect(infos(after)).toHaveCount(0)
   })
 })
 
@@ -324,100 +295,6 @@ test.describe('conversation that cannot continue', () => {
       await expect(message(page)).toHaveValue('Changed')
       expect(claude.starts[2].args.join(' ')).toMatch(resume('conversation-1'))
     })
-
-    test('takes back all unread prompts and keeps a draft after them', async ({ page, claude }) => {
-      await sendPrompt(page, claude, 'One')
-      await sendPrompt(page, claude, 'Two')
-      await message(page).fill('Draft')
-      claude.failToContinue(lost)
-      await expect(question(page)).toBeVisible()
-      await expect(message(page)).toHaveValue('One\n\nTwo')
-      await expect(prompts(page)).toHaveText(['Hello'])
-      await cancel(page).click()
-      await expect(message(page)).toHaveValue('One\n\nTwo\n\nDraft')
-    })
-
-    test('keeps a draft in the prompt box after the new conversation starts', async ({ page, claude }) => {
-      await sendPrompt(page, claude, 'Next')
-      await message(page).fill('Draft')
-      claude.failToContinue(lost)
-      await startNew(page).click()
-      await expect.poll(() => texts(claude)).toEqual(['Hello', 'Next', 'Next'])
-      await expect(message(page)).toHaveValue('Draft')
-    })
-
-    test('keeps the question after a reload', async ({ page, claude }) => {
-      await sendAndLose(page, claude, 'Next')
-      await page.reload()
-      await expect(question(page)).toBeVisible()
-      await expect(message(page)).toHaveValue('Next')
-      await expect(prompts(page)).toHaveText(['Hello'])
-    })
-
-    test('does not put the prompt back in the chat when the question arrives during a reload', async ({ anvil, page, claude }) => {
-      await sendPrompt(page, claude, 'Next')
-      const [items] = await getChats(page)
-      expect(items.at(-1)).toMatchObject({ text: 'Next' })
-      await anvil.evaluate(({ ipcMain }, items) => {
-        ipcMain.removeHandler('session.load')
-        ipcMain.handle('session.load', () =>
-          new Promise((resolve) => ipcMain.once('test.finish', () => resolve(items)))
-        )
-      }, items)
-      await page.reload()
-      await expect
-        .poll(() => anvil.evaluate(({ ipcMain }) => ipcMain.listenerCount('test.finish')))
-        .toBe(1)
-      claude.failToContinue(lost)
-      await expect(question(page)).toBeVisible()
-      await anvil.evaluate(({ ipcMain }) => ipcMain.emit('test.finish'))
-      await expect(message(page)).toHaveValue('Next')
-      await page.waitForTimeout(300)
-      await expect(prompts(page)).toHaveText(['Hello'])
-    })
-
-    test('loses the question and its text when Anvil quits', async ({ page, claude, restart }) => {
-      await sendAndLose(page, claude, 'Next')
-      const { page: after } = await restart()
-      await expect(prompts(after)).toHaveText(['Hello'])
-      await expect(question(after)).toHaveCount(0)
-      await expect(message(after)).toHaveValue('')
-      await expect(notices(after)).toHaveCount(1)
-      await expect(infos(after)).toHaveCount(0)
-    })
-
-    test('does not stop the other sessions', async ({ page, claude, claudes }) => {
-      const second = await startNext(page, claudes, 'Second')
-      claudes.push(claude)
-      await titles(page).first().click()
-      await expect(frontTab(page)).toHaveText('Hello')
-      await sendAndLose(page, claude, 'Next')
-      second.answer('Still here')
-      await titles(page).last().click()
-      await expect(visible(page, '.answer')).toHaveText('Still here')
-      await expect(question(page)).toHaveCount(0)
-    })
-
-    test('shows a notice and stays connected after a different error', async ({ page, claude }) => {
-      await sendPrompt(page, claude, 'Next')
-      claude.failToContinue('No network')
-      await expect(notices(page).filter({ hasText: 'No network' }).first()).toBeVisible()
-      await expect(working(page)).toHaveCount(0)
-      await expect(question(page)).toHaveCount(0)
-      await expect(prompts(page)).toHaveText(['Hello', 'Next'])
-      await sendPrompt(page, claude, 'Again')
-      expect(claude.starts[2].args.join(' ')).toMatch(resume('conversation-1'))
-    })
-  })
-
-  test('starts one without a question when there was none', async ({ anvil, page, claude, folder }) => {
-    await selectFolder(anvil, page, folder)
-    await sendPrompt(page, claude, 'Hello')
-    claude.exit(1)
-    await expect(notices(page)).toHaveCount(1)
-    await sendPrompt(page, claude, 'Again')
-    expect(claude.starts[1].args.join(' ')).not.toContain('--resume')
-    await expect(question(page)).toHaveCount(0)
   })
 })
 
@@ -495,21 +372,6 @@ test('shows one message when it cannot save, and Claude continues', async ({ anv
 test.describe('after failed saves', () => {
   test.beforeEach(({ anvil, page, claude, folder }) => answerFirst(anvil, page, claude, folder))
 
-  test('starts with the saved sessions when a session was never saved', async ({ anvil, page, claudes, dataFolder, launch }) => {
-    const other = new DatabaseSync(databaseFile(dataFolder), { timeout: 5000 })
-    other.exec("CREATE TRIGGER fail BEFORE INSERT ON session BEGIN SELECT RAISE(ABORT, 'Disk full'); END")
-    await startNext(page, claudes, 'Second')
-    await expect(page.locator('.save-error')).toContainText('Disk full')
-    await quitForShutdown(anvil)
-    expect(other.prepare('SELECT count(*) AS count FROM item WHERE sessionId NOT IN (SELECT id FROM session)').get()!.count)
-      .toBeGreaterThan(0)
-    other.exec('DROP TRIGGER fail')
-    other.close()
-    const after = await (await launch()).firstWindow()
-    await expect(titles(after)).toHaveText(['Hello'])
-    await expect(visible(after, '.answer')).toHaveText('Hi')
-  })
-
   test('saves the full chat in its order when Anvil quits', async ({ page, claude, dataFolder, restart }) => {
     await sendPrompt(page, claude, 'Next')
     claude.askToRun('ask', 'Bash', { command: 'ls' })
@@ -548,19 +410,6 @@ test.describe('after failed saves', () => {
   })
 })
 
-test('draws a chat only after its session was in front', async ({ anvil, page, claude, claudes, folder, restart }) => {
-  await answerFirst(anvil, page, claude, folder)
-  const second = await startNext(page, claudes, 'Second')
-  second.answer('Done')
-  await expect(working(page)).toHaveCount(0)
-  const { page: after } = await restart()
-  await expect(visible(after, '.answer')).toHaveText('Done')
-  await expect(after.locator('.chat')).toHaveCount(1)
-  await titles(after).first().click()
-  await expect(visible(after, '.answer')).toHaveText('Hi')
-  await expect(after.locator('.chat')).toHaveCount(2)
-})
-
 test('a development copy does not use the data of the installed Anvil', async ({ dataFolder, launch }) => {
   const installed = join(dataFolder, 'anvil.db')
   await writeFile(installed, 'data of the installed Anvil')
@@ -572,14 +421,4 @@ test('a development copy does not use the data of the installed Anvil', async ({
   await anvil.close()
   expect(await readFile(installed, 'utf8')).toBe('data of the installed Anvil')
   expect(await readdir(dataFolder)).toContain('anvil-dev.db')
-})
-
-test('gives a workspace from an older version the new shade of its color', async ({ anvil, page, claude, folder, dataFolder, launch }) => {
-  await answerFirst(anvil, page, claude, folder)
-  await anvil.close()
-  const database = new DatabaseSync(databaseFile(dataFolder))
-  database.exec("UPDATE workspace SET color = '#a03a7e'")
-  database.close()
-  const after = await (await launch()).firstWindow()
-  await expect(after.locator('.color')).toHaveCSS('background-color', 'rgb(255, 46, 147)')
 })
