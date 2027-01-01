@@ -2,7 +2,7 @@ import { _electron } from '@playwright/test'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test } from '../anvil'
+import { expect, selectFolder, test } from '../anvil'
 
 async function startConversation(
   dataFolder: string,
@@ -14,11 +14,8 @@ async function startConversation(
     args: ['-r', join(__dirname, '../hidden.cjs'), '.', `--user-data-dir=${dataFolder}`],
     env: { ...(process.env as Record<string, string>), ANVIL_CODEX_PATH: 'not-installed', ...env }
   })
-  await anvil.evaluate(({ dialog }, folder) => {
-    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
-  }, folder)
   const page = await anvil.firstWindow()
-  await page.getByRole('button', { name: 'Select a folder' }).click()
+  await selectFolder(anvil, page, folder)
   await page.getByLabel('Message').fill(prompt)
   await page.getByRole('button', { name: 'Send' }).click()
   return { anvil, page }

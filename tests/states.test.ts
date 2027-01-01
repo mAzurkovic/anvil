@@ -1,10 +1,10 @@
 import type { ElectronApplication, Page } from '@playwright/test'
 import { basename } from 'node:path'
 import {
-  chooseInFolderWindow,
   expect,
   FakeClaude,
   quitForShutdown,
+  selectFolder,
   sendPrompt,
   startConversation,
   startNext,
@@ -117,9 +117,7 @@ test('a workspace shows its most important state, also when it is collapsed', as
   expect(dot.x).toBeLessThan((await page.locator('.options').boundingBox())!.x)
 
   await page.locator('.sidebar .add').click()
-  await chooseInFolderWindow(anvil, [folder])
-  await page.locator('button.folder').filter({ visible: true }).click()
-  await expect(page.getByRole('button', { name: folder })).toBeVisible()
+  await selectFolder(anvil, page, folder)
   await expectWorkspaces(page, ['Needs your answer', null])
   const third = new FakeClaude('conversation-3')
   claudes.push(third)

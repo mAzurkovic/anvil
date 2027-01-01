@@ -1,5 +1,6 @@
 import {
   startTransition,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -8,6 +9,7 @@ import {
 } from 'react'
 import { PanelSize } from './chat/FilePanel'
 import { CloseQuestion } from './dialogs/CloseQuestion'
+import { FolderExplorer } from './dialogs/FolderExplorer'
 import { Search } from './dialogs/Search'
 import { Settings } from './dialogs/Settings'
 import { SessionView } from './SessionView'
@@ -69,6 +71,8 @@ export function App() {
     setDialog(null)
   }
 
+  const openFolder = useCallback(() => setDialog('folder'), [])
+
   function answerCloseQuestion(confirmed: boolean) {
     dialogClosed.current = true
     window.anvil.answerCloseQuestion(state!.closeQuestion!.id, confirmed)
@@ -85,7 +89,11 @@ export function App() {
   }, [state?.front])
 
   useEffect(() => {
-    if (!dialog) focusPrompt()
+    if (state?.closeQuestion && dialog === 'folder') setDialog(null)
+  }, [state?.closeQuestion, dialog])
+
+  useEffect(() => {
+    if (!dialog && !state?.closeQuestion) focusPrompt()
   }, [dialog])
   useShortcuts(state, tabs, setDialog, focusPrompt)
 
@@ -145,6 +153,7 @@ export function App() {
                 front={session.id === state.front}
                 shown={session.id === pointedId || lastShown.current.includes(session.id)}
                 frontPrompt={frontPrompt}
+                onSelectFolder={openFolder}
               />
             ))}
           </PanelSize>
@@ -152,6 +161,9 @@ export function App() {
       </div>
       {dialog === 'search' && <Search state={state} onClose={closeDialog} />}
       {dialog === 'settings' && <Settings state={state} onClose={closeDialog} />}
+      {dialog === 'folder' && !state.closeQuestion && (
+        <FolderExplorer sessionId={state.front} onClose={closeDialog} />
+      )}
       {closeQuestion}
     </main>
   )

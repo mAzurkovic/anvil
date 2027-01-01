@@ -1,6 +1,6 @@
 import { useLayoutEffect, type Dispatch, type SetStateAction } from 'react'
 
-export type Dialog = 'search' | 'settings' | null
+export type Dialog = 'search' | 'settings' | 'folder' | null
 
 export function useShortcuts(
   state: StateEvent | undefined,

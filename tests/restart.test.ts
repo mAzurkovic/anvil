@@ -6,7 +6,6 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import {
-  chooseInFolderWindow,
   confirmClose,
   expect,
   FakeClaude,
@@ -414,10 +413,8 @@ test('a development copy does not use the data of the installed Anvil', async ({
   const installed = join(dataFolder, 'anvil.db')
   await writeFile(installed, 'data of the installed Anvil')
   const anvil = await launch()
-  await chooseInFolderWindow(anvil, [dataFolder])
   const page = await anvil.firstWindow()
-  await page.getByRole('button', { name: 'Select a folder' }).click()
-  await expect(page.getByRole('button', { name: dataFolder })).toBeVisible()
+  await selectFolder(anvil, page, dataFolder)
   await anvil.close()
   expect(await readFile(installed, 'utf8')).toBe('data of the installed Anvil')
   expect(await readdir(dataFolder)).toContain('anvil-dev.db')

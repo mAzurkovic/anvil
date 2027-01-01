@@ -1,7 +1,7 @@
 import type { ElectronApplication, Page } from '@playwright/test'
-import { homedir } from 'node:os'
+import { mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { chooseInFolderWindow, expect, expectOptions, isRunning, sendPrompt, startConversation, test } from './anvil'
+import { expect, expectOptions, isRunning, selectFolder, sendPrompt, startConversation, test } from './anvil'
 
 const working = (page: Page) => page.getByRole('status')
 const answer = (page: Page) => page.locator('.answer').last()
@@ -24,16 +24,23 @@ async function recordOpenedLinks(anvil: ElectronApplication) {
 }
 
 test.describe('folder', () => {
-  test('can be selected and changed, and stays when the user cancels', async ({ anvil, page }) => {
+  test('can be selected and changed, and stays when the user cancels', async ({ anvil, page, folder }) => {
+    const fakeHome = join(folder, 'home')
+    const inHome = join(fakeHome, 'code/api')
+    const sibling = `${fakeHome}-other/web`
+    await mkdir(inHome, { recursive: true })
+    await mkdir(sibling, { recursive: true })
+    await anvil.evaluate((_, dir) => {
+      process.env.HOME = dir
+    }, fakeHome)
     await expect(page.getByRole('button', { name: 'Select a folder' })).toHaveCSS('font-family', /^"IBM Plex Sans"/)
-    await chooseInFolderWindow(anvil, [join(homedir(), 'code/api')])
-    await page.getByRole('button', { name: 'Select a folder' }).click()
-    await chooseInFolderWindow(anvil, [`${homedir()}-other/web`])
-    await page.getByRole('button', { name: '~/code/api' }).click()
-    await expect(page.getByRole('button', { name: `${homedir()}-other/web` })).toBeVisible()
-    await chooseInFolderWindow(anvil, [])
-    await page.getByRole('button', { name: `${homedir()}-other/web` }).click()
-    await expect(page.getByRole('button', { name: `${homedir()}-other/web` })).toBeVisible()
+    await selectFolder(anvil, page, inHome)
+    await expect(page.getByRole('button', { name: '~/code/api' })).toBeVisible()
+    await selectFolder(anvil, page, sibling)
+    await expect(page.getByRole('button', { name: sibling })).toBeVisible()
+    await page.getByRole('button', { name: sibling }).click()
+    await page.getByRole('dialog', { name: 'Select a folder' }).getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByRole('button', { name: sibling })).toBeVisible()
   })
 
   test('is necessary to send a prompt', async ({ page, claude }) => {
@@ -52,9 +59,7 @@ test.describe('folder', () => {
 
 test.describe('prompt', () => {
   test('is not sent when it is blank', async ({ anvil, page, claude }) => {
-    await chooseInFolderWindow(anvil, ['/'])
-    await page.getByRole('button', { name: 'Select a folder' }).click()
-    await expect(page.getByRole('button', { name: '/' })).toBeVisible()
+    await selectFolder(anvil, page, '/')
     await expect(sendButton(page)).toBeDisabled()
     await message(page).fill('  \n\n ')
     await expect(sendButton(page)).toBeDisabled()
@@ -218,9 +223,7 @@ test.describe('stop', () => {
   })
 
   test('reaches Claude after the prompt when the user stops while Claude Code starts', async ({ anvil, page, claude, folder }) => {
-    await chooseInFolderWindow(anvil, [folder])
-    await page.getByRole('button', { name: 'Select a folder' }).click()
-    await expect(page.getByRole('button', { name: folder })).toBeVisible()
+    await selectFolder(anvil, page, folder)
     await page.evaluate(async () => {
       const { front } = await window.anvil.getState()
       window.anvil.send(front, 'Hello')
@@ -455,13 +458,14 @@ test.describe('failure', () => {
     expect(claude.starts[1].args.join(' ')).toMatch(/--resume[ =]conversation-1/)
   })
 
-  test('shows a notice when Claude Code cannot start in the folder', async ({ anvil, page }) => {
-    await chooseInFolderWindow(anvil, ['/no-such-folder'])
-    await page.getByRole('button', { name: 'Select a folder' }).click()
-    await expect(page.getByRole('button', { name: '/no-such-folder' })).toBeVisible()
+  test('shows a notice when Claude Code cannot start in the folder', async ({ anvil, page, folder }) => {
+    const gone = join(folder, 'no-such-folder')
+    await mkdir(gone)
+    await selectFolder(anvil, page, gone)
+    await rm(gone, { recursive: true })
     await message(page).fill('Hello')
     await message(page).press('Enter')
-    await expect(page.getByRole('alert')).toContainText('The folder /no-such-folder does not exist.')
+    await expect(page.getByRole('alert')).toContainText(`The folder ${gone} does not exist.`)
     await expect(working(page)).toHaveCount(0)
   })
 })

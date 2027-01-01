@@ -17,12 +17,13 @@ import { addPictures, emptyDraft, Pictures } from './Pictures'
 import { toDraft, toText } from './parts'
 import { PromptText } from './PromptText'
 
-export function PromptBox({ session, models, problems, sent, promptRef }: {
+export function PromptBox({ session, models, problems, sent, promptRef, onSelectFolder }: {
   session: Session
   models: StateEvent['models']
   problems: StateEvent['problems']
   sent: string[]
   promptRef?: RefObject<HTMLTextAreaElement | null>
+  onSelectFolder: () => void
 }) {
   const [parts, setParts] = useState(() => toDraft(''))
   const text = toText(parts)
@@ -218,7 +219,7 @@ export function PromptBox({ session, models, problems, sent, promptRef }: {
           <button
             type="button"
             className={session.folder ? 'folder path' : 'folder'}
-            onClick={() => window.anvil.selectFolder(session.id)}
+            onClick={onSelectFolder}
           >
             <Icon size={14} box={16}>
               <path d="M2 13V3.5h4.5L8 5.5h6V13z" />

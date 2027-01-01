@@ -11,7 +11,8 @@ export const SessionView = memo(function SessionView({
   items,
   front,
   shown,
-  frontPrompt
+  frontPrompt,
+  onSelectFolder
 }: {
   session: Session
   models: StateEvent['models']
@@ -20,6 +21,7 @@ export const SessionView = memo(function SessionView({
   front: boolean
   shown: boolean
   frontPrompt: RefObject<HTMLTextAreaElement | null>
+  onSelectFolder: () => void
 }) {
   const [view] = useState(newView)
   const [file, setFile] = useState<OpenFile | null>(null)
@@ -54,6 +56,7 @@ export const SessionView = memo(function SessionView({
             return (item.kind === 'user' && item.text) || []
           })}
           promptRef={front ? frontPrompt : undefined}
+          onSelectFolder={onSelectFolder}
         />
       </div>
       {file && (
