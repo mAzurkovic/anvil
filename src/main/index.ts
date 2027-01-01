@@ -262,7 +262,6 @@ function stateEvent(): StateEvent {
     defaults: { ...shownOptions(defaults), ...defaults },
     sound,
     claudeModel: shownOptions(noOptions).modelName,
-    theme,
     usage,
     front: front.front,
     saveError,
@@ -851,8 +850,6 @@ app.whenReady().then(() => {
   })
 
   ipcMain.handle('theme.update', (_, value: string) => {
-    theme = value
-    if (value !== 'system') emit(stateEvent())
     setTheme(value)
     changed()
   })

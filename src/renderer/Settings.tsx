@@ -31,7 +31,17 @@ const sections = [
   }
 ]
 
-export function Settings({ state: { defaults, claudeModel, models, codexProblem, sound, theme }, onClose }: {
+const { dataset } = document.documentElement
+let latestTheme: string
+
+async function selectTheme(theme: string) {
+  latestTheme = theme
+  if (theme !== 'system') dataset.theme = theme
+  await window.anvil.setTheme(theme)
+  if (theme === latestTheme) dataset.theme = theme
+}
+
+export function Settings({ state: { defaults, claudeModel, models, codexProblem, sound }, onClose }: {
   state: StateEvent
   onClose: () => void
 }) {
@@ -117,7 +127,7 @@ export function Settings({ state: { defaults, claudeModel, models, codexProblem,
               <legend>Appearance</legend>
               <label>
                 Theme
-                <select value={theme} onChange={({ target }) => window.anvil.setTheme(target.value)}>
+                <select defaultValue={dataset.theme} onChange={({ target }) => selectTheme(target.value)}>
                   {themes.map(({ value, name }) => <option key={value} value={value}>{name}</option>)}
                 </select>
               </label>

@@ -773,10 +773,6 @@ export function App() {
     if (!dialog) focusPrompt()
   }, [dialog])
 
-  useLayoutEffect(() => {
-    if (state) document.documentElement.dataset.theme = state.theme
-  }, [state?.theme])
-
   // A layout effect, so a shortcut never uses the tabs from before the last change.
   useLayoutEffect(() => {
     if (!state) return
