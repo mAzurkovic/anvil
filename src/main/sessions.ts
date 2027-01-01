@@ -44,6 +44,53 @@ export function closeOpenItems(session: OpenSession) {
   }
 }
 
+function closeSuggestedQuestions(session: OpenSession) {
+  for (const item of session.items.values()) {
+    if (item.kind === 'approval' && item.blocking === false && item.answer === null) {
+      setItem(session, { ...item, answer: 'closed' })
+    }
+  }
+}
+
+function answerText(answer?: QuestionAnswer) {
+  if (!answer || answer.skipped) return ''
+  return [...answer.selected, answer.other.trim()].filter(Boolean).join(', ')
+}
+
+function formatReply(questions: Question[], answers: QuestionAnswer[], total: number) {
+  const entries = questions
+    .map((question, index) => ({ question: question.question, text: answerText(answers[index]) }))
+    .filter(({ text }) => text)
+  if (!entries.length) return ''
+  if (total === 1) return entries[0].text
+  return entries.map(({ question, text }) => `${question}\n${text}`).join('\n\n')
+}
+
+export function answerQuestions(session: OpenSession, replies: QuestionReply[]) {
+  const suggested = replies.filter(({ itemId }) => {
+    const item = session.items.get(itemId)
+    return item?.kind === 'approval' && item.blocking === false && item.answer === null
+  })
+  const totalSuggested = suggested.reduce((sum, { itemId }) => {
+    const item = session.items.get(itemId) as ApprovalItem
+    return sum + (item.questions?.length ?? 0)
+  }, 0)
+  const replyTexts: string[] = []
+  for (const { itemId, answers } of replies) {
+    const item = session.items.get(itemId)
+    if (!item || item.kind !== 'approval' || item.answer !== null) continue
+    if (item.blocking === false) {
+      const text = formatReply(item.questions ?? [], answers, totalSuggested)
+      setItem(session, { ...item, answer: text ? 'allow' : 'closed' })
+      if (text) replyTexts.push(text)
+    } else {
+      session.process?.answer(itemId, true, answers)
+    }
+  }
+  if (replyTexts.length) send(session.id, { text: replyTexts.join('\n\n'), pictures: [] })
+  else if (suggested.length) showState()
+}
+
 export async function setOptions(session: OpenSession, patch: Partial<Options>) {
   if (session.state === 'new') {
     session.chosen = optionNames.filter((name) => name in patch || session.chosen.includes(name))
@@ -208,6 +255,7 @@ export function send(sessionId: string, { text, pictures }: Prompt) {
   session.state = 'working'
   session.suggestion = null
   session.updatedAt = Date.now()
+  closeSuggestedQuestions(session)
   const id = randomUUID()
   const pictureData = pictures.flatMap((picture) => loadPicture(picture) ?? [])
   savePictures(sessionId, pictures)

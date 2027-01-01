@@ -42,7 +42,7 @@ export const SessionView = memo(function SessionView({
           <h1>What should we work on?</h1>
         ) : (
           // Closing a chat loses an answer that the user did not send.
-          (shown || session.state === 'needs') && (
+          (shown || session.state === 'needs' || items.some((item) => item.kind === 'approval' && item.answer === null)) && (
             <Chat
               sessionId={session.id}
               agent={session.options.agent}

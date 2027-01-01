@@ -195,6 +195,20 @@ export class FakeAntigravity {
     return id
   }
 
+  requestElicitation(params: Params) {
+    const id = this.requestCount++
+    this.write({
+      id,
+      method: 'elicitation/create',
+      params: { sessionId: this.sent('session/prompt').at(-1)?.sessionId, mode: 'form', ...params }
+    })
+    return id
+  }
+
+  cancelRequest(requestId: number) {
+    this.write({ method: 'notifications/cancelled', params: { requestId } })
+  }
+
   end(stopReason = 'end_turn') {
     const pending = this.pendingPrompt
     this.pendingPrompt = undefined

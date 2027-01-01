@@ -48,6 +48,45 @@ export interface PermissionOption {
   kind: 'allow_once' | 'allow_always' | 'reject_once' | 'reject_always'
 }
 
+export interface SchemaOption {
+  const: string
+  title?: string
+  description?: string
+}
+
+export interface SchemaProperty {
+  type?: string
+  title?: string
+  description?: string
+  format?: string
+  writeOnly?: boolean
+  enum?: string[]
+  enumNames?: string[]
+  oneOf?: SchemaOption[]
+  anyOf?: SchemaOption[]
+  items?: {
+    type?: string
+    enum?: string[]
+    enumNames?: string[]
+    oneOf?: SchemaOption[]
+    anyOf?: SchemaOption[]
+  }
+}
+
+export interface ElicitationParams {
+  sessionId?: string
+  toolCallId?: string
+  mode?: string
+  message?: string
+  requestedSchema?: {
+    type?: string
+    properties?: Record<string, SchemaProperty>
+    required?: string[]
+  }
+  url?: string
+  elicitationId?: string
+}
+
 export interface AvailableCommand {
   name: string
   description?: string
@@ -70,6 +109,11 @@ export type Message =
       id: number | string
       method: 'session/request_permission'
       params: { sessionId?: string; toolCall?: ToolCall; options?: PermissionOption[] }
+    }
+  | {
+      id: number | string
+      method: 'elicitation/create'
+      params?: ElicitationParams
     }
   | { id: number | string; method: string; params?: Record<string, unknown> }
   | {

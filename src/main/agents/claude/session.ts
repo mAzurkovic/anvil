@@ -20,7 +20,7 @@ import type { AgentEvent, AgentProcess, StartOptions } from '../agent'
 import { killAfterTimeout, startProcess } from '../processes'
 import { createUpdates } from '../updates'
 import { completeAction, startAction } from './actions'
-import { createApproval } from './approvals'
+import { createApproval, formatAnswers } from './approvals'
 
 // The types of the SDK do not have this request yet.
 type SideQuery = Query & {
@@ -81,7 +81,7 @@ export function start(
   function settle(
     itemId: string,
     answer: keyof typeof responses,
-    answers?: Record<string, string>
+    given?: QuestionAnswer[]
   ) {
     const approval = approvals.get(itemId)
     if (!approval) return
@@ -93,6 +93,7 @@ export function start(
       show({ ...action, state: 'denied' })
     }
     show({ ...item, answer })
+    const answers = given && item.questions ? formatAnswers(item.questions, given) : undefined
     respond(
       answers ? { behavior: 'allow', updatedInput: { ...input, answers } } : responses[answer]
     )
@@ -311,7 +312,7 @@ export function start(
       if (!reply) throw new Error('Claude Code gave no answer.')
       return reply.response
     },
-    answer(itemId: string, allow: boolean, answers?: Record<string, string>) {
+    answer(itemId: string, allow: boolean, answers?: QuestionAnswer[]) {
       settle(itemId, allow ? 'allow' : 'deny', answers)
     },
     async change({ model, effort, mode }: Partial<Options>): Promise<Partial<Options>> {

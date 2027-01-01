@@ -55,8 +55,8 @@
 .prompt-box {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 14px 14px 10px;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
   border: 1px solid var(--line);
   border-radius: 20px;
   background: var(--box);
@@ -67,15 +67,24 @@
   border-color: var(--edge-line);
 }
 
+.prompt-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
 .prompt-text {
   position: relative;
+  flex: 1;
+  min-width: 0;
   display: grid;
+  margin: 7px 0;
 }
 
 .suggestion {
-  position: absolute;
-  inset: 0;
+  grid-area: 1 / 1;
   padding: 0 2px;
+  max-height: min(12lh, 40vh);
   overflow: hidden;
   font-size: 14px;
   white-space: pre-wrap;
@@ -114,8 +123,11 @@
 }
 
 .parts {
+  grid-area: 1 / 1;
   display: grid;
-  min-height: 3lh;
+  align-content: start;
+  grid-auto-rows: max-content;
+  min-height: 1lh;
   max-height: min(12lh, 40vh);
   overflow-y: auto;
 }
@@ -241,6 +253,7 @@
 }
 
 .prompt-box button {
+  flex: none;
   align-self: flex-end;
   display: grid;
   place-items: center;

@@ -9,7 +9,9 @@ import { answerCloseQuestion, askToCloseSession, askToCloseWorkspace } from './c
 import { isFile, namedPath, readContent } from './files'
 import { expandHome, isDirectory, listFolder } from './folders'
 import { defaults, lacksEffort, lacksMode } from './options'
-import { answerNewConversation, applyDefaults, askSideQuestion, send, setOptions } from './sessions'
+import {
+  answerNewConversation, answerQuestions, applyDefaults, askSideQuestion, send, setOptions
+} from './sessions'
 import {
   addPicture, addSession, addWorkspace, current, changed, nameOf, removeItems, sessions, sessionsOf, setTheme,
   stateEvent, updateAgentOptions, workspaces
@@ -174,8 +176,12 @@ const requests: Requests = {
     return askSideQuestion(session, question)
   },
 
-  answer: (sessionId, itemId, allow, answers) =>
-    sessions.get(sessionId)?.process?.answer(itemId, allow, answers),
+  answer: (sessionId, itemId, allow) => sessions.get(sessionId)?.process?.answer(itemId, allow),
+
+  answerQuestions(sessionId, replies) {
+    const session = sessions.get(sessionId)
+    if (session) answerQuestions(session, replies)
+  },
 
   answerQuestion(sessionId, start) {
     const session = sessions.get(sessionId)

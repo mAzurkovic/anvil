@@ -47,7 +47,9 @@ export function Chat({ sessionId, agent, canContinue, view, items, onOpenFile }:
   const approvals = items
     .filter((item) => item.kind === 'approval')
     .filter(({ answer }) => answer === null)
-  const waiting = new Set(approvals.map(({ actionId }) => actionId))
+  const questionItems = approvals.filter((item) => item.questions?.length)
+  const permissionItems = approvals.filter((item) => !item.questions?.length)
+  const waiting = new Set(approvals.map(({ actionId }) => actionId).filter(Boolean))
   const chatItems = items
     .filter((item) => item.kind !== 'approval' && item.kind !== 'turn')
     .filter(({ id }) => !waiting.has(id))
@@ -190,13 +192,10 @@ export function Chat({ sessionId, agent, canContinue, view, items, onOpenFile }:
     >
       <div className="messages">
         {rows.flatMap(renderRow)}
-        {approvals.map((item) =>
-          item.questions ? (
-            <Questions key={item.id} sessionId={sessionId} item={item} questions={item.questions} />
-          ) : (
-            <Approval key={item.id} sessionId={sessionId} item={item} />
-          )
-        )}
+        {permissionItems.map((item) => (
+          <Approval key={item.id} sessionId={sessionId} item={item} />
+        ))}
+        {questionItems.length > 0 && <Questions sessionId={sessionId} items={questionItems} />}
       </div>
     </div>
   )

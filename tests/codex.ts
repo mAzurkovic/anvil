@@ -160,6 +160,7 @@ export class FakeCodex {
 
   end(error: Params | null = null) {
     const id = this.turn
+    if (id) this.beginTurn(id)
     this.turn = undefined
     this.notify('turn/completed', { turn: { id, error } })
   }

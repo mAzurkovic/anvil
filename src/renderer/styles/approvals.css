@@ -32,6 +32,10 @@
   font-weight: 600;
 }
 
+.approval-buttons button:disabled {
+  opacity: 0.45;
+}
+
 .approval-buttons .allow {
   border-color: var(--main);
   background: var(--main);
@@ -39,8 +43,28 @@
 }
 
 .approval-buttons .allow:disabled {
+  opacity: 1;
   border-color: var(--strong-line);
   background: var(--strong-line);
+}
+
+.approval-buttons .skipped {
+  border-color: var(--link);
+  background: var(--link-soft);
+}
+
+.questions .approval-buttons {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.question-group {
+  display: flex;
+  gap: 8px;
+}
+
+.question-submit {
+  margin-left: auto;
 }
 
 .questions fieldset {
@@ -52,13 +76,22 @@
   border: 0;
 }
 
-.questions fieldset + fieldset {
-  margin-top: 18px;
-}
-
 .questions legend {
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 8px;
   padding: 0;
+}
+
+.question-count {
+  flex: none;
+  color: var(--weak);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .question-hint {

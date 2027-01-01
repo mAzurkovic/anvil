@@ -25,7 +25,7 @@ function gist(answer: string) {
 }
 
 function asks({ title, detail, questions, actionId }: ApprovalItem, items: Map<string, Item>) {
-  if (questions) return questions[0].question
+  if (questions?.length) return questions[0].question
   if (title !== 'Run this command?') return title
   const action = items.get(actionId)
   return (action?.kind === 'tool' && action.description) || `Run ${detail}`
@@ -35,7 +35,9 @@ function asks({ title, detail, questions, actionId }: ApprovalItem, items: Map<s
 export function needOf(items: Map<string, Item>, question: Prompt | null) {
   if (question) return 'Start a new conversation?'
   const list = [...items.values()]
-  const open = list.filter((item) => item.kind === 'approval' && item.answer === null) as ApprovalItem[]
+  const open = list.filter(
+    (item) => item.kind === 'approval' && item.answer === null && item.blocking !== false
+  ) as ApprovalItem[]
   if (open.length) {
     const more = open.length > 1 ? ` (+${open.length - 1} more)` : ''
     return shorten(asks(open[0], items)) + more
