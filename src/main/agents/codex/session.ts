@@ -47,6 +47,7 @@ export function start(
   let model: string
   let mode: string
   let activeTurn: string | undefined
+  let endingTurns = 0
   let opened = false
   let closed = false
 
@@ -116,15 +117,17 @@ export function start(
 
   function reportTurnEnd() {
     if (closed) return
-    onEvent({ type: 'turnEnd', more: activeTurn !== undefined || unanswered.size > 0 })
+    onEvent({ type: 'turnEnd', more: activeTurn !== undefined || unanswered.size > 0 || endingTurns > 0 })
   }
 
   async function completeTurn({ id, error }: { id: string; error: Failure | null }) {
+    endingTurns++
     closeOpenActions(threadId)
     endedTurns.add(id)
     if (activeTurn === id) activeTurn = undefined
     for (const [uuid, turnId] of unanswered) if (turnId === id) unanswered.delete(uuid)
     if (error) await showFailure(error)
+    endingTurns--
     reportTurnEnd()
   }
 
@@ -177,6 +180,7 @@ export function start(
       mode = modeOf(threadSettings, threadSettings.sandboxPolicy)
       if (opened) onEvent({ type: 'mode', mode })
     } else if (message.method === 'turn/started') {
+      if (endedTurns.has(message.params.turn.id)) return
       activeTurn = message.params.turn.id
       onEvent({ type: 'started', resumeId: threadId, model, mode })
       showActivity(null)

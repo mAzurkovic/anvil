@@ -109,4 +109,31 @@ test.describe('capacity limit banner across providers', () => {
     codex.answer('Tests pass')
     await expect(answers(page).filter({ visible: true })).toHaveText('Tests pass')
   })
+
+  test('shows Continue for Codex when failure check finishes late or turn/started arrives after turn/completed', async ({
+    anvil, page, codex, folder
+  }) => {
+    codex.replies['account/read'] = () =>
+      new Promise((resolve) =>
+        setTimeout(() => resolve({ account: { type: 'apiKey' }, requiresOpenaiAuth: true }), 80)
+      )
+    await selectFolder(anvil, page, folder)
+    await selectModel(page, 'GPT-6.1 Sol', 'ChatGPT')
+    await sendPrompt(page, codex, 'Check tests')
+    const id = codex.turn!
+    codex.turn = undefined
+    codex.notify('turn/completed', {
+      turn: {
+        id,
+        error: { message: "You've hit your usage limit. Resets in 1s.", codexErrorInfo: 'usageLimitExceeded' }
+      }
+    })
+    codex.notify('turn/started', { turn: { id } })
+
+    await expect(notice(page)).toContainText("You've hit your usage limit.")
+    await expect(notice(page).locator('.notice-reset')).toHaveText('Limit reset.')
+    await expect(continueButton(page)).toBeVisible()
+    await continueButton(page).click()
+    await expect.poll(() => codex.prompts).toEqual(['Check tests', 'Continue'])
+  })
 })
