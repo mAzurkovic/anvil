@@ -1,0 +1,251 @@
+name: Pipeline
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Release main now with a new minor or major version
+        type: choice
+        options: [minor, major]
+
+permissions:
+  contents: read
+
+# On main, one run at a time. A newer run replaces the one that waits, and includes its changes.
+concurrency:
+  group: pipeline-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npx electron-vite build
+
+  integration:
+    name: Integration tests (${{ matrix.shard }}/4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      ELECTRON_DISABLE_SANDBOX: 1
+      SCREEN: -screen 0 1280x1024x24 -noreset
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx electron-vite build
+      - name: Start Anvil once, because the first start on a new machine is slow
+        run: xvfb-run -a -s "$SCREEN" npx playwright test tests/app.test -g "opens one window" || true
+      - run: xvfb-run -a -s "$SCREEN" npx playwright test --workers=2 --shard=${{ matrix.shard }}/4
+      - name: Run new and changed tests 10 times, to find flaky ones
+        if: github.event_name == 'pull_request'
+        run: |
+          files="$(git diff --name-only --diff-filter=AMR "origin/$GITHUB_BASE_REF...HEAD" -- 'tests/*.test.ts')"
+          if [ -n "$files" ]; then
+            xvfb-run -a -s "$SCREEN" npx playwright test $files --workers=2 --shard=${{ matrix.shard }}/4 --repeat-each=10 --pass-with-no-tests
+          fi
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: traces-integration-${{ matrix.shard }}-${{ github.run_attempt }}
+          path: test-results
+
+  package:
+    name: Package
+    # Linux builds the Mac app, because GitHub often has no free Mac with Apple silicon.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - id: version
+        run: scripts/version.sh ${{ inputs.bump }} | tee -a "$GITHUB_OUTPUT"
+      - run: npm version --no-git-tag-version "${{ steps.version.outputs.version }}"
+      - run: npm ci --ignore-scripts
+      - name: Install rcodesign, which signs Mac apps on Linux
+        run: |
+          curl -fsSL --retry 5 -o rcodesign.tar.gz https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz
+          echo "dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002  rcodesign.tar.gz" | sha256sum -c
+          sudo tar -xzf rcodesign.tar.gz -C /usr/local/bin --strip-components=1 --wildcards '*/rcodesign'
+      - name: Package Anvil for each type of Mac
+        run: |
+          for arch in arm64 x64; do
+            rm -rf node_modules/electron/dist
+            ELECTRON_INSTALL_PLATFORM=darwin ELECTRON_INSTALL_ARCH=$arch npx install-electron
+            npm run package
+            mkdir -p "packages/$arch"
+            mv dist/Anvil.zip "packages/$arch"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Anvil-arm64
+          path: packages/arm64/Anvil.zip
+          if-no-files-found: error
+          overwrite: true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Anvil-x64
+          path: packages/x64/Anvil.zip
+          if-no-files-found: error
+          overwrite: true
+
+  system:
+    name: System test (${{ matrix.name }})
+    needs: package
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS, Intel
+            runner: macos-15-intel
+    steps: &system-test
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Test the installer and the terminal
+        run: npm test -- tests/install tests/terminal
+      - uses: actions/download-artifact@v8
+        with:
+          name: Anvil-${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
+          path: package
+      - name: Install the package
+        run: |
+          mkdir dist
+          if [ "$(uname -m)" = arm64 ]; then
+            ANVIL_APPS_DIR="$PWD/dist" ANVIL_ZIP_URL="file://$PWD/package/Anvil.zip" sh install.sh
+          else
+            # The installer refuses an Intel Mac.
+            ditto -x -k package/Anvil.zip dist
+          fi
+      - run: npm version --no-git-tag-version --allow-same-version "${{ needs.package.outputs.version }}"
+      - name: Test the installed app
+        run: npx playwright test -c tests/app
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: traces-system-${{ runner.arch }}-${{ github.run_attempt }}
+          path: |
+            test-results
+            tests/app/test-results
+
+  # The only check that GitHub requires before a merge.
+  gate:
+    name: Gate
+    needs: [build, integration, package, system]
+    # Without this, a failed job skips the gate, and GitHub accepts a skipped check.
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job must pass
+        run: |
+          echo "$RESULTS"
+          [ "$RESULTS" = "success success success success" ]
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+
+  system-release:
+    name: System test (macOS, Apple silicon)
+    needs: [package, gate]
+    if: github.ref == 'refs/heads/main' && needs.package.outputs.release == 'true'
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps: *system-test
+
+  release:
+    name: Release
+    needs: [package, system-release]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      previous: ${{ steps.previous.outputs.tag }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.package.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Make sure that no newer release exists
+        run: |
+          if ! scripts/version.sh ${{ inputs.bump }} | grep -qx "version=$VERSION"; then
+            echo "::error::$VERSION is not the next version. This run is too old to release."
+            exit 1
+          fi
+      - uses: actions/download-artifact@v8
+        with:
+          name: Anvil-arm64
+          path: package
+      - id: previous
+        run: echo "tag=$(gh release view --json tagName --jq .tagName)" >> "$GITHUB_OUTPUT"
+      # The release is a draft until the upload ends. Only then does GitHub make the tag.
+      - run: gh release create "v$VERSION" package/Anvil.zip --target "$GITHUB_SHA" --title "v$VERSION" --notes-file .github/release-notes.md --generate-notes --latest
+
+  verify:
+    name: Verify
+    needs: [package, release]
+    runs-on: macos-26
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.package.outputs.version }}
+    steps:
+      - name: Install Anvil as a user does
+        run: |
+          export ANVIL_APPS_DIR="$RUNNER_TEMP"
+          for attempt in 1 2 3 4 5; do
+            curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/install.sh" | sh || true
+            installed="$(plutil -extract CFBundleShortVersionString raw "$ANVIL_APPS_DIR/Anvil.app/Contents/Info.plist" || true)"
+            if [ "$installed" = "$VERSION" ]; then
+              codesign --verify --deep --strict "$ANVIL_APPS_DIR/Anvil.app"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::The public command does not install Anvil $VERSION."
+          exit 1
+      - name: Make the previous release the latest one again
+        if: failure()
+        run: gh release edit "${{ needs.release.outputs.previous }}" --latest --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

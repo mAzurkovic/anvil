@@ -17,7 +17,7 @@ Anvil is only a wrapper around the agents. What an agent already decides or keep
 
 ## Set up
 
-You need a Mac and [Node.js](https://nodejs.org) 22.12 or later. The tests also run on Linux, as in [`ci.yml`](.github/workflows/ci.yml).
+You need a Mac and [Node.js](https://nodejs.org) 22.12 or later. The tests also run on Linux, as in [`pipeline.yml`](.github/workflows/pipeline.yml).
 
 ```sh
 git clone https://github.com/mAzurkovic/anvil.git
@@ -46,6 +46,8 @@ npx playwright test tests/search.test
 - Add a test for each change in behavior. The tests are in `tests/`, and `tests/anvil.ts` has the helpers.
 - `npm run test:claude` and `npm run test:codex` use your own plan. You do not have to run them.
 
+On GitHub, no test gets a second try, and new or changed tests run 10 times. A test that fails only sometimes must be fixed before the merge.
+
 ## Code
 
 - Look at the code near your change, and write yours in the same way.
@@ -53,12 +55,17 @@ npx playwright test tests/search.test
 - A file in `src/` can have 360 lines at most.
 - If you change a rule of Anvil, also change the design document.
 
+## Releases
+
+Each merge to `main` that changes the app makes a new patch release, when all tests pass. Nobody makes a tag by hand. For a minor or major version, a maintainer opens Actions, then Pipeline, and selects "Run workflow".
+
 ## Open a pull request
 
 1. Keep it to one change.
 2. Fill in the template: Purpose, What Changed, Testing and Evidence.
 3. For a change on the screen, add pictures from before and after.
 4. Use short, simple English.
+5. The title goes into the release notes, so say what changes for the user. A maintainer adds the label `enhancement`, `bug` or `documentation`, which selects the group in the notes.
 
 This repository is public. Put no secrets, local paths or personal details in commits or pictures. Commits also show your email address. GitHub can give you a [private one](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-email-preferences/setting-your-commit-email-address).
 

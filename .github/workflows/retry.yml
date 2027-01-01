@@ -1,0 +1,33 @@
+name: Retry without a Mac
+
+# GitHub stops a job when it finds no free Mac. This starts such jobs of main again. It never repeats a failed test.
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  retry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          read -r run status conclusion <<< "$(gh run list --workflow pipeline.yml --branch main --limit 1 --json databaseId,status,conclusion --jq '.[]|"\(.databaseId) \(.status) \(.conclusion)"')"
+          echo "Run $run: $status $conclusion"
+          if [ "$status" != completed ] || [ "$conclusion" = success ]; then exit 0; fi
+          jobs="$(gh api --paginate "repos/$GH_REPO/actions/runs/$run/jobs" --jq '.jobs[]|select(.name != "Gate" and (.conclusion == "failure" or .conclusion == "cancelled"))|.id')"
+          if [ -z "$jobs" ]; then exit 0; fi
+          for job in $jobs; do
+            if ! gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message' | grep -q 'not acquired by Runner'; then
+              echo "Job $job failed for another reason."
+              exit 0
+            fi
+          done
+          gh run rerun "$run" --failed
