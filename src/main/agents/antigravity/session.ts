@@ -208,21 +208,29 @@ export function start(
     }
   }
 
+  function allowPendingPermissions() {
+    for (const [itemId, pending] of [...approvals]) {
+      if (pending.kind === 'permission') settle(itemId, 'allow')
+    }
+  }
+
   async function setMode(wanted: string) {
     const nativeTurbo = availableModes.find(isTurbo)
     if (wanted === 'turbo' && !nativeTurbo) {
+      localTurbo = true
+      mode = 'turbo'
+      allowPendingPermissions()
       const fallback = ['auto', 'accept-edits', 'default'].find((id) => availableModes.includes(id)) ?? 'default'
       if (!availableModes.length || availableModes.includes(fallback)) {
         await antigravity.request('session/set_mode', { sessionId, modeId: fallback }).catch(() => {})
       }
-      localTurbo = true
-      mode = 'turbo'
       return
     }
     const modeId = wanted === 'turbo' ? nativeTurbo! : wanted
     await antigravity.request('session/set_mode', { sessionId, modeId })
     localTurbo = false
     mode = isTurbo(modeId) ? 'turbo' : modeId
+    if (isTurbo(modeId)) allowPendingPermissions()
   }
 
   async function applyOptions(patch: Partial<Pick<Options, 'model' | 'effort' | 'mode'>>) {

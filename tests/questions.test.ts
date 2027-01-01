@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, selectFolder, selectModel, sendPrompt, startConversation, test } from './anvil'
+import { expect, modeControl, selectFolder, selectModel, sendPrompt, startConversation, test } from './anvil'
 
 const card = (page: Page, name: string | RegExp = /asks a question$/) => page.getByRole('form', { name })
 const button = (page: Page, name: string) => card(page).getByRole('button', { name, exact: true })
@@ -721,6 +721,40 @@ test.describe('Antigravity questions', () => {
           apiKey: 'top-secret'
         }
       }
+    })
+  })
+
+  test('switching to Turbo approves pending permissions without closing waiting questions', async ({
+    page, antigravity
+  }) => {
+    const permId = antigravity.requestPermission({
+      toolCallId: 'cmd-turbo',
+      kind: 'execute',
+      rawInput: { command: 'echo hi' }
+    })
+    const reqId = antigravity.requestElicitation({
+      requestedSchema: {
+        type: 'object',
+        properties: { q1: { type: 'string', title: 'Keep waiting?' } }
+      }
+    })
+
+    await expect(page.getByRole('region', { name: 'Run this command?' })).toBeVisible()
+    await expect(card(page)).toContainText('Keep waiting?')
+
+    await modeControl(page).selectOption('Turbo')
+    await expect.poll(() => antigravity.answers).toEqual([
+      { id: permId, result: { outcome: { outcome: 'selected', optionId: 'allow_once' } } }
+    ])
+    await expect(page.getByRole('region', { name: 'Run this command?' })).toHaveCount(0)
+    await expect(card(page)).toContainText('Keep waiting?')
+
+    const input = card(page).getByLabel('Keep waiting?')
+    await input.fill('Yes')
+    await input.press('Enter')
+    await expect.poll(() => antigravity.answers[1]).toEqual({
+      id: reqId,
+      result: { action: 'accept', content: { q1: 'Yes' } }
     })
   })
 })

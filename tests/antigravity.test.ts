@@ -236,6 +236,7 @@ test.describe('with Antigravity', () => {
     await expect(lines(page)).toHaveText('Edita.txtdenied')
 
     await modeControl(page).selectOption('Turbo')
+    await expectOptions(page, 'Gemini Neon, High effort', 'Turbo')
     const third = antigravity.requestPermission({ toolCallId: 'cmd-2', kind: 'execute', rawInput: { command: 'echo turbo' } })
     await expect.poll(() => antigravity.answers[2]).toEqual({
       id: third,
