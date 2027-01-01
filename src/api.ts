@@ -153,7 +153,6 @@ interface StateEvent {
   sound: boolean
   // The model that Claude Code uses without a selection.
   claudeModel: string | null
-  theme: string
   usage: Record<Agent, Usage>
   front: string
   saveError: string | null

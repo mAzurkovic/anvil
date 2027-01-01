@@ -114,6 +114,42 @@ test('a change from System to a named theme never shows Dark', async ({ page }) 
   expect(shown.sort()).toEqual([start, ...Object.values(named)].sort())
 })
 
+test('a theme applies also when the state of the app process arrives late', async ({ anvil, page }) => {
+  await openAppearance(page)
+  await anvil.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send = () => {}
+  })
+  for (const [theme, color] of [['nord', nordPage], ['system', lightPage], ['dark', darkPage]]) {
+    await themeSelect(page).selectOption(theme)
+    await expectPage(page, color)
+    await expect(themeSelect(page)).toHaveValue(theme)
+  }
+  await section(page, 'General').click()
+  await section(page, 'Appearance').click()
+  await expect(themeSelect(page)).toHaveValue('dark')
+  await page.reload()
+  await expectPage(page, darkPage)
+})
+
+test('after quick changes, only the last theme applies', async ({ anvil, page }) => {
+  await openAppearance(page)
+  const pages = await themeSelect(page).evaluate(async (select: HTMLSelectElement) => {
+    const pages: string[] = []
+    new MutationObserver(() => pages.push(getComputedStyle(document.body).backgroundColor))
+      .observe(document.documentElement, { attributeFilter: ['data-theme'] })
+    for (const theme of ['nord', 'system', 'dracula']) {
+      select.value = theme
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    return [...new Set(pages)]
+  })
+  expect(pages).toEqual(['rgb(40, 42, 54)'])
+  expect(await nativeScheme(anvil)).toBe('dark')
+  await page.reload()
+  await expectPage(page, 'rgb(40, 42, 54)')
+})
+
 test('the selected session is readable in the Solarized themes', async ({ page }) => {
   for (const [name, color] of [
     ['Solarized Light', 'rgb(215, 214, 200)'],
