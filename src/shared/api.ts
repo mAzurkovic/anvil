@@ -1,8 +1,14 @@
+interface LimitNotice {
+  resetsAt: number | null
+  interrupted: boolean
+}
+
 interface TextItem {
   id: string
   kind: 'user' | 'text' | 'notice' | 'info'
   text: string
   pictures?: string[]
+  limit?: LimitNotice
 }
 
 interface ToolItem {
@@ -111,6 +117,7 @@ interface ShownOptions extends Options {
   modelName: string | null
   efforts: string[] | null
   modes: string[]
+  supportsSideQuestions?: boolean
 }
 
 interface Session {
@@ -167,8 +174,7 @@ interface StateEvent {
   problems: Record<Agent, AgentProblem | null>
   defaults: ShownOptions
   sound: boolean
-  // The model that Claude Code uses without a selection.
-  claudeModel: string | null
+  defaultModels: Record<Agent, string | null>
   usage: Record<Agent, Usage>
   front: string
   saveError: string | null

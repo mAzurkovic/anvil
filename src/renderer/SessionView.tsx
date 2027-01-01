@@ -41,7 +41,14 @@ export const SessionView = memo(function SessionView({
         ) : (
           // Closing a chat loses an answer that the user did not send.
           (shown || session.state === 'needs') && (
-            <Chat sessionId={session.id} view={view} items={items} onOpenFile={openFile} />
+            <Chat
+              sessionId={session.id}
+              agent={session.options.agent}
+              canContinue={session.state !== 'working' && session.question === null}
+              view={view}
+              items={items}
+              onOpenFile={openFile}
+            />
           )
         )}
         <WorkStatus session={session} items={items} />

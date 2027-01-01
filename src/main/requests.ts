@@ -4,6 +4,7 @@ import { fileTools } from '../shared/files'
 import { requestNames, type Requests } from '../shared/requests'
 import { agents } from './agents'
 import { shortPath } from './agents/changes'
+import { findCommands, sideQuestionCommand } from './agents/completions'
 import { answerCloseQuestion, askToCloseSession, askToCloseWorkspace } from './closing'
 import { isFile, namedPath, readContent } from './files'
 import { defaults, lacksEffort, lacksMode } from './options'
@@ -145,10 +146,15 @@ const requests = (window: BrowserWindow): Requests => ({
     }
   },
 
-  complete(sessionId, word) {
+  async complete(sessionId, word) {
     const session = sessions.get(sessionId)
     if (!session || (!session.folder && word[0] === '@')) return []
-    return agents[session.agent].complete(session.folder ?? undefined, word, session.state !== 'new')
+    const canAskSideQuestion = Boolean(agents[session.agent].supportsSideQuestions) && session.state !== 'new'
+    const found = await agents[session.agent].complete(session.folder ?? undefined, word, canAskSideQuestion)
+    if (word[0] !== '/' || !canAskSideQuestion) return found
+    const side = findCommands([sideQuestionCommand], word.slice(1))
+    if (!side.length || found.some(({ text }) => text === side[0].text)) return found
+    return [...side, ...found]
   },
 
   addPicture,
@@ -157,7 +163,7 @@ const requests = (window: BrowserWindow): Requests => ({
 
   askSideQuestion(sessionId, question) {
     const session = sessions.get(sessionId)
-    if (!session?.folder || session.agent !== 'claude') return
+    if (!session?.folder || !agents[session.agent].supportsSideQuestions) return
     if (session.state === 'new' || session.question !== null) return
     return askSideQuestion(session, question)
   },

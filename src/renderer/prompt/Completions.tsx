@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { inlineCommandPrefixes } from '../../shared/providers'
 
 interface Word {
   start: number
@@ -12,9 +13,11 @@ function findWord(box: HTMLElement, agent: Agent): Word | null {
   if (field.classList.contains('code') || field.selectionStart !== field.selectionEnd) return null
   const before = field.value.slice(0, field.selectionStart)
   const isFirst = field === box.querySelector('textarea')
+  const inlinePrefix = inlineCommandPrefixes[agent]
+  const escaped = inlinePrefix?.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const text =
     (isFirst && /^\/\S*$/.exec(before)?.[0]) ||
-    (agent === 'codex' && /(?<!\S)\$\S*$/.exec(before)?.[0]) ||
+    (escaped && new RegExp(`(?<!\\S)${escaped}\\S*$`).exec(before)?.[0]) ||
     /(?<!\S)@(?:"[^"\n]*|[^\s"]*)$/.exec(before)?.[0]
   return text ? { start: before.length - text.length, text } : null
 }

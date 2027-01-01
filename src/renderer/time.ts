@@ -22,3 +22,14 @@ export function shownAge(time: number) {
   if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h`
   return `${Math.floor(minutes / (24 * 60))}d`
 }
+
+export function shownRemaining(resetsAt: number, now = Date.now()) {
+  const seconds = Math.max(1, Math.ceil((resetsAt - now) / 1000))
+  const days = Math.floor(seconds / 86_400)
+  const hours = Math.floor((seconds % 86_400) / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  if (days > 0) return hours ? `${days}d ${hours}h` : `${days}d`
+  if (hours > 0) return minutes ? `${hours}h ${minutes}m` : `${hours}h`
+  if (minutes > 0) return seconds % 60 && minutes < 5 ? `${minutes}m ${seconds % 60}s` : `${minutes}m`
+  return `${seconds}s`
+}

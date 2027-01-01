@@ -1,3 +1,4 @@
+import { agentIds } from '../shared/providers'
 import { agents } from './agents'
 import { current, showState } from './state'
 
@@ -22,7 +23,5 @@ export async function updateUsage(agent: Agent) {
 }
 
 export function updateAllUsage() {
-  updateUsage('claude')
-  updateUsage('codex')
-  updateUsage('antigravity')
+  for (const agent of agentIds) updateUsage(agent)
 }

@@ -1,4 +1,4 @@
-import type { Query, SlashCommand } from '@anthropic-ai/claude-agent-sdk'
+import type { Query } from '@anthropic-ai/claude-agent-sdk'
 import { findCommands, toFile } from '../completions'
 import { openHelper } from './info'
 
@@ -30,19 +30,13 @@ function helperFor(folder?: string) {
   return helper!.messages
 }
 
-const sideQuestion: SlashCommand = {
-  name: 'btw',
-  description: 'Ask a quick question while the work continues',
-  argumentHint: '<question>'
-}
-
-export async function complete(folder: string | undefined, word: string, canAskSideQuestion: boolean) {
+export async function complete(folder: string | undefined, word: string) {
   if (word[0] !== '/' && word[0] !== '@') return []
   try {
     const messages = (await helperFor(folder)) as FilesQuery
     if (word[0] === '/') {
       const commands = await messages.supportedCommands()
-      return findCommands(canAskSideQuestion ? [sideQuestion, ...commands] : commands, word.slice(1))
+      return findCommands(commands, word.slice(1))
     }
     const query = word.replace(/^@"?/, '')
     const { response } = await messages.request({ subtype: 'file_suggestions', query })

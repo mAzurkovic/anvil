@@ -63,12 +63,47 @@
 
 .messages .notice {
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
 }
 
-.notice > span {
+.notice > span,
+.notice-body {
+  flex: 1;
   min-width: 0;
+}
+
+.notice-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.notice-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.notice-reset {
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
+.notice-continue {
+  padding: 3px 10px;
+  border: 1px solid var(--red-line);
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.notice-continue:hover {
+  background: var(--hover);
 }
 
 .notice > .close {

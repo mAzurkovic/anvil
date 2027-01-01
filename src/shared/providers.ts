@@ -1,5 +1,28 @@
 import { capitalize } from './text'
 
+export const agentIds: readonly Agent[] = ['claude', 'codex', 'antigravity']
+export const defaultAgent: Agent = agentIds[0]
+
+export const providerPrograms: Record<Agent, string> = {
+  claude: 'claude',
+  codex: 'codex',
+  antigravity: 'agy'
+}
+
+export function perAgent<T>(create: (agent: Agent) => T): Record<Agent, T> {
+  return Object.fromEntries(agentIds.map((agent) => [agent, create(agent)])) as Record<Agent, T>
+}
+
+export const inlineCommandPrefixes: Partial<Record<Agent, string>> = {
+  codex: '$'
+}
+
+const defaultModelProviders = new Set<Agent>(['claude'])
+
+export function hasDefaultModelRow(agent: Agent) {
+  return defaultModelProviders.has(agent)
+}
+
 export const providerModes: Record<Agent, { value: string; name: string }[]> = {
   claude: [
     { value: 'default', name: 'Ask' },
