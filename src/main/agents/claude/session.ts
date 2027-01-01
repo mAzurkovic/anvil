@@ -29,6 +29,7 @@ type SideQuery = Query & {
 
 const LATE_ERROR_MS = 200
 const ERROR_OUTPUT_LIMIT = 2048
+const MOVE_TO_BACKGROUND_MS = 2000
 
 const cannotContinue = /^(No conversation found with session ID|Failed to resume session)/
 
@@ -55,6 +56,9 @@ export function start(
   let openText: TextItem | null = null
   let root: string | undefined
   const running = new Map<string, ToolItem>()
+  const mainActions = new Set<string>()
+  let turnRuns = false
+  let unread: NodeJS.Timeout | undefined
   const approvals = new Map<
     string,
     {
@@ -94,7 +98,20 @@ export function start(
     )
   }
 
+  function moveToBackgroundSoon() {
+    clearInterval(unread)
+    unread = setInterval(() => {
+      if (mainActions.size) messages?.backgroundTasks().catch(endStep)
+    }, MOVE_TO_BACKGROUND_MS)
+  }
+
+  function endStep() {
+    mainActions.clear()
+    clearInterval(unread)
+  }
+
   function closeOpenActions() {
+    endStep()
     for (const action of running.values()) show({ ...action, state: 'failed' })
     running.clear()
     for (const itemId of approvals.keys()) settle(itemId, 'closed')
@@ -121,12 +138,14 @@ export function start(
     for (const uuid of result.user_message_uuids ?? []) unanswered.delete(uuid)
     signedOut = false
     openText = null
+    turnRuns = unanswered.size > 0
     onEvent({ type: 'turnEnd', more: unanswered.size > 0 })
   }
 
   function handle(message: SDKMessage) {
     if (message.type === 'system' && message.subtype === 'init') {
       root ??= message.cwd
+      turnRuns = true
       onEvent({
         type: 'started',
         resumeId: message.session_id,
@@ -156,26 +175,29 @@ export function start(
       if (event.type === 'content_block_start') {
         showActivity(event.content_block.type === 'text' ? 'Writing' : null)
       }
-      if (event.type === 'content_block_start' && event.content_block.type === 'text') {
-        openText = { id: openText?.id ?? randomUUID(), kind: 'text', text: '' }
-      } else if (
-        event.type === 'content_block_delta' &&
-        event.delta.type === 'text_delta' &&
-        openText
+      if (
+        event.type === 'content_block_start' &&
+        ['text', 'thinking'].includes(event.content_block.type)
       ) {
-        openText.text += event.delta.text
-        showSoon(openText)
+        openText = { id: openText?.id ?? randomUUID(), kind: 'text', text: '' }
+      } else if (event.type === 'content_block_delta' && openText) {
+        const { delta } = event
+        if (delta.type === 'text_delta') openText.text += delta.text
+        else if (delta.type === 'thinking_delta') openText.text += delta.thinking
+        if (openText.text.trim()) showSoon(openText)
       }
     } else if (message.type === 'assistant' && message.error) {
       signedOut = message.error === 'authentication_failed'
     } else if (message.type === 'assistant') {
       for (const block of message.message.content) {
-        if (block.type === 'text') {
-          show({ id: openText?.id ?? randomUUID(), kind: 'text', text: block.text })
+        if (block.type === 'text' || block.type === 'thinking') {
+          const text = block.type === 'text' ? block.text : block.thinking.trim()
+          if (text) show({ id: openText?.id ?? randomUUID(), kind: 'text', text })
           openText = null
         } else if (block.type === 'tool_use') {
           const action = startAction(block, root ?? folder)
           running.set(action.id, action)
+          if (!message.parent_tool_use_id) mainActions.add(action.id)
           show(action)
         }
       }
@@ -185,6 +207,7 @@ export function start(
         if (action) {
           running.delete(action.id)
           show(completeAction(action, block, message.tool_use_result))
+          if (mainActions.delete(action.id) && !mainActions.size) endStep()
         }
       }
     } else if (message.type === 'result') {
@@ -262,6 +285,8 @@ export function start(
   return {
     send(uuid: UUID, text: string, pictures: Uint8Array[]) {
       unanswered.add(uuid)
+      if (turnRuns) moveToBackgroundSoon()
+      turnRuns = true
       const content = [
         ...pictures.map((data) => ({
           type: 'image',

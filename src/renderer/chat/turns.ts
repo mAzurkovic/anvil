@@ -4,12 +4,13 @@ export interface Turn {
   id: string
   startedAt: number
   endedAt: number
-  // The tool calls, and the text before the last of them.
   work: Set<string>
 }
 
 // A message, tool calls that go together, or the line of a finished turn.
 export type Row = TextItem | SideItem | ToolItem[] | Turn
+
+const isReply = (turn: Item[], index: number) => index > 1 && turn[index - 1].kind === 'user'
 
 export function finishedTurns(items: Item[]) {
   const turns: Turn[] = []
@@ -21,7 +22,7 @@ export function finishedTurns(items: Item[]) {
     }
     const work = current
       .slice(0, current.findLastIndex(({ kind }) => kind === 'tool') + 1)
-      .filter(({ kind }) => kind === 'tool' || kind === 'text')
+      .filter(({ kind }, index) => kind === 'tool' || (kind === 'text' && !isReply(current, index)))
     if (work.length) turns.push({ ...item, work: new Set(work.map(({ id }) => id)) })
     current = []
   }

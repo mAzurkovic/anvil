@@ -209,6 +209,8 @@ pre i{font-style:normal}.k{color:light-dark(#0451a5,#9cdcfe)}.s{color:light-dark
 <tr><th>Anvil saves the mode that the agent reports.</th><td>The agent can change the mode itself, for example when the user approves a plan.</td></tr>
 <tr><th>An approval shows the file changes before they occur.</th><td>The user cannot approve a change that is not visible.</td></tr>
 <tr><th>A message during a turn goes directly to the agent.</th><td>The agent already has a queue.</td></tr>
+<tr><th>If a command of Claude still runs 2 seconds after the user sends a message, Anvil moves the command to the background. The command continues.</th><td>Claude Code gives the message to Claude only when the command ends. That can take many minutes.</td></tr>
+<tr><th>The chat shows the thinking of Claude when it arrives with text.</th><td>Claude writes short notes on its work in this way. Without them, an answer to a message can be invisible.</td></tr>
 <tr><th>A message that starts with <code>/btw</code> is a side question. Claude Code answers it from a copy of the conversation, and the work continues. The chat keeps the answer, but Claude does not remember it.</th><td>Claude reads a usual message only between two steps, and can continue with no answer.</td></tr>
 <tr><th>Anvil asks before it closes, deletes or quits when an agent works. Then it stops the agent, and forces it after 5 seconds. A shutdown of the Mac asks nothing.</th><td>Work can be lost, and no agent must continue out of view.</td></tr>
 <tr><th>After a crash, sessions that worked become <code>ready</code> with a notice. Open approvals close. Anvil does not send the prompt again.</th><td>The agent can have completed some of the work.</td></tr>

@@ -49,6 +49,7 @@ export class FakeClaude {
   promptsBeforeStop: number[] = []
   changes: object[] = []
   sideQuestions: { id: string; question: string }[] = []
+  movesToBackground = 0
   refusal?: string
   initialize?: { promptSuggestions?: boolean }
   private unread: string[] = []
@@ -75,6 +76,7 @@ export class FakeClaude {
           this.sideQuestions.push({ id: message.request_id, question: message.request.question })
           return
         }
+        if (subtype === 'background_tasks') this.movesToBackground++
         if (subtype === 'set_model') this.changes.push({ model })
         if (subtype === 'set_permission_mode') this.changes.push({ mode })
         if (subtype === 'apply_flag_settings') this.changes.push(settings)
@@ -134,6 +136,21 @@ export class FakeClaude {
       error,
       message: { role: 'assistant', content: [{ type: 'text', text }] }
     })
+  }
+
+  openNote() {
+    const content_block = { type: 'thinking', thinking: '', signature: '' }
+    this.send({ type: 'stream_event', event: { type: 'content_block_start', index: 0, content_block } })
+  }
+
+  addNote(thinking: string) {
+    const delta = { type: 'thinking_delta', thinking }
+    this.send({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta } })
+  }
+
+  completeNote(thinking: string) {
+    const content = [{ type: 'thinking', thinking, signature: 's' }]
+    this.send({ type: 'assistant', message: { role: 'assistant', content } })
   }
 
   startAction(id: string, name: string, input: object) {
