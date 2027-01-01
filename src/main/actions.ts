@@ -2,6 +2,7 @@ import type { SDKAssistantMessage, SDKUserMessage } from '@anthropic-ai/claude-a
 import type {
   AskUserQuestionInput,
   AskUserQuestionOutput,
+  BashInput,
   FileEditOutput,
   FileReadOutput,
   FileWriteOutput,
@@ -47,7 +48,8 @@ export function summarize(name: string, input: Record<string, unknown>, folder: 
 
 export function startAction({ id, name, input }: ToolUse, folder: string): ToolItem {
   const summary = summarize(name, input as Record<string, unknown>, folder)
-  return { id, kind: 'tool', name, summary, state: 'running' }
+  const description = name === 'Bash' ? (input as Partial<BashInput>).description : undefined
+  return { id, kind: 'tool', name, summary, description, state: 'running' }
 }
 
 export function markLines(mark: '+' | '-', text: string) {

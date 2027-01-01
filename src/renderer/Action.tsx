@@ -60,12 +60,15 @@ export const Action = memo(function Action({ item, open, grouped, onToggle, onOp
   const changes = item.changes?.length ? <ChangeBox changes={item.changes} /> : null
   const output = item.output && !changes ? <TextBox text={item.output} /> : null
   const hidden = grouped ? (changes ?? output) : item.state === 'done' ? output : null
-  const canOpen = shortened || hidden !== null
+  const command = item.description ? <TextBox text={item.summary} /> : null
+  const canOpen = shortened || hidden !== null || command !== null
 
   const line = (
     <>
       <span className="action-name">{item.name}</span>
-      {item.name === 'Bash' ? (
+      {item.description ? (
+        <span className="action-summary">{item.description}</span>
+      ) : item.name === 'Bash' ? (
         <Command text={item.summary} full={open && canOpen} onMeasure={setShortened} />
       ) : (
         item.summary && (
@@ -104,6 +107,7 @@ export const Action = memo(function Action({ item, open, grouped, onToggle, onOp
           >
             {line}
           </summary>
+          {command}
           {hidden}
         </details>
       ) : (

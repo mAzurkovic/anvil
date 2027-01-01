@@ -1438,6 +1438,31 @@ h1 {
   color: var(--weak);
 }
 
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--box-line);
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+.side-label {
+  color: var(--weak);
+  font-size: 12px;
+}
+
+.side-question {
+  font-weight: 500;
+  white-space: pre-wrap;
+}
+
+.side-failed {
+  color: var(--red);
+  white-space: pre-wrap;
+}
+
 .work-status {
   display: flex;
   align-items: center;

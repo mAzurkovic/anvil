@@ -86,6 +86,20 @@ test('opens and closes the output by mouse and keyboard, and closes it after a r
   await expect(box(page)).toBeHidden()
 })
 
+test('shows what a command is for, and the command and its output when it opens', async ({ page, claude }) => {
+  claude.startAction('a', 'Bash', { command: 'cat > /tmp/a.sh', description: 'Write the script' })
+  await expect(parts(page)).toHaveText(['Bash', 'Write the script', 'running'])
+  await line(page).click()
+  await expect(box(page)).toHaveText('cat > /tmp/a.sh')
+  claude.failAction('a', 'no space')
+  await expect(box(page)).toHaveText(['cat > /tmp/a.sh', 'no space'])
+  claude.startAction('b', 'Bash', { command: 'npm test', description: 'Run the tests' })
+  await expect(group(page)).toHaveText('Ran 2 commandsRun the tests')
+  claude.completeAction('b', 'passed')
+  await line(page).click()
+  await expect(box(page)).toHaveText(['npm test', 'passed'])
+})
+
 test('shows output as plain text in a box that scrolls', async ({ page, claude }) => {
   const output = `<b>bold</b> **stars** https://example.com ![x](https://example.com/x.png)${' long'.repeat(200)}\n${'line\n'.repeat(100)}`
   claude.startAction('a', 'Bash', { command: 'cat a' })

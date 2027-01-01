@@ -44,6 +44,13 @@ function findCommands(commands: SlashCommand[], typed: string): Completion[] {
   }))
 }
 
+// Claude Code does not list this command, because Anvil must show its answer.
+const sideQuestion: SlashCommand = {
+  name: 'btw',
+  description: 'Ask a quick question while the work continues',
+  argumentHint: '<question>'
+}
+
 // A folder has no space after it, so the user can continue with a file in it.
 function toFile({ path }: { path: string }): Completion {
   const quote = /\s/.test(path) ? '"' : ''
@@ -51,10 +58,18 @@ function toFile({ path }: { path: string }): Completion {
   return { text: `@${quote}${path}${end}`, name: path, description: '' }
 }
 
-export async function complete(folder: string, word: string, terminal?: Promise<Terminal>) {
+export async function complete(
+  folder: string,
+  word: string,
+  canAskSideQuestion: boolean,
+  terminal?: Promise<Terminal>
+) {
   try {
     const messages = (await helperFor(folder, terminal)) as FilesQuery
-    if (word[0] === '/') return findCommands(await messages.supportedCommands(), word.slice(1))
+    if (word[0] === '/') {
+      const commands = await messages.supportedCommands()
+      return findCommands(canAskSideQuestion ? [sideQuestion, ...commands] : commands, word.slice(1))
+    }
     const query = word.replace(/^@"?/, '')
     const { response } = await messages.request({ subtype: 'file_suggestions', query })
     return response.suggestions.map(toFile)

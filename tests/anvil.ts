@@ -47,6 +47,7 @@ export class FakeClaude {
   answers: { id: string; behavior: string; message?: string; answers?: object }[] = []
   promptsBeforeStop: number[] = []
   changes: object[] = []
+  sideQuestions: { id: string; question: string }[] = []
   refusal?: string
   initialize?: { promptSuggestions?: boolean }
   private unread: string[] = []
@@ -69,6 +70,10 @@ export class FakeClaude {
         if (message.request.subtype === 'initialize') this.initialize = message.request
         if (message.request.subtype === 'interrupt') this.promptsBeforeStop.push(this.prompts.length)
         const { subtype, model, mode, settings } = message.request
+        if (subtype === 'side_question') {
+          this.sideQuestions.push({ id: message.request_id, question: message.request.question })
+          return
+        }
         if (subtype === 'set_model') this.changes.push({ model })
         if (subtype === 'set_permission_mode') this.changes.push({ mode })
         if (subtype === 'apply_flag_settings') this.changes.push(settings)
@@ -87,6 +92,12 @@ export class FakeClaude {
   private reply(request_id: string, error?: string) {
     const response = error ? { subtype: 'error', request_id, error } : { subtype: 'success', request_id, response: { commands: [], models: [] } }
     this.write({ type: 'control_response', response })
+  }
+
+  answerSideQuestion(text: string | null, index = this.sideQuestions.length - 1) {
+    const response = { response: text, synthetic: false }
+    const { id: request_id } = this.sideQuestions[index]
+    this.write({ type: 'control_response', response: { subtype: 'success', request_id, response } })
   }
 
   private write(message: object) {

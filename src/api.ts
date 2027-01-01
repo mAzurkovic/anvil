@@ -10,6 +10,8 @@ interface ToolItem {
   kind: 'tool'
   name: string
   summary: string
+  // What the command is for, in the words of the agent.
+  description?: string
   state: 'running' | 'done' | 'failed' | 'denied'
   lines?: number
   changes?: Change[]
@@ -35,6 +37,16 @@ interface ApprovalItem {
   answer: 'allow' | 'deny' | 'closed' | null
 }
 
+// A question that does not change the work. The agent does not remember it.
+interface SideItem {
+  id: string
+  kind: 'side'
+  question: string
+  state: 'running' | 'done' | 'failed'
+  // The answer, or why there is none.
+  text: string
+}
+
 // Saved after the last item of a turn.
 interface TurnItem {
   id: string
@@ -43,7 +55,7 @@ interface TurnItem {
   endedAt: number
 }
 
-type Item = TextItem | ToolItem | ApprovalItem | TurnItem
+type Item = TextItem | ToolItem | ApprovalItem | SideItem | TurnItem
 
 interface Change {
   // The file, in an approval of more than one file.
@@ -206,6 +218,7 @@ interface AnvilApi {
   isOnDisk(file: File): boolean
   addPicture(data: Uint8Array): Promise<string>
   send(sessionId: string, text: string, pictures?: string[]): Promise<void>
+  askSideQuestion(sessionId: string, question: string): Promise<void>
   // The answers have the text of the question as their key.
   answer(
     sessionId: string,
