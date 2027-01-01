@@ -1,0 +1,11 @@
+# The groups of the merged pull requests in the release notes.
+changelog:
+  categories:
+    - title: New
+      labels: [enhancement]
+    - title: Fixed
+      labels: [bug]
+    - title: Docs
+      labels: [documentation]
+    - title: Other changes
+      labels: ['*']

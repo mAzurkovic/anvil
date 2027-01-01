@@ -9,8 +9,8 @@ export default defineConfig({
   testDir: 'tests',
   testIgnore: process.platform === 'darwin' ? ownCommand : [...ownCommand, ...macOnly],
   fullyParallel: true,
-  // The machines of GitHub are sometimes slow. A test that passes only after a retry shows as flaky.
-  retries: onGitHub ? 2 : 0,
+  reporter: onGitHub ? [['list'], ['github']] : 'list',
+  use: { trace: onGitHub ? 'retain-on-failure' : 'off' },
   timeout: onGitHub || Number(process.env.SCREEN_DELAY_MS) ? 60_000 : 30_000,
   expect: { timeout: onGitHub ? 15_000 : 5_000 }
 })
