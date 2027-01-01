@@ -38,7 +38,7 @@ export function PromptBox({ session, models, problems, sent, promptRef }: {
   const empty = text.trim() === '' && !pictures.length
   const suggestion = question === null && text === '' && parts.length === 1 ? session.suggestion : null
   const canSend = session.folder !== null && question === null && !empty && !adding
-  const canAskSideQuestion = session.options.agent === 'claude' && session.state !== 'new'
+  const canAskSideQuestion = Boolean(session.options.supportsSideQuestions) && session.state !== 'new'
   const placeholder =
     session.state === 'new'
       ? 'Describe a task or ask a question'

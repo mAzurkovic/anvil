@@ -1,8 +1,6 @@
-import { offeredModes, providerModes } from '../shared/providers'
+import { defaultAgent, offeredModes, perAgent, providerModes } from '../shared/providers'
 import { agents } from './agents'
 import type { AgentModel } from './agents/agent'
-import { forgetSettings as forgetAntigravitySettings } from './agents/antigravity/info'
-import { forgetSettings as forgetClaudeSettings } from './agents/claude/info'
 import type { SavedSession } from './storage'
 
 const FIRST_MODELS = 4
@@ -10,10 +8,10 @@ const FIRST_MODELS = 4
 export type ReportedOptions = Options &
   Partial<Pick<SavedSession, 'folder' | 'reportedModel' | 'reportedMode'>>
 
-export const noOptions: Options = { agent: 'claude', model: null, effort: null, mode: null }
+export const noOptions: Options = { agent: defaultAgent, model: null, effort: null, mode: null }
 export const defaults = { ...noOptions }
 
-export const models: Record<Agent, AgentModel[]> = { claude: [], codex: [], antigravity: [] }
+export const models: Record<Agent, AgentModel[]> = perAgent<AgentModel[]>(() => [])
 
 // What each agent uses without a selection, for a folder and a model.
 const agentOptions = new Map<string, Options | null>()
@@ -51,9 +49,7 @@ export function lacksEffort(options: ReportedOptions) {
 }
 
 function supportsAuto(agent: Agent, info?: AgentModel) {
-  if (agent === 'codex') return true
-  if (agent === 'antigravity') return info?.supportsAutoMode ?? true
-  return info?.supportsAutoMode ?? false
+  return info?.supportsAutoMode ?? agents[agent].defaultAutoMode
 }
 
 export function modesOf(options: ReportedOptions) {
@@ -78,7 +74,8 @@ export function shownOptions(options: ReportedOptions): ShownOptions {
     effort: (lacksEffort(options) ? null : effort) ?? own?.effort ?? null,
     efforts: info ? (info.supportedEffortLevels ?? null) : effort ? [effort] : [],
     mode: reportedMode ?? (lacksMode(options) ? null : mode) ?? own?.mode ?? null,
-    modes
+    modes,
+    supportsSideQuestions: Boolean(agents[agent].supportsSideQuestions)
   }
 }
 
@@ -98,8 +95,7 @@ export function offeredMode(agent: Agent, mode: string) {
 
 export function loadAgentOptions(wanted: ReportedOptions[], onLoaded: () => void, again = false) {
   if (again) {
-    forgetClaudeSettings()
-    forgetAntigravitySettings()
+    for (const provider of Object.values(agents)) provider.forgetSettings?.()
   }
   for (const options of wanted) {
     const key = optionsKey(options)
