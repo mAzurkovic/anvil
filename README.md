@@ -91,6 +91,16 @@ npm run test:claude   # sends one short prompt to the real Claude Code, and uses
 npm run test:codex    # sends one short prompt to the real Codex, and uses your OpenAI usage
 ```
 
+The code is in `src/`:
+
+| Folder | Content |
+|---|---|
+| `main` | The app process: the window, the state, the saved data and the requests from the screen |
+| `main/agents` | The connection to Claude Code and to Codex, each in its own folder |
+| `preload` | The link between the app process and the screen |
+| `renderer` | The screen, with a folder for each area and the styles in `styles` |
+| `shared` | The types and values that all parts use |
+
 A development copy (`npm run dev`) saves its chats in a separate file, so it does not change the chats of the installed Anvil.
 
 A push of a version tag, such as `v0.1.0`, builds the Mac app on Linux and publishes a release. Make the tag on a commit of `main` for which the CI and Mac checks passed. If not, the release stops.

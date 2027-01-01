@@ -1,0 +1,91 @@
+.file-panel {
+  flex: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  border-left: 1px solid var(--tab-line);
+}
+
+.file-panel .resizer {
+  position: absolute;
+  inset: 0 auto 0 0;
+}
+
+.file-panel-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 8px 7px 16px;
+  border-bottom: 1px solid var(--tab-line);
+  font-size: 13px;
+}
+
+.file-panel-bar .path {
+  flex: 1;
+  min-width: 0;
+  max-height: 80px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.file-view-button {
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: var(--weak);
+}
+
+.file-view-button[aria-pressed='true'] {
+  background: var(--hover);
+  color: var(--text);
+  font-weight: 500;
+}
+
+.file-panel-bar .close:hover,
+.file-view-button:hover {
+  background: var(--side-hover);
+}
+
+.file-view {
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 16px;
+  overflow: auto;
+  overflow-wrap: break-word;
+  outline-offset: -2px;
+}
+
+.file-view > p {
+  margin: 0;
+  color: var(--weak);
+}
+
+.file-view > img {
+  display: block;
+  max-width: 100%;
+}
+
+.file-view > .action-box {
+  max-height: none;
+  margin: 0;
+}
+
+.file-code {
+  display: flex;
+  width: max-content;
+  font-size: 13px;
+}
+
+.file-code pre {
+  margin: 0;
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.line-numbers {
+  padding-right: 16px;
+  color: var(--faint);
+  text-align: right;
+  user-select: none;
+}

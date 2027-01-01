@@ -1,7 +1,7 @@
 import { open, stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { pictureType } from '../files'
-import { unixLines } from './actions'
+import { pictureType } from '../shared/files'
+import { unixLines } from './agents/changes'
 
 const MAX_TEXT_BYTES = 1_000_000
 const MAX_PICTURE_BYTES = 20_000_000

@@ -1,0 +1,93 @@
+.settings-row .usage-ring {
+  flex: none;
+  padding: 0 2px;
+}
+
+.sidebar .usage-ring svg {
+  stroke: var(--ring-line);
+  stroke-width: 2.5;
+  stroke-linecap: butt;
+}
+
+.usage-ring text {
+  fill: var(--text);
+  stroke: none;
+  font-size: 10px;
+  font-weight: 500;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.usage-color {
+  background: var(--link);
+  stroke: var(--link);
+}
+
+.usage-color.warning {
+  background: var(--red);
+  stroke: var(--red);
+}
+
+.menu.usage {
+  position-area: top span-left;
+  width: calc(var(--width) - 20px);
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+.usage h2,
+.usage p,
+.usage ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usage section + section {
+  margin-top: 12px;
+}
+
+.usage h2 {
+  color: var(--text);
+  font-size: inherit;
+  font-weight: 500;
+}
+
+.usage p,
+.usage li {
+  margin-top: 8px;
+}
+
+.usage-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+li.usage-line {
+  flex-wrap: wrap;
+}
+
+li.usage-line > :last-child {
+  margin-left: auto;
+}
+
+.usage-bar {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--track);
+}
+
+.usage-bar div {
+  height: 100%;
+}
+
+.usage-reset {
+  min-width: 100px;
+  font-size: 12px;
+  text-align: right;
+}

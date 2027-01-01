@@ -1,0 +1,96 @@
+.approval {
+  padding: 16px 18px;
+  border: 1px solid var(--strong-line);
+  border-radius: 10px;
+}
+
+.question {
+  margin-bottom: 10px;
+}
+
+.approval-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.approval-reason {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+
+.approval-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.approval-buttons button {
+  padding: 7px 16px;
+  border: 1px solid var(--strong-line);
+  border-radius: 8px;
+  background: var(--button);
+  font-weight: 600;
+}
+
+.approval-buttons .allow {
+  border-color: var(--main);
+  background: var(--main);
+  color: var(--on-main);
+}
+
+.approval-buttons .allow:disabled {
+  border-color: var(--strong-line);
+  background: var(--strong-line);
+}
+
+.questions fieldset {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.questions fieldset + fieldset {
+  margin-top: 18px;
+}
+
+.questions legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.question-hint {
+  color: var(--weak);
+  font-size: 12px;
+}
+
+.choice,
+.questions input {
+  padding: 8px 12px;
+  border: 1px solid var(--box-line);
+  border-radius: 8px;
+  background: var(--raised);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.choice:hover {
+  background: var(--hover);
+}
+
+.choice[aria-pressed='true'] {
+  border-color: var(--link);
+  background: var(--link-soft);
+}
+
+.choice-label {
+  display: block;
+  font-weight: 500;
+}
+
+.choice-description {
+  color: var(--weak);
+  font-size: 12px;
+}

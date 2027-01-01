@@ -1,0 +1,186 @@
+import { dialog, ipcMain, type BrowserWindow } from 'electron'
+import { resolve } from 'node:path'
+import { fileTools } from '../shared/files'
+import { requestNames, type Requests } from '../shared/requests'
+import { shortPath } from './agents/changes'
+import { complete } from './agents/claude/completions'
+import { answerCloseQuestion, askToCloseSession, askToCloseWorkspace } from './closing'
+import { isFile, namedPath, readContent } from './files'
+import { defaults, lacksEffort } from './options'
+import { answerNewConversation, applyDefaults, askSideQuestion, send, setOptions } from './sessions'
+import {
+  addPicture, addSession, addWorkspace, current, changed, nameOf, removeItems, sessions, sessionsOf, setTheme,
+  stateEvent, updateAgentOptions, workspaces
+} from './state'
+import { updateAllUsage } from './usage'
+
+const requests = (window: BrowserWindow): Requests => ({
+  getState: stateEvent,
+
+  createWorkspace() {
+    current.front = [...workspaces.values()].find(({ folder }) => !folder) ?? addWorkspace(null)
+    changed()
+  },
+
+  renameWorkspace(workspaceId, newName) {
+    const workspace = workspaces.get(workspaceId)
+    if (!workspace) return
+    const name = newName.trim()
+    if (name && name !== nameOf(workspace)) workspace.name = name
+    changed()
+  },
+
+  setWorkspaceColor(workspaceId, color) {
+    const workspace = workspaces.get(workspaceId)
+    if (!workspace) return
+    workspace.color = color
+    changed()
+  },
+
+  moveWorkspace(workspaceId, step) {
+    const order = [...workspaces.values()]
+    const from = order.findIndex(({ id }) => id === workspaceId)
+    const to = from + step
+    if (from < 0 || !order[to]) return
+    ;[order[from], order[to]] = [order[to], order[from]]
+    workspaces.clear()
+    for (const workspace of order) workspaces.set(workspace.id, workspace)
+    changed()
+  },
+
+  closeWorkspace(workspaceId) {
+    const workspace = workspaces.get(workspaceId)
+    if (workspace && !current.closeQuestion) askToCloseWorkspace(workspace)
+  },
+
+  createSession(workspaceId = current.front.id) {
+    const workspace = workspaces.get(workspaceId)
+    if (!workspace || current.closeQuestion) return
+    current.front = workspace
+    const unsent = sessionsOf(workspace).find(({ state }) => state === 'new')
+    workspace.front = unsent?.id ?? addSession(workspace.id, workspace.folder)
+    changed()
+    // The user can have changed the settings of the agents.
+    updateAgentOptions(true)
+  },
+
+  renameSession(sessionId, title) {
+    const session = sessions.get(sessionId)
+    const newTitle = title.trim()
+    if (!session || !newTitle) return
+    session.title = newTitle
+    changed()
+  },
+
+  showSession(sessionId) {
+    const session = sessions.get(sessionId)
+    if (!session || current.closeQuestion) return
+    current.front = workspaces.get(session.workspaceId)!
+    current.front.front = sessionId
+    changed()
+  },
+
+  closeSession(sessionId = current.front.front) {
+    const session = sessions.get(sessionId)
+    if (session && !current.closeQuestion) askToCloseSession(session)
+  },
+
+  answerCloseQuestion,
+
+  async selectFolder(sessionId) {
+    const { filePaths } = await dialog.showOpenDialog(window, { properties: ['openDirectory'] })
+    const session = sessions.get(sessionId)
+    if (filePaths.length && session?.state === 'new') {
+      session.folder = filePaths[0]
+      changed()
+    }
+  },
+
+  setOptions(sessionId, patch) {
+    const session = sessions.get(sessionId)
+    if (session) return setOptions(session, patch)
+  },
+
+  setDefaults(patch) {
+    Object.assign(defaults, patch)
+    if ('model' in patch && lacksEffort(defaults)) defaults.effort = null
+    applyDefaults()
+    changed()
+  },
+
+  setTheme(theme) {
+    setTheme(theme)
+    changed()
+  },
+
+  setSound(on) {
+    current.sound = on
+    changed()
+  },
+
+  updateUsage: updateAllUsage,
+
+  loadItems: (sessionId) => [...(sessions.get(sessionId)?.items.values() ?? [])],
+
+  async findFile(sessionId, itemId, name) {
+    const session = sessions.get(sessionId)
+    const item = session?.items.get(itemId)
+    if (!session?.folder || item?.kind !== 'text') return
+    const path = namedPath(item.text, name, session.folder)
+    if (path && (await isFile(path))) return shortPath(path, session.folder)
+  },
+
+  readFile(sessionId, itemId, name = '') {
+    const session = sessions.get(sessionId)
+    const item = session?.items.get(itemId)
+    if (!session?.folder) return
+    if (item?.kind === 'text') {
+      const path = namedPath(item.text, name, session.folder)
+      return path ? readContent(path) : undefined
+    }
+    if (item?.kind !== 'tool') return
+    if (item.summary && fileTools.includes(item.name)) {
+      return readContent(resolve(session.folder, item.summary))
+    }
+  },
+
+  complete(sessionId, word) {
+    const session = sessions.get(sessionId)
+    if (session?.agent === 'codex' || (!session?.folder && word[0] === '@')) return []
+    return complete(session?.folder ?? undefined, word, session?.state !== 'new')
+  },
+
+  addPicture,
+
+  send: (sessionId, text, pictures = []) => send(sessionId, { text, pictures }),
+
+  askSideQuestion(sessionId, question) {
+    const session = sessions.get(sessionId)
+    if (!session?.folder || session.agent !== 'claude') return
+    if (session.state === 'new' || session.question !== null) return
+    return askSideQuestion(session, question)
+  },
+
+  answer: (sessionId, itemId, allow, answers) =>
+    sessions.get(sessionId)?.process?.answer(itemId, allow, answers),
+
+  answerQuestion(sessionId, start) {
+    const session = sessions.get(sessionId)
+    if (session) answerNewConversation(session, start)
+  },
+
+  stop: (sessionId) => sessions.get(sessionId)?.process?.stop(),
+
+  removeNotice(sessionId, itemId) {
+    const session = sessions.get(sessionId)
+    if (session?.items.get(itemId)?.kind === 'notice') removeItems(session, [itemId])
+  }
+})
+
+export function handleRequests(window: BrowserWindow) {
+  const handlers = requests(window) as Record<string, (...args: unknown[]) => unknown>
+  for (const name of requestNames) ipcMain.handle(name, (_, ...args) => handlers[name](...args))
+  ipcMain.on('theme', (event) => {
+    event.returnValue = current.theme
+  })
+}

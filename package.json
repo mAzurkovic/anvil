@@ -9,9 +9,9 @@
     "dev": "electron-vite dev",
     "test": "electron-vite build && playwright test",
     "test:slow": "electron-vite build && SCREEN_DELAY_MS=700 playwright test",
-    "test:claude": "electron-vite build && playwright test -c tests-claude",
-    "test:codex": "electron-vite build && playwright test -c tests-codex",
-    "test:app": "npm run package && playwright test -c tests-app",
+    "test:claude": "electron-vite build && playwright test -c tests/claude",
+    "test:codex": "electron-vite build && playwright test -c tests/codex",
+    "test:app": "npm run package && playwright test -c tests/app",
     "package": "electron-vite build && scripts/package.sh",
     "typecheck": "tsc"
   },

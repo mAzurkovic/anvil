@@ -45,7 +45,7 @@ if (delay) {
   // The first state must be as late as the updates. If not, an older update replaces it.
   const handle = ipcMain.handle.bind(ipcMain)
   ipcMain.handle = (channel, listener) =>
-    handle(channel, channel !== 'state' ? listener : async (...args) => {
+    handle(channel, channel !== 'getState' ? listener : async (...args) => {
       const reply = await listener(...args)
       await new Promise((resolve) => setTimeout(resolve, delay))
       return reply
