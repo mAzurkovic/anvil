@@ -1,4 +1,5 @@
 import type { Query, SlashCommand } from '@anthropic-ai/claude-agent-sdk'
+import { findCommands, toFile } from '../completions'
 import { openHelper } from './info'
 
 const IDLE_MS = 60_000
@@ -29,35 +30,14 @@ function helperFor(folder?: string) {
   return helper!.messages
 }
 
-function findCommands(commands: SlashCommand[], typed: string): Completion[] {
-  const text = typed.toLowerCase()
-  const starts = ({ name, aliases = [] }: SlashCommand) =>
-    [name, ...aliases].some((name) => name.toLowerCase().startsWith(text))
-  const includes = ({ name }: SlashCommand) => name.toLowerCase().includes(text)
-  const first = commands.filter(starts)
-  const others = commands.filter((command) => !starts(command) && includes(command))
-  return [...first, ...others].map(({ name, description, argumentHint }) => ({
-    text: `/${name} `,
-    name: `/${name} ${argumentHint}`.trim(),
-    description
-  }))
-}
-
-// Claude Code does not list this command, because Anvil must show its answer.
 const sideQuestion: SlashCommand = {
   name: 'btw',
   description: 'Ask a quick question while the work continues',
   argumentHint: '<question>'
 }
 
-// A folder has no space after it, so the user can continue with a file in it.
-function toFile({ path }: { path: string }): Completion {
-  const quote = /\s/.test(path) ? '"' : ''
-  const end = path.endsWith('/') ? '' : `${quote} `
-  return { text: `@${quote}${path}${end}`, name: path, description: '' }
-}
-
 export async function complete(folder: string | undefined, word: string, canAskSideQuestion: boolean) {
+  if (word[0] !== '/' && word[0] !== '@') return []
   try {
     const messages = (await helperFor(folder)) as FilesQuery
     if (word[0] === '/') {
@@ -66,7 +46,7 @@ export async function complete(folder: string | undefined, word: string, canAskS
     }
     const query = word.replace(/^@"?/, '')
     const { response } = await messages.request({ subtype: 'file_suggestions', query })
-    return response.suggestions.map(toFile)
+    return response.suggestions.map(({ path }) => toFile(path))
   } catch (error) {
     console.error(error)
     closeHelper()

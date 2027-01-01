@@ -61,8 +61,11 @@ export function connect(
 
 export type Connection = ReturnType<typeof connect>
 
-export async function ask<T>(question: (antigravity: Connection) => Promise<T>) {
-  const antigravity = connect(await terminal)
+export async function ask<T>(
+  question: (antigravity: Connection) => Promise<T>,
+  onMessage?: (message: Message) => void
+) {
+  const antigravity = connect(await terminal, onMessage)
   const timer = setTimeout(antigravity.close, REPLY_TIMEOUT_MS)
   try {
     await antigravity.ready

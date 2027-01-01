@@ -35,6 +35,13 @@ export class FakeCodex {
   args: string[][] = []
   requests: { method: string; params: Params }[] = []
   answers: { id: number; result?: object; error?: object }[] = []
+  models = codexModels
+  skills: { name: string; description: string; shortDescription?: string; enabled?: boolean }[] = [
+    { name: 'factory', description: 'Run software factory' },
+    { name: 'my-ship', description: 'Check, then ship' },
+    { name: 'ship', description: 'Ship the workspace', shortDescription: 'Short ship description' },
+    { name: 'disabled-skill', description: 'Should not show', enabled: false }
+  ]
   settings: Params = {
     model: 'gpt-sol',
     approvalPolicy: 'on-request',
@@ -44,7 +51,8 @@ export class FakeCodex {
   }
   replies: Record<string, (params: Params) => Reply> = {
     initialize: () => ({}),
-    'model/list': () => ({ data: codexModels, nextCursor: null }),
+    'model/list': () => ({ data: this.models, nextCursor: null }),
+    'skills/list': ({ cwds }) => ({ data: [{ cwd: cwds?.[0] ?? '/', skills: this.skills }] }),
     'config/read': () => ({ config: {} }),
     'account/read': () => ({ account: { type: 'apiKey' }, requiresOpenaiAuth: true }),
     'thread/start': ({ cwd }) => this.openThread('thread-1', cwd),

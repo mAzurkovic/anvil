@@ -1,10 +1,20 @@
 import type { Page } from '@playwright/test'
-import { expect, selectFolder, test } from './anvil'
+import { execFileSync } from 'node:child_process'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { expect, selectFolder, selectModel, test } from './anvil'
 
 const message = (page: Page) => page.getByRole('textbox', { name: 'Message' })
 const options = (page: Page) => page.getByRole('listbox', { name: 'Suggestions' }).getByRole('option')
 const names = (page: Page) => options(page).locator('.completion-name')
 const selected = (page: Page) => page.locator('.completion[aria-selected="true"] .completion-name')
+
+async function makeFiles(folder: string) {
+  await mkdir(join(folder, 'src'), { recursive: true })
+  await writeFile(join(folder, 'src', 'login.ts'), 'export {}\n')
+  await writeFile(join(folder, 'src', 'logout.ts'), 'export {}\n')
+  await writeFile(join(folder, 'my notes.md'), '# Notes\n')
+}
 
 test('/ shows the commands of Claude Code, and Enter puts one in the prompt and then sends it', async ({ anvil, page, claude, folder }) => {
   await selectFolder(anvil, page, folder)
@@ -45,4 +55,82 @@ test('@ shows files, goes into a folder, and puts quotes around a name with a sp
   await expect(message(page)).toHaveValue('Read @src/login.ts and @"my notes.md" ')
   await message(page).press('ControlOrMeta+z')
   await expect(message(page)).toHaveValue('Read @src/login.ts and @note')
+})
+
+test.describe('with Antigravity and Codex', () => {
+  test.use({ antigravityInstalled: true, codexInstalled: true })
+
+  test('/ shows commands and @ shows files for Antigravity', async ({ anvil, page, antigravity, folder }) => {
+    await makeFiles(folder)
+    await selectModel(page, 'Gemini Neon', 'Antigravity')
+    await message(page).pressSequentially('Read @')
+    await page.waitForTimeout(300)
+    await expect(options(page)).toHaveCount(0)
+    await message(page).fill('')
+    await selectFolder(anvil, page, folder)
+
+    await message(page).pressSequentially('/')
+    await expect(names(page)).toHaveText(['/compact <instructions>', '/factory', '/my-ship', '/ship'])
+    await expect(options(page).nth(1)).toContainText('Run software factory')
+    await message(page).pressSequentially('fac')
+    await expect(names(page)).toHaveText(['/factory'])
+    await message(page).press('Enter')
+    await expect(message(page)).toHaveValue('/factory ')
+    await expect(options(page)).toHaveCount(0)
+    await message(page).pressSequentially('@sr')
+    await expect(names(page)).toHaveText(['src/', 'src/login.ts', 'src/logout.ts'])
+    await message(page).press('Tab')
+    await expect(message(page)).toHaveValue('/factory @src/')
+    await message(page).pressSequentially('logi')
+    await expect(names(page)).toHaveText(['src/login.ts'])
+    await options(page).click()
+    await expect(message(page)).toHaveValue('/factory @src/login.ts ')
+    await message(page).pressSequentially('and @note')
+    await expect(names(page)).toHaveText(['my notes.md'])
+    await message(page).press('Enter')
+    await expect(message(page)).toHaveValue('/factory @src/login.ts and @"my notes.md" ')
+    await message(page).press('Enter')
+    await expect.poll(() => antigravity.prompts).toEqual(['/factory @src/login.ts and @"my notes.md" '])
+  })
+
+  test('/ and $ show skills and @ shows files for Codex', async ({ anvil, page, codex, folder }) => {
+    await makeFiles(folder)
+    await selectFolder(anvil, page, folder)
+    await selectModel(page, 'GPT-6.1 Sol', 'ChatGPT')
+
+    await message(page).pressSequentially('/')
+    await expect(names(page)).toHaveText(['$factory', '$my-ship', '$ship'])
+    await expect(options(page).last()).toContainText('Short ship description')
+    await message(page).pressSequentially('fac')
+    await expect(names(page)).toHaveText(['$factory'])
+    await message(page).press('Enter')
+    await expect(message(page)).toHaveValue('$factory ')
+    await expect(options(page)).toHaveCount(0)
+    await message(page).pressSequentially('and $sh')
+    await expect(names(page)).toHaveText(['$ship', '$my-ship'])
+    await message(page).press('Enter')
+    await expect(message(page)).toHaveValue('$factory and $ship ')
+    await message(page).pressSequentially('@note')
+    await expect(names(page)).toHaveText(['my notes.md'])
+    await message(page).press('Enter')
+    await expect(message(page)).toHaveValue('$factory and $ship @"my notes.md" ')
+    await message(page).press('Enter')
+    await expect.poll(() => codex.prompts).toEqual(['$factory and $ship @"my notes.md" '])
+  })
+
+  test('@ respects .gitignore and skips .git in a git repository', async ({ anvil, page, folder }) => {
+    execFileSync('git', ['init', '-q'], { cwd: folder })
+    await writeFile(join(folder, '.gitignore'), 'ignored.log\nsecret/\n')
+    await writeFile(join(folder, 'ignored.log'), 'skip\n')
+    await mkdir(join(folder, 'secret'), { recursive: true })
+    await writeFile(join(folder, 'secret', 'key.txt'), 'skip\n')
+    await writeFile(join(folder, 'app.ts'), 'export {}\n')
+    await selectFolder(anvil, page, folder)
+    await selectModel(page, 'Gemini Neon', 'Antigravity')
+
+    await message(page).pressSequentially('@')
+    await expect(names(page)).toHaveText(['.gitignore', 'app.ts'])
+    await message(page).pressSequentially('ign')
+    await expect(names(page)).toHaveText(['.gitignore'])
+  })
 })

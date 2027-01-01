@@ -4,6 +4,7 @@ import { pictureType } from '../../../shared/files'
 import { terminal } from '../../environment'
 import type { AgentEvent, AgentProcess, StartOptions } from '../agent'
 import { createUpdates } from '../updates'
+import { rememberCommands } from './completions'
 import { AUTH_REQUIRED, connect, Refusal, SESSION_NOT_FOUND, type Connection } from './connection'
 import { extractSnapshot } from './info'
 import { allowOutcome, createPermission, mergeToolCall, toToolItem, type PermissionDecision } from './items'
@@ -135,6 +136,8 @@ export function start(
       const before = mode
       applySnapshot({ configOptions: update.configOptions })
       if (opened && mode !== before) onEvent({ type: 'mode', mode })
+    } else if (update.sessionUpdate === 'available_commands_update') {
+      rememberCommands(folder, update.availableCommands ?? [])
     } else if (update.sessionUpdate === 'compaction_update') {
       const active = update.inProgress || update.status === 'in_progress' || update.status === 'compacting'
       showActivity(active ? 'Making the conversation shorter' : null)

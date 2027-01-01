@@ -6,18 +6,25 @@ interface Word {
 }
 
 // The command or file name before the cursor. A command can only start the prompt.
-function findWord(box: HTMLElement): Word | null {
+function findWord(box: HTMLElement, agent: Agent): Word | null {
   const field = document.activeElement
   if (!(field instanceof HTMLTextAreaElement) || !box.contains(field)) return null
   if (field.classList.contains('code') || field.selectionStart !== field.selectionEnd) return null
   const before = field.value.slice(0, field.selectionStart)
   const isFirst = field === box.querySelector('textarea')
   const text =
-    (isFirst && /^\/\S*$/.exec(before)?.[0]) || /(?<!\S)@(?:"[^"\n]*|[^\s"]*)$/.exec(before)?.[0]
+    (isFirst && /^\/\S*$/.exec(before)?.[0]) ||
+    (agent === 'codex' && /(?<!\S)\$\S*$/.exec(before)?.[0]) ||
+    /(?<!\S)@(?:"[^"\n]*|[^\s"]*)$/.exec(before)?.[0]
   return text ? { start: before.length - text.length, text } : null
 }
 
-export function useCompletions(sessionId: string, box: RefObject<HTMLElement | null>) {
+export function useCompletions(
+  sessionId: string,
+  agent: Agent,
+  folder: string | null,
+  box: RefObject<HTMLElement | null>
+) {
   const [word, setWord] = useState<Word | null>(null)
   const [found, setFound] = useState<Completion[]>([])
   const [selected, setSelected] = useState(0)
@@ -34,14 +41,14 @@ export function useCompletions(sessionId: string, box: RefObject<HTMLElement | n
       setSelected(0)
     })
     return () => { current = false }
-  }, [sessionId, word?.text])
+  }, [sessionId, agent, folder, word?.text])
 
   useEffect(() => {
     list.current?.children[selected]?.scrollIntoView({ block: 'nearest' })
   }, [selected, found])
 
   function update() {
-    const next = findWord(box.current!)
+    const next = findWord(box.current!, agent)
     setWord(next)
     if (!next) setClosedAt(null)
   }

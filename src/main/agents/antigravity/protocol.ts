@@ -48,12 +48,19 @@ export interface PermissionOption {
   kind: 'allow_once' | 'allow_always' | 'reject_once' | 'reject_always'
 }
 
+export interface AvailableCommand {
+  name: string
+  description?: string
+  input?: { hint?: string } | null
+}
+
 export type SessionUpdate =
   | { sessionUpdate: 'agent_message_chunk'; content: { type: string; text?: string }; messageId?: string | null }
   | { sessionUpdate: 'agent_thought_chunk' }
   | ({ sessionUpdate: 'tool_call' | 'tool_call_update' } & ToolCall)
   | { sessionUpdate: 'current_mode_update'; currentModeId: string }
   | { sessionUpdate: 'config_option_update'; configOptions: ConfigOption[] }
+  | { sessionUpdate: 'available_commands_update'; availableCommands?: AvailableCommand[] }
   | { sessionUpdate: 'compaction_update'; status?: string; inProgress?: boolean }
   | { sessionUpdate: 'prompt_suggestions_update'; suggestions?: (string | { text: string })[] }
   | { sessionUpdate: 'notice'; message?: string; text?: string }

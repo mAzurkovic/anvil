@@ -49,6 +49,12 @@ export class FakeAntigravity {
   answers: { id: number; result?: object; error?: object }[] = []
   models = antigravityModels
   availableModes = defaultModes
+  commands: { name: string; description: string; input?: { hint: string } }[] = [
+    { name: 'compact', description: 'Free up context', input: { hint: '<instructions>' } },
+    { name: 'factory', description: 'Run software factory' },
+    { name: 'my-ship', description: 'Check, then ship' },
+    { name: 'ship', description: 'Ship the workspace' }
+  ]
   defaultModel = 'gemini-4-neon'
   defaultMode = 'auto'
   authRequired = false
@@ -97,13 +103,28 @@ export class FakeAntigravity {
           if (method === 'session/new') {
             state = { model: this.defaultModel, effort: this.defaultEffort(this.defaultModel), mode: this.defaultMode }
           }
-          return write({
+          write({
             result: {
               sessionId,
               configOptions: this.configOptionsOf(state),
               modes: { currentModeId: state.mode, availableModes: this.availableModes }
             }
           })
+          setImmediate(() => {
+            if (!socket.destroyed) {
+              socket.write(
+                JSON.stringify({
+                  jsonrpc: '2.0',
+                  method: 'session/update',
+                  params: {
+                    sessionId,
+                    update: { sessionUpdate: 'available_commands_update', availableCommands: this.commands }
+                  }
+                }) + '\n'
+              )
+            }
+          })
+          return
         }
         if (method === 'session/set_config_option') {
           if (params.configId === 'model') {

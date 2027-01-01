@@ -1,8 +1,9 @@
 import { capitalize } from '../../../shared/text'
 import { dataFolder } from '../../environment'
 import { noPlan, type AgentModel } from '../agent'
+import { rememberCommands, warmCommands } from './completions'
 import { AntigravitySignedOut, ask, AUTH_REQUIRED, Refusal, runCommand, type Connection } from './connection'
-import type { ConfigOption, ConfigSelectOption, SessionReply, UsageBucket, UsageData } from './protocol'
+import type { ConfigOption, ConfigSelectOption, Message, SessionReply, SessionUpdate, UsageBucket, UsageData } from './protocol'
 
 function selectOptions(option?: ConfigOption): ConfigSelectOption[] {
   if (!option || option.type !== 'select' || !option.options) return []
@@ -40,6 +41,13 @@ export function forgetSettings() {
 }
 
 async function withTempSession<T>(cwd: string, run: (antigravity: Connection, reply: SessionReply) => Promise<T>) {
+  const onMessage = (message: Message) => {
+    if (message.method !== 'session/update') return
+    const update = (message.params as { update?: SessionUpdate } | undefined)?.update
+    if (update?.sessionUpdate === 'available_commands_update') {
+      rememberCommands(cwd, update.availableCommands ?? [])
+    }
+  }
   return ask(async (antigravity) => {
     let reply: SessionReply
     try {
@@ -53,7 +61,7 @@ async function withTempSession<T>(cwd: string, run: (antigravity: Connection, re
     } finally {
       if (reply.sessionId) await antigravity.request('session/close', { sessionId: reply.sessionId }).catch(() => {})
     }
-  })
+  }, onMessage)
 }
 
 export function loadModels(): Promise<AgentModel[]> {
@@ -98,6 +106,7 @@ export function loadModels(): Promise<AgentModel[]> {
 }
 
 export async function loadOptions(folder: string | null, model: string | null): Promise<Options | null> {
+  warmCommands(folder ?? undefined)
   const key = JSON.stringify([folder, model])
   const cached = cachedOptions.get(key) ?? (folder ? cachedOptions.get(JSON.stringify([null, model])) : undefined)
   if (cached) return cached
