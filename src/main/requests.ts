@@ -2,8 +2,8 @@ import { dialog, ipcMain, type BrowserWindow } from 'electron'
 import { resolve } from 'node:path'
 import { fileTools } from '../shared/files'
 import { requestNames, type Requests } from '../shared/requests'
+import { agents } from './agents'
 import { shortPath } from './agents/changes'
-import { complete } from './agents/claude/completions'
 import { answerCloseQuestion, askToCloseSession, askToCloseWorkspace } from './closing'
 import { isFile, namedPath, readContent } from './files'
 import { defaults, lacksEffort, lacksMode } from './options'
@@ -147,8 +147,8 @@ const requests = (window: BrowserWindow): Requests => ({
 
   complete(sessionId, word) {
     const session = sessions.get(sessionId)
-    if (session?.agent !== 'claude' || (!session.folder && word[0] === '@')) return []
-    return complete(session.folder ?? undefined, word, session.state !== 'new')
+    if (!session || (!session.folder && word[0] === '@')) return []
+    return agents[session.agent].complete(session.folder ?? undefined, word, session.state !== 'new')
   },
 
   addPicture,

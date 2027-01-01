@@ -31,7 +31,7 @@ export function PromptBox({ session, models, problems, sent, promptRef }: {
   const [draft, setDraft] = useState(emptyDraft)
   const [adding, setAdding] = useState(0)
   const box = useRef<HTMLDivElement>(null)
-  const completions = useCompletions(session.id, box)
+  const completions = useCompletions(session.id, session.options.agent, session.folder, box)
   const lastAddition = useRef(Promise.resolve())
   const { question } = session
   const { pictures } = question ?? draft

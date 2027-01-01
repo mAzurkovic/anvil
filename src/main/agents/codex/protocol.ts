@@ -133,3 +133,15 @@ export interface AccountReply {
   account: { type: string; planType?: string } | null
   requiresOpenaiAuth: boolean
 }
+
+export interface SkillMetadata {
+  name: string
+  description?: string
+  shortDescription?: string
+  interface?: { shortDescription?: string }
+  enabled?: boolean
+}
+
+export interface SkillsListReply {
+  data: { cwd: string; skills: SkillMetadata[] }[]
+}
