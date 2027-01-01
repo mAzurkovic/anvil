@@ -17,10 +17,10 @@ import { addPictures, emptyDraft, Pictures } from './Pictures'
 import { toDraft, toText } from './parts'
 import { PromptText } from './PromptText'
 
-export function PromptBox({ session, models, codexProblem, sent, promptRef }: {
+export function PromptBox({ session, models, problems, sent, promptRef }: {
   session: Session
   models: StateEvent['models']
-  codexProblem: StateEvent['codexProblem']
+  problems: StateEvent['problems']
   sent: string[]
   promptRef?: RefObject<HTMLTextAreaElement | null>
 }) {
@@ -228,7 +228,7 @@ export function PromptBox({ session, models, codexProblem, sent, promptRef }: {
         ) : (
           <div className="folder path">{session.folder}</div>
         )}
-        <Options session={session} models={models} codexProblem={codexProblem} />
+        <Options session={session} models={models} problems={problems} />
       </div>
     </div>
   )

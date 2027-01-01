@@ -1,6 +1,6 @@
 import { useRef, type ToggleEvent } from 'react'
 import { shownTime } from '../time'
-import { codexProblems } from '../ui/ModelMenu'
+import { problemText } from '../ui/ModelMenu'
 import { agentName, agents } from '../ui/ProviderIcon'
 
 const WARNING_PERCENT = 80
@@ -11,8 +11,8 @@ function colorClass(percent: number) {
   return percent >= WARNING_PERCENT ? 'usage-color warning' : 'usage-color'
 }
 
-function emptyReason(agent: Agent, missing: boolean, { limits, extra, failed, updatedAt }: Usage) {
-  if (missing) return codexProblems.missing
+function emptyReason(agent: Agent, problem: AgentProblem | null, { limits, extra, failed, updatedAt }: Usage) {
+  if (problem === 'missing' || problem === 'signedOut') return problemText(agent, problem)
   if (limits.length || extra) return null
   if (failed) return `Anvil cannot get the usage from ${agentName(agent)}.`
   return updatedAt
@@ -20,13 +20,13 @@ function emptyReason(agent: Agent, missing: boolean, { limits, extra, failed, up
     : 'Loading usage...'
 }
 
-function UsageSection({ agent, usage, missing }: {
+function UsageSection({ agent, usage, problem }: {
   agent: Agent
   usage: Usage
-  missing: boolean
+  problem: AgentProblem | null
 }) {
   const { plan, limits, extra, failed, updatedAt } = usage
-  const reason = emptyReason(agent, missing, usage)
+  const reason = emptyReason(agent, problem, usage)
 
   return (
     <section aria-label={agentName(agent)}>
@@ -62,10 +62,10 @@ function UsageSection({ agent, usage, missing }: {
   )
 }
 
-export function UsageRing({ usage, agent, codexProblem, focusPrompt }: {
+export function UsageRing({ usage, agent, problems, focusPrompt }: {
   usage: StateEvent['usage']
   agent: Agent
-  codexProblem: StateEvent['codexProblem']
+  problems: StateEvent['problems']
   focusPrompt: () => void
 }) {
   const ring = useRef<HTMLButtonElement>(null)
@@ -110,7 +110,7 @@ export function UsageRing({ usage, agent, codexProblem, focusPrompt }: {
             key={agent}
             agent={agent}
             usage={usage[agent]}
-            missing={agent === 'codex' && codexProblem === 'missing'}
+            problem={problems[agent]}
           />
         ))}
       </div>

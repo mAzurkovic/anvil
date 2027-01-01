@@ -75,11 +75,14 @@ test('keeps the basic environment when the shell stops', async ({ home }) => {
   })
 })
 
-test('finds Codex in PATH', async ({ home }) => {
+test('finds Codex and Antigravity in PATH', async ({ home }) => {
   await writeFile(join(home, '.zprofile'), 'export PATH="$HOME/tools:/usr/bin:/bin"\n')
   expect((await read(home, '/bin/zsh')).codex).toBeUndefined()
+  expect((await read(home, '/bin/zsh')).antigravity).toBeUndefined()
   await addProgram(join(home, 'tools/codex'))
+  await addProgram(join(home, 'tools/agy'))
   expect((await read(home, '/bin/zsh')).codex).toBe(join(home, 'tools/codex'))
+  expect((await read(home, '/bin/zsh')).antigravity).toBe(join(home, 'tools/agy'))
 })
 
 test('finds the first Claude Code program in PATH, then the one in the home folder', async ({ home }) => {

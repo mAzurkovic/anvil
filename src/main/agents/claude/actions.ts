@@ -8,10 +8,7 @@ import type {
   FileWriteOutput,
   NotebookEditOutput
 } from '@anthropic-ai/claude-agent-sdk/sdk-tools'
-import { structuredPatch } from 'diff'
-import { markLines, shortPath, unixLines } from '../changes'
-
-const COMPARE_TIMEOUT_MS = 1000
+import { compare, markLines, shortPath, unixLines } from '../changes'
 
 type ToolUse = Extract<SDKAssistantMessage['message']['content'][number], { type: 'tool_use' }>
 type ToolResult = Extract<
@@ -44,19 +41,6 @@ export function startAction({ id, name, input }: ToolUse, folder: string): ToolI
   const summary = summarize(name, input as Record<string, unknown>, folder)
   const description = name === 'Bash' ? (input as Partial<BashInput>).description : undefined
   return { id, kind: 'tool', name, summary, description, state: 'running' }
-}
-
-export function replaceAllLines(before: string, after: string): Change[] {
-  return [{ lines: [...markLines('-', before), ...markLines('+', after)] }]
-}
-
-export function compare(before: string, after: string): Change[] {
-  const patch = structuredPatch('', '', before, unixLines(after), '', '', {
-    context: 0,
-    timeout: COMPARE_TIMEOUT_MS
-  })
-  if (!patch) return replaceAllLines(before, after)
-  return patch.hunks.map(({ lines }) => ({ lines: lines.filter((line) => line[0] !== '\\') }))
 }
 
 function outputText({ content = '', is_error }: ToolResult) {

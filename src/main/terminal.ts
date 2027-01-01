@@ -19,6 +19,7 @@ export interface Terminal {
   env: Environment
   claude?: string
   codex?: string
+  antigravity?: string
   failure?: string
 }
 
@@ -114,6 +115,7 @@ export async function readTerminal(account: Account): Promise<Terminal> {
     env,
     claude: findProgram('claude', env, account.home),
     codex: findProgram('codex', env, account.home),
+    antigravity: findProgram('agy', env, account.home),
     failure
   }
 }

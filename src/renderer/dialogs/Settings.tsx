@@ -1,11 +1,10 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
-import { capitalize } from '../../shared/text'
 import { themes } from '../../shared/themes'
 import { CloseButton } from '../ui/buttons'
 import { Icon, slidersIcon } from '../ui/Icon'
 import { ModelMenu } from '../ui/ModelMenu'
 import { agentName } from '../ui/ProviderIcon'
-import { EffortSelect, ModeSelect, modeName } from '../ui/selects'
+import { effortName, EffortSelect, ModeSelect, modeName } from '../ui/selects'
 
 const sections = [
   { name: 'General', icon: slidersIcon },
@@ -34,7 +33,7 @@ async function selectTheme(theme: string) {
   if (theme === latestTheme) dataset.theme = theme
 }
 
-export function Settings({ state: { defaults, claudeModel, models, codexProblem, sound }, onClose }: {
+export function Settings({ state: { defaults, claudeModel, models, problems, sound }, onClose }: {
   state: StateEvent
   onClose: () => void
 }) {
@@ -89,7 +88,7 @@ export function Settings({ state: { defaults, claudeModel, models, codexProblem,
                   agent={agent}
                   model={model}
                   models={models}
-                  codexProblem={codexProblem}
+                  problems={problems}
                   defaultName={claudeDefault}
                   onSelect={window.anvil.setDefaults}
                 />
@@ -98,9 +97,10 @@ export function Settings({ state: { defaults, claudeModel, models, codexProblem,
                 <label>
                   Effort
                   <EffortSelect
+                    agent={agent}
                     effort={effort}
                     efforts={efforts}
-                    unselected={from(agent, own?.effort && capitalize(own.effort))}
+                    unselected={from(agent, own?.effort && effortName(agent, own.effort))}
                     onChange={window.anvil.setDefaults}
                   />
                 </label>
@@ -110,7 +110,7 @@ export function Settings({ state: { defaults, claudeModel, models, codexProblem,
                 <ModeSelect
                   options={defaults}
                   isNew
-                  unselected={from(agent, own?.mode && modeName(own.mode))}
+                  unselected={from(agent, own?.mode && modeName(agent, own.mode))}
                   onChange={window.anvil.setDefaults}
                 />
               </label>

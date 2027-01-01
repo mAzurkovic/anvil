@@ -1,4 +1,6 @@
 import type { AgentEvent, AgentModel, AgentProcess, StartOptions } from './agent'
+import * as antigravity from './antigravity/info'
+import { start as startAntigravity } from './antigravity/session'
 import * as claude from './claude/info'
 import { start as startClaude } from './claude/session'
 import * as codex from './codex/info'
@@ -15,5 +17,6 @@ interface Provider {
 
 export const agents: Record<Agent, Provider> = {
   claude: { name: 'Claude', start: startClaude, ...claude },
-  codex: { name: 'ChatGPT', start: startCodex, ...codex }
+  codex: { name: 'ChatGPT', start: startCodex, ...codex },
+  antigravity: { name: 'Antigravity', start: startAntigravity, ...antigravity }
 }

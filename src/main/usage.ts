@@ -24,4 +24,5 @@ export async function updateUsage(agent: Agent) {
 export function updateAllUsage() {
   updateUsage('claude')
   updateUsage('codex')
+  updateUsage('antigravity')
 }

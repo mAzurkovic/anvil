@@ -94,7 +94,9 @@ interface Model {
   extra: boolean
 }
 
-type Agent = 'claude' | 'codex'
+type Agent = 'claude' | 'codex' | 'antigravity'
+
+type AgentProblem = 'missing' | 'signedOut' | 'failed'
 
 interface Options {
   agent: Agent
@@ -108,7 +110,7 @@ interface ShownOptions extends Options {
   own?: Options | null
   modelName: string | null
   efforts: string[] | null
-  auto: boolean
+  modes: string[]
 }
 
 interface Session {
@@ -162,7 +164,7 @@ interface StateEvent {
   workspaces: Workspace[]
   sessions: Session[]
   models: Record<Agent, Model[]>
-  codexProblem: 'missing' | 'failed' | null
+  problems: Record<Agent, AgentProblem | null>
   defaults: ShownOptions
   sound: boolean
   // The model that Claude Code uses without a selection.

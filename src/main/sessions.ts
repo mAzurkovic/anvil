@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { agents } from './agents'
 import type { AgentEvent } from './agents/agent'
-import { defaults, lacksEffort, listedModel, offeredMode } from './options'
+import { defaults, lacksEffort, lacksMode, listedModel, offeredMode } from './options'
 import {
   addLine, current, changed, defaultTitle, loadPicture, removeItems, savePictures, sessions, setItem, showState,
   workspaces, type OpenSession
@@ -19,6 +19,8 @@ export function applyDefaults() {
     for (const name of optionNames) {
       if (!session.chosen.includes(name)) session[name] = defaults[name]
     }
+    if (lacksEffort(session)) session.effort = null
+    if (lacksMode(session)) session.mode = null
   }
 }
 
@@ -46,6 +48,7 @@ export async function setOptions(session: OpenSession, patch: Partial<Options>) 
     session.chosen = optionNames.filter((name) => name in patch || session.chosen.includes(name))
     Object.assign(session, patch)
     if ('model' in patch && lacksEffort(session)) session.effort = null
+    if (('agent' in patch || 'model' in patch) && lacksMode(session)) session.mode = null
     applyDefaults()
     return changed()
   }
@@ -76,7 +79,7 @@ function reportModel(session: OpenSession, model: string) {
 
 function reportMode(session: OpenSession, mode: string) {
   session.reportedMode = mode
-  if (session.mode) session.mode = offeredMode(mode)
+  if (session.mode) session.mode = offeredMode(session.agent, mode)
 }
 
 function endBackground(session: OpenSession) {
@@ -166,6 +169,7 @@ export function send(sessionId: string, { text, pictures }: Prompt) {
     session.title = words.split(/\s+/).slice(0, 5).join(' ') || 'Picture'
   }
   if (session.state === 'new' && lacksEffort(session)) session.effort = null
+  if (session.state === 'new' && lacksMode(session)) session.mode = null
   workspaces.get(session.workspaceId)!.folder ??= session.folder
   session.turnStartedAt ??= Date.now()
   session.state = 'working'
