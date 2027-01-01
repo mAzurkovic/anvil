@@ -7,8 +7,8 @@ import type {
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { cleanReason, unixLines } from '../changes'
-import { compare, replaceAllLines, summarize } from './actions'
+import { cleanReason, compare, replaceAllLines, unixLines } from '../changes'
+import { summarize } from './actions'
 
 function readText(path: string) {
   try {

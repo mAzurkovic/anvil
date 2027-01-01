@@ -1,11 +1,10 @@
-import { capitalize } from '../../shared/text'
 import { ModelMenu } from '../ui/ModelMenu'
-import { EffortSelect, ModeSelect } from '../ui/selects'
+import { effortName, EffortSelect, ModeSelect } from '../ui/selects'
 
-export function Options({ session, models, codexProblem }: {
+export function Options({ session, models, problems }: {
   session: Session
   models: StateEvent['models']
-  codexProblem: StateEvent['codexProblem']
+  problems: StateEvent['problems']
 }) {
   const { own, agent, model, modelName, effort, efforts, mode } = session.options
   const isNew = session.state === 'new'
@@ -13,7 +12,7 @@ export function Options({ session, models, codexProblem }: {
   const unselected = own === undefined ? '…' : 'Default'
   const shownModel = modelName ?? (own === undefined ? '…' : 'Default model')
   const shownEffort =
-    efforts && (effort || own === null) && `${effort ? capitalize(effort) : 'Default'} effort`
+    efforts && (effort || own === null) && `${effort ? effortName(agent, effort) : 'Default'} effort`
 
   function change(patch: Partial<Options>) {
     window.anvil.setOptions(session.id, patch)
@@ -36,13 +35,14 @@ export function Options({ session, models, codexProblem }: {
         agent={agent}
         model={model}
         models={models}
-        codexProblem={codexProblem}
+        problems={problems}
         defaultName={own && agent === 'claude' ? undefined : 'Default model'}
         fixedAgent={!isNew}
         effort={efforts && (
           <label className="effort">
             Effort
             <EffortSelect
+              agent={agent}
               effort={effort}
               efforts={efforts}
               unselected={own && effort ? undefined : unselected}

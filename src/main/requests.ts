@@ -6,7 +6,7 @@ import { shortPath } from './agents/changes'
 import { complete } from './agents/claude/completions'
 import { answerCloseQuestion, askToCloseSession, askToCloseWorkspace } from './closing'
 import { isFile, namedPath, readContent } from './files'
-import { defaults, lacksEffort } from './options'
+import { defaults, lacksEffort, lacksMode } from './options'
 import { answerNewConversation, applyDefaults, askSideQuestion, send, setOptions } from './sessions'
 import {
   addPicture, addSession, addWorkspace, current, changed, nameOf, removeItems, sessions, sessionsOf, setTheme,
@@ -104,6 +104,7 @@ const requests = (window: BrowserWindow): Requests => ({
   setDefaults(patch) {
     Object.assign(defaults, patch)
     if ('model' in patch && lacksEffort(defaults)) defaults.effort = null
+    if (('agent' in patch || 'model' in patch) && lacksMode(defaults)) defaults.mode = null
     applyDefaults()
     changed()
   },
@@ -146,8 +147,8 @@ const requests = (window: BrowserWindow): Requests => ({
 
   complete(sessionId, word) {
     const session = sessions.get(sessionId)
-    if (session?.agent === 'codex' || (!session?.folder && word[0] === '@')) return []
-    return complete(session?.folder ?? undefined, word, session?.state !== 'new')
+    if (session?.agent !== 'claude' || (!session.folder && word[0] === '@')) return []
+    return complete(session.folder ?? undefined, word, session.state !== 'new')
   },
 
   addPicture,

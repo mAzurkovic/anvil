@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { pictureType } from '../shared/files'
 import { agents } from './agents'
+import { AntigravityMissing, AntigravitySignedOut } from './agents/antigravity/connection'
 import { CodexMissing } from './agents/codex/connection'
 import { updateAlerts } from './alerts'
 import { sendEventsTo } from './events'
@@ -42,11 +43,25 @@ function loadAllModels() {
   loadModels('claude').then(showState).catch(console.error)
   loadModels('codex')
     .then(() => {
-      current.codexProblem = models.codex.length ? null : 'failed'
+      current.problems.codex = models.codex.length ? null : 'failed'
     })
     .catch((error) => {
       console.error(error)
-      current.codexProblem = error instanceof CodexMissing ? 'missing' : 'failed'
+      current.problems.codex = error instanceof CodexMissing ? 'missing' : 'failed'
+    })
+    .then(showState)
+  loadModels('antigravity')
+    .then(() => {
+      current.problems.antigravity = models.antigravity.length ? null : 'failed'
+    })
+    .catch((error) => {
+      console.error(error)
+      current.problems.antigravity =
+        error instanceof AntigravityMissing
+          ? 'missing'
+          : error instanceof AntigravitySignedOut
+            ? 'signedOut'
+            : 'failed'
     })
     .then(showState)
 }

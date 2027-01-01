@@ -7,6 +7,7 @@ import { createServer, type AddressInfo, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
+import { FakeAntigravity } from './antigravity'
 import { FakeCodex } from './codex'
 
 export { expect }
@@ -258,6 +259,9 @@ export const test = base.extend<{
   codex: FakeCodex
   codexInstalled: boolean
   codexPort: number
+  antigravity: FakeAntigravity
+  antigravityInstalled: boolean
+  antigravityPort: number
   models: object[] | null
   claudeSettings: { model: string; efforts: Record<string, string>; mode?: string } | null
   folder: string
@@ -303,6 +307,17 @@ export const test = base.extend<{
     codex.close()
     server.close()
   },
+  antigravity: async ({}, use) => {
+    await use(new FakeAntigravity())
+  },
+  antigravityInstalled: [false, { option: true }],
+  antigravityPort: async ({ antigravity }, use) => {
+    const server = createServer((socket) => antigravity.connect(socket)).listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    await use((server.address() as AddressInfo).port)
+    antigravity.close()
+    server.close()
+  },
   models: [offeredModels, { option: true }],
   claudeSettings: [null, { option: true }],
   folder: async ({}, use) => {
@@ -316,7 +331,18 @@ export const test = base.extend<{
     await rm(folder, { recursive: true, maxRetries: 5 })
   },
   launch: async (
-    { claudePort, usagePort, codexPort, codexInstalled, dataFolder, models, claudeSettings }, use
+    {
+      claudePort,
+      usagePort,
+      codexPort,
+      codexInstalled,
+      antigravityPort,
+      antigravityInstalled,
+      dataFolder,
+      models,
+      claudeSettings
+    },
+    use
   ) => {
     const launched = new Set<ElectronApplication>()
     await use(async (...args) => {
@@ -326,7 +352,12 @@ export const test = base.extend<{
           ...(process.env as Record<string, string>),
           ANVIL_CLAUDE_PATH: join(__dirname, 'fake-claude.mjs'),
           ANVIL_CODEX_PATH: join(__dirname, codexInstalled ? 'fake-codex.mjs' : 'not-installed'),
+          ANVIL_ANTIGRAVITY_PATH: join(
+            __dirname,
+            antigravityInstalled ? 'fake-antigravity.mjs' : 'not-installed'
+          ),
           FAKE_CODEX_PORT: String(codexPort),
+          FAKE_ANTIGRAVITY_PORT: String(antigravityPort),
           FAKE_CLAUDE_PORT: String(claudePort),
           FAKE_USAGE_PORT: String(usagePort),
           FAKE_CLAUDE_MODELS: JSON.stringify(models),
@@ -387,7 +418,11 @@ export async function selectFolder(anvil: ElectronApplication, page: Page, folde
   await expect(page.getByRole('button', { name: folder })).toBeVisible()
 }
 
-export async function sendPrompt(page: Page, agent: FakeClaude | FakeCodex, text: string) {
+export async function sendPrompt(
+  page: Page,
+  agent: FakeClaude | FakeCodex | FakeAntigravity,
+  text: string
+) {
   const count = agent.prompts.length
   const message = page.getByRole('textbox', { name: 'Message' })
   await message.fill(text)

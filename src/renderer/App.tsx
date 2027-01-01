@@ -140,7 +140,7 @@ export function App() {
                 key={session.id}
                 session={session}
                 models={state.models}
-                codexProblem={state.codexProblem}
+                problems={state.problems}
                 items={items.get(session.id) ?? noItems}
                 front={session.id === state.front}
                 shown={session.id === pointedId || lastShown.current.includes(session.id)}

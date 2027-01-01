@@ -1,26 +1,14 @@
-import { capitalize } from '../../shared/text'
+import { effortName, modeInfo, modeName } from '../../shared/providers'
 
-const modes = [
-  { value: 'default', name: 'Ask' },
-  { value: 'acceptEdits', name: 'Accept edits' },
-  { value: 'plan', name: 'Plan' },
-  { value: 'auto', name: 'Auto' }
-]
+export { effortName, modeName }
 
-const reportedModes: Record<string, string> = { fullAccess: 'Full access', custom: 'Custom' }
-
-export function modeName(mode: string) {
-  return modes.find(({ value }) => value === mode)?.name ?? reportedModes[mode] ?? mode
-}
-
-export function ModeSelect({ options: { mode, auto }, isNew, unselected, onChange }: {
+export function ModeSelect({ options: { agent, mode, modes }, isNew, unselected, onChange }: {
   options: ShownOptions
   isNew: boolean
   unselected?: string
   onChange: (patch: Partial<Options>) => void
 }) {
-  const offeredModes = modes.filter(({ value }) => value !== 'auto' || auto)
-  const modeOffered = offeredModes.some(({ value }) => value === mode)
+  const modeOffered = modes.includes(mode ?? '')
 
   return (
     <select
@@ -29,17 +17,25 @@ export function ModeSelect({ options: { mode, auto }, isNew, unselected, onChang
       onChange={({ target }) => onChange({ mode: target.value || null })}
     >
       {unselected && <option value="" hidden={!isNew}>{unselected}</option>}
-      {offeredModes.map(({ value, name }) => <option key={value} value={value}>{name}</option>)}
+      {modes.map((value) => {
+        const info = modeInfo(agent, value)
+        return (
+          <option key={value} value={value} title={info?.description}>
+            {info?.name ?? modeName(agent, value)}
+          </option>
+        )
+      })}
       {mode !== null && !modeOffered && (
         <option value={mode} hidden>
-          {modeName(mode)}
+          {modeName(agent, mode)}
         </option>
       )}
     </select>
   )
 }
 
-export function EffortSelect({ effort, efforts, unselected, onChange }: {
+export function EffortSelect({ agent, effort, efforts, unselected, onChange }: {
+  agent: Agent
   effort: string | null
   efforts: string[]
   unselected?: string
@@ -51,9 +47,11 @@ export function EffortSelect({ effort, efforts, unselected, onChange }: {
       onChange={({ target }) => onChange({ effort: target.value || null })}
     >
       {unselected && <option value="">{unselected}</option>}
-      {efforts.map((level) => <option key={level} value={level}>{capitalize(level)}</option>)}
+      {efforts.map((level) => (
+        <option key={level} value={level}>{effortName(agent, level)}</option>
+      ))}
       {effort !== null && !efforts.includes(effort) && (
-        <option value={effort} hidden>{capitalize(effort)}</option>
+        <option value={effort} hidden>{effortName(agent, effort)}</option>
       )}
     </select>
   )

@@ -11,11 +11,42 @@ const workspaceWrite = {
   excludeSlashTmp: false
 }
 
-export const modes: Record<string, { sandboxPolicy: Sandbox; approvalsReviewer: string; mode: string }> = {
-  default: { sandboxPolicy: readOnly, approvalsReviewer: 'user', mode: 'default' },
-  acceptEdits: { sandboxPolicy: workspaceWrite, approvalsReviewer: 'user', mode: 'default' },
-  plan: { sandboxPolicy: readOnly, approvalsReviewer: 'user', mode: 'plan' },
-  auto: { sandboxPolicy: workspaceWrite, approvalsReviewer: 'auto_review', mode: 'default' }
+const fullAccess = { type: 'dangerFullAccess' }
+
+export const modes: Record<
+  string,
+  { approvalPolicy: string; sandboxPolicy: Sandbox; approvalsReviewer: string; mode: string }
+> = {
+  default: {
+    approvalPolicy: 'on-request',
+    sandboxPolicy: readOnly,
+    approvalsReviewer: 'user',
+    mode: 'default'
+  },
+  acceptEdits: {
+    approvalPolicy: 'on-request',
+    sandboxPolicy: workspaceWrite,
+    approvalsReviewer: 'user',
+    mode: 'default'
+  },
+  plan: {
+    approvalPolicy: 'on-request',
+    sandboxPolicy: readOnly,
+    approvalsReviewer: 'user',
+    mode: 'plan'
+  },
+  auto: {
+    approvalPolicy: 'on-request',
+    sandboxPolicy: workspaceWrite,
+    approvalsReviewer: 'auto_review',
+    mode: 'default'
+  },
+  fullAccess: {
+    approvalPolicy: 'never',
+    sandboxPolicy: fullAccess,
+    approvalsReviewer: 'user',
+    mode: 'default'
+  }
 }
 
 const sandboxTypes = {

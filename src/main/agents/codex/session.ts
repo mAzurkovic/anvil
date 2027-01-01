@@ -246,7 +246,7 @@ export function start(
         model: next.model,
         effort,
         ...(preset && {
-          approvalPolicy: 'on-request',
+          approvalPolicy: preset.approvalPolicy,
           approvalsReviewer: preset.approvalsReviewer,
           sandboxPolicy: preset.sandboxPolicy,
           collaborationMode: {

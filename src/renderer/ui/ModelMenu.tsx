@@ -1,21 +1,34 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
 import { Icon } from './Icon'
-import { agents, ProviderIcon } from './ProviderIcon'
+import { agentName, agents, ProviderIcon } from './ProviderIcon'
 
-export const codexProblems = {
-  missing: 'ChatGPT needs Codex, which is not installed.',
-  failed: 'Anvil cannot get the models from ChatGPT.'
+const missingMessages: Record<Agent, string> = {
+  claude: 'Anvil cannot find Claude Code.',
+  codex: 'ChatGPT needs Codex, which is not installed.',
+  antigravity: 'Antigravity needs agy, which is not installed.'
+}
+
+const signedOutMessages: Record<Agent, string> = {
+  claude: 'Sign in to Claude Code in the terminal.',
+  codex: 'Sign in to ChatGPT: run `codex login` in the terminal.',
+  antigravity: 'Sign in to Antigravity: run `agy` in the terminal.'
+}
+
+export function problemText(agent: Agent, problem: AgentProblem) {
+  if (problem === 'missing') return missingMessages[agent]
+  if (problem === 'signedOut') return signedOutMessages[agent]
+  return `Anvil cannot get the models from ${agentName(agent)}.`
 }
 
 export function ModelMenu({
-  label, control, agent, model, models, codexProblem, defaultName, fixedAgent, effort, onSelect
+  label, control, agent, model, models, problems, defaultName, fixedAgent, effort, onSelect
 }: {
   label: string
   control: ReactNode
   agent: Agent
   model: string | null
   models: StateEvent['models']
-  codexProblem: StateEvent['codexProblem']
+  problems: StateEvent['problems']
   defaultName?: string
   fixedAgent?: boolean
   effort?: ReactNode
@@ -25,7 +38,7 @@ export function ModelMenu({
   const moreId = useId()
   const moreLine = useRef<HTMLButtonElement>(null)
   const [shown, setShown] = useState(agent)
-  const problem = shown === 'codex' && codexProblem
+  const problem = problems[shown]
   const first = models[shown].filter(({ extra }) => !extra)
   const more = models[shown].filter(({ extra }) => extra)
   const shownEffort = shown === agent && effort
@@ -82,7 +95,7 @@ export function ModelMenu({
           <div role="group" aria-label="Model">
             {shown === 'claude' && defaultName && row(null, defaultName)}
             {first.map(({ value, name }) => row(value, name))}
-            {problem && <p>{codexProblems[problem]}</p>}
+            {problem && <p>{problemText(shown, problem)}</p>}
           </div>
           {(shownEffort || more.length > 0) && (
             <div className="models-end">

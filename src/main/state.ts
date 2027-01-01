@@ -26,7 +26,7 @@ export const sessions = new Map<string, OpenSession>()
 const unsavedPictures = new Map<string, Uint8Array<ArrayBuffer>>()
 const noUsage: Usage = { ...noPlan, updatedAt: null, failed: false }
 
-interface AppState extends Pick<StateEvent, 'codexProblem' | 'sound' | 'usage' | 'saveError' | 'closeQuestion'> {
+interface AppState extends Pick<StateEvent, 'problems' | 'sound' | 'usage' | 'saveError' | 'closeQuestion'> {
   front: SavedWorkspace
   theme: string
   quitting: boolean
@@ -34,8 +34,8 @@ interface AppState extends Pick<StateEvent, 'codexProblem' | 'sound' | 'usage' |
 
 export const current = {
   sound: true,
-  codexProblem: null,
-  usage: { claude: noUsage, codex: noUsage },
+  problems: { claude: null, codex: null, antigravity: null },
+  usage: { claude: noUsage, codex: noUsage, antigravity: noUsage },
   saveError: null,
   closeQuestion: null,
   quitting: false
@@ -137,8 +137,12 @@ export function stateEvent(): StateEvent {
       front: workspace.front
     })),
     sessions: [...sessions.values()].map(shownSession),
-    models: { claude: listModels('claude'), codex: listModels('codex') },
-    codexProblem: current.codexProblem,
+    models: {
+      claude: listModels('claude'),
+      codex: listModels('codex'),
+      antigravity: listModels('antigravity')
+    },
+    problems: current.problems,
     defaults: { ...shownOptions(defaults), ...defaults },
     sound: current.sound,
     claudeModel: shownOptions(noOptions).modelName,

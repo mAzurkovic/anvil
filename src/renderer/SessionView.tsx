@@ -7,7 +7,7 @@ import { PromptBox } from './prompt/PromptBox'
 export const SessionView = memo(function SessionView({
   session,
   models,
-  codexProblem,
+  problems,
   items,
   front,
   shown,
@@ -15,7 +15,7 @@ export const SessionView = memo(function SessionView({
 }: {
   session: Session
   models: StateEvent['models']
-  codexProblem: StateEvent['codexProblem']
+  problems: StateEvent['problems']
   items: Item[]
   front: boolean
   shown: boolean
@@ -48,7 +48,7 @@ export const SessionView = memo(function SessionView({
         <PromptBox
           session={session}
           models={models}
-          codexProblem={codexProblem}
+          problems={problems}
           sent={items.flatMap((item) => {
             if (item.kind === 'side') return `/btw ${item.question}`
             return (item.kind === 'user' && item.text) || []

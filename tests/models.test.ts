@@ -89,7 +89,7 @@ test('the keyboard operates the providers and "More models"', async ({ launch, c
   await page.keyboard.press('Space')
   await expect(provider(page, 'ChatGPT')).toBeFocused()
   await expect(buttons(modelMenu(page))).toHaveCount(4)
-  for (let tab = 0; tab < 5; tab++) await page.keyboard.press('Tab')
+  for (let tab = 0; tab < 6; tab++) await page.keyboard.press('Tab')
   await expect(moreModels(page)).toBeFocused()
   for (const key of ['Enter', 'Space']) {
     await page.keyboard.press(key)
@@ -104,7 +104,7 @@ test('the keyboard operates the providers and "More models"', async ({ launch, c
   await page.keyboard.press('Enter')
   for (let tab = 0; tab < 2; tab++) await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
-  for (let tab = 0; tab < 5; tab++) await page.keyboard.press('Tab')
+  for (let tab = 0; tab < 6; tab++) await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   await expect(buttons(moreMenu(page)).first()).toBeFocused()
   await page.keyboard.press('Tab')
