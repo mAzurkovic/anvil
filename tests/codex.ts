@@ -117,7 +117,9 @@ export class FakeCodex {
 
   applySettings(settings: Params) {
     Object.assign(this.settings, settings)
-    this.notify('thread/settings/updated', { threadSettings: { ...this.settings } })
+    const threadSettings = { ...this.settings }
+    // After the reply, so that Anvil has saved the change when it shows it.
+    setImmediate(() => this.notify('thread/settings/updated', { threadSettings }))
   }
 
   write(message: object) {

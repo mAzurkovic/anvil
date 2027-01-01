@@ -255,7 +255,7 @@ export const test = base.extend<{
   claudeSettings: { model: string; efforts: Record<string, string>; mode?: string } | null
   folder: string
   dataFolder: string
-  launch: () => Promise<ElectronApplication>
+  launch: (...args: string[]) => Promise<ElectronApplication>
   anvil: ElectronApplication
   page: Page
 }>({
@@ -312,9 +312,9 @@ export const test = base.extend<{
     { claudePort, usagePort, codexPort, codexInstalled, dataFolder, models, claudeSettings }, use
   ) => {
     const launched = new Set<ElectronApplication>()
-    await use(async () => {
+    await use(async (...args) => {
       const anvil = await _electron.launch({
-        args: [...hiddenArgs, `--user-data-dir=${dataFolder}`],
+        args: [...args, ...hiddenArgs, `--user-data-dir=${dataFolder}`],
         env: {
           ...(process.env as Record<string, string>),
           ANVIL_CLAUDE_PATH: join(__dirname, 'fake-claude.mjs'),

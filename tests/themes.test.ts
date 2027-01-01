@@ -222,16 +222,10 @@ test('the theme is the same after a restart, also for the parts that macOS draws
 test('the window stays hidden until its page has the theme, also after a click on the Dock icon', async ({
   launch
 }) => {
-  const anvil = await launch()
-  const visible = await anvil.evaluate(({ app }) =>
-    new Promise<boolean>((resolve) => {
-      app.once('browser-window-created', (_, window) => {
-        setImmediate(() => app.emit('activate'))
-        window.prependOnceListener('ready-to-show', () => resolve(window.isVisible()))
-      })
-    })
-  )
-  expect(visible).toBe(false)
+  const anvil = await launch('-r', join(__dirname, 'early-activate.cjs'))
+  const visibleTooEarly = () =>
+    anvil.evaluate(() => (globalThis as unknown as { visibleTooEarly?: boolean }).visibleTooEarly)
+  await expect.poll(visibleTooEarly).toBe(false)
   await expect.poll(() =>
     anvil.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible())
   ).toBe(true)
