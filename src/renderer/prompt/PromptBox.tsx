@@ -163,52 +163,54 @@ export function PromptBox({ session, models, problems, sent, promptRef }: {
         {pictures.length > 0 && (
           <Pictures ids={pictures} onRemove={question === null ? removePicture : undefined} />
         )}
-        <div className="prompt-text">
-          <PromptText
-            parts={question ? toDraft(question.text) : parts}
-            promptRef={promptRef}
-            description={suggestion ? 'Press Tab to use the suggestion' : undefined}
-            placeholder={suggestion ?? placeholder}
-            readOnly={question !== null}
-            onChange={setParts}
-            onKeyDown={onKeyDown}
-          />
-          {suggestion && (
-            <div className="suggestion">
-              <span className="suggestion-text" aria-hidden="true">{suggestion}</span>
-              <button
-                type="button"
-                className="suggestion-key"
-                aria-label="Use the suggestion"
-                tabIndex={-1}
-                onClick={() => {
-                  setText(suggestion)
-                  promptRef?.current?.focus()
-                }}
-              >
-                Tab
-                <Icon size={12} box={16}>
-                  <path d="M2 8h9M7.5 4.5 11 8l-3.5 3.5M14 3.5v9" />
-                </Icon>
-              </button>
-            </div>
-          )}
-        </div>
-        <button
-          type="button"
-          className={canStop ? 'stop' : undefined}
-          aria-label={canStop ? 'Stop' : 'Send'}
-          disabled={!canSend && !canStop}
-          onClick={canStop ? ({ detail }) => detail < 2 && window.anvil.stop(session.id) : send}
-        >
-          <Icon>
-            {canStop ? (
-              <rect x="4" y="4" width="8" height="8" rx="1.5" />
-            ) : (
-              <path d="M8 13V3M4 7l4-4 4 4" />
+        <div className="prompt-row">
+          <div className="prompt-text">
+            <PromptText
+              parts={question ? toDraft(question.text) : parts}
+              promptRef={promptRef}
+              description={suggestion ? 'Press Tab to use the suggestion' : undefined}
+              placeholder={suggestion ?? placeholder}
+              readOnly={question !== null}
+              onChange={setParts}
+              onKeyDown={onKeyDown}
+            />
+            {suggestion && (
+              <div className="suggestion">
+                <span className="suggestion-text" aria-hidden="true">{suggestion}</span>
+                <button
+                  type="button"
+                  className="suggestion-key"
+                  aria-label="Use the suggestion"
+                  tabIndex={-1}
+                  onClick={() => {
+                    setText(suggestion)
+                    promptRef?.current?.focus()
+                  }}
+                >
+                  Tab
+                  <Icon size={12} box={16}>
+                    <path d="M2 8h9M7.5 4.5 11 8l-3.5 3.5M14 3.5v9" />
+                  </Icon>
+                </button>
+              </div>
             )}
-          </Icon>
-        </button>
+          </div>
+          <button
+            type="button"
+            className={canStop ? 'stop' : undefined}
+            aria-label={canStop ? 'Stop' : 'Send'}
+            disabled={!canSend && !canStop}
+            onClick={canStop ? ({ detail }) => detail < 2 && window.anvil.stop(session.id) : send}
+          >
+            <Icon>
+              {canStop ? (
+                <rect x="4" y="4" width="8" height="8" rx="1.5" />
+              ) : (
+                <path d="M8 13V3M4 7l4-4 4 4" />
+              )}
+            </Icon>
+          </button>
+        </div>
       </div>
       {draft.problems.length > 0 && (
         <div className="picture-problems" role="alert">{draft.problems.join('\n')}</div>
