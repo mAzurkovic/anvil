@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { agentIds } from '../../shared/providers'
 
 // The logos come from @lobehub/icons-static-svg.
 const providers = {
@@ -19,7 +20,7 @@ const providers = {
   }
 }
 
-export const agents = ['claude', 'codex', 'antigravity'] as const
+export const agents = agentIds
 
 export function agentName(agent: Agent) {
   return providers[agent].name

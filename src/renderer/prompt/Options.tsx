@@ -1,3 +1,4 @@
+import { hasDefaultModelRow } from '../../shared/providers'
 import { ModelMenu } from '../ui/ModelMenu'
 import { effortName, EffortSelect, ModeSelect } from '../ui/selects'
 
@@ -36,7 +37,7 @@ export function Options({ session, models, problems }: {
         model={model}
         models={models}
         problems={problems}
-        defaultName={own && agent === 'claude' ? undefined : 'Default model'}
+        defaultName={own && hasDefaultModelRow(agent) ? undefined : 'Default model'}
         fixedAgent={!isNew}
         effort={efforts && (
           <label className="effort">

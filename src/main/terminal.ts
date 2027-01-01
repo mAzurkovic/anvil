@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { accessSync, constants, existsSync, statSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
+import { perAgent, providerPrograms } from '../shared/providers'
 
 const TIME_LIMIT_MS = 10_000
 const LATE_OUTPUT_MS = 500
@@ -15,13 +16,10 @@ interface Account {
   env: Environment
 }
 
-export interface Terminal {
+export type Terminal = {
   env: Environment
-  claude?: string
-  codex?: string
-  antigravity?: string
   failure?: string
-}
+} & Record<Agent, string | undefined>
 
 function terminalLanguage(locale: string) {
   const language = `${locale.replaceAll('-', '_')}.UTF-8`
@@ -113,9 +111,7 @@ export async function readTerminal(account: Account): Promise<Terminal> {
   )
   return {
     env,
-    claude: findProgram('claude', env, account.home),
-    codex: findProgram('codex', env, account.home),
-    antigravity: findProgram('agy', env, account.home),
+    ...perAgent((agent) => findProgram(providerPrograms[agent], env, account.home)),
     failure
   }
 }

@@ -1,11 +1,13 @@
-import type { ElectronApplication, Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 import type { MenuItem } from 'electron'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import {
-  chooseInFolderWindow,
   confirmClose,
   expect,
   FakeClaude,
   isRunning,
+  selectFolder,
   sendPrompt,
   startConversation,
   test
@@ -19,12 +21,6 @@ const addButton = (page: Page) => page.locator('.tabs .add')
 const closeButton = (page: Page, title: string) =>
   page.locator('.tabs').getByRole('button', { name: `Close ${title}`, exact: true })
 const visible = (page: Page, selector: string) => page.locator(selector).filter({ visible: true })
-
-async function selectFolder(anvil: ElectronApplication, page: Page, current: string, folder: string) {
-  await chooseInFolderWindow(anvil, [folder])
-  await page.getByRole('button', { name: current }).click()
-  await expect(page.getByRole('button', { name: folder })).toBeVisible()
-}
 
 async function startNext(page: Page, claudes: FakeClaude[], text: string) {
   const claude = new FakeClaude(`conversation-${claudes.length + 1}`)
@@ -110,7 +106,7 @@ test.describe('work in two sessions', () => {
 test.describe('name', () => {
   test('is the first 5 words of the first prompt and does not change later', async ({ anvil, page, claude, folder }) => {
     await expect(titles(page)).toHaveText(['New session'])
-    await selectFolder(anvil, page, 'Select a folder', folder)
+    await selectFolder(anvil, page, folder)
     await sendPrompt(page, claude, '  Fix\nthe   login\tbug in the web client')
     expect(await titles(page).textContent()).toBe('Fix the login bug in')
     await expect(closeButton(page, 'Fix the login bug in')).toBeVisible()
@@ -209,8 +205,10 @@ test.describe('new session', () => {
   test.beforeEach(({ anvil, page, claude, folder }) => startConversation(anvil, page, claude, folder))
 
   test('is the unsent one, with its text and folder, when there is one', async ({ anvil, page, folder }) => {
+    const other = join(folder, 'api')
+    await mkdir(other)
     await addButton(page).click()
-    await selectFolder(anvil, page, folder, '/code/api')
+    await selectFolder(anvil, page, other)
     await message(page).fill('Unsent')
     for (const open of [() => addButton(page).click(), () => page.keyboard.press('Meta+t')]) {
       await tabs(page).first().click()
@@ -220,7 +218,7 @@ test.describe('new session', () => {
         await expect(message(page)).toHaveValue('Unsent')
         await expect(message(page)).toBeFocused()
       }
-      await expect(page.getByRole('button', { name: '/code/api' })).toBeVisible()
+      await expect(page.getByRole('button', { name: other })).toBeVisible()
       await expect(tabs(page)).toHaveCount(2)
     }
   })
@@ -332,10 +330,12 @@ test('has no menu item that uses Command-W', async ({ anvil, page }) => {
 })
 
 test('a reload during work keeps the tabs, their chats and the front tab', async ({ anvil, page, claude, claudes, folder }) => {
+  const other = join(folder, 'api')
+  await mkdir(other)
   await startConversation(anvil, page, claude, folder)
   const second = await startNext(page, claudes, 'Second')
   await addButton(page).click()
-  await selectFolder(anvil, page, folder, '/code/api')
+  await selectFolder(anvil, page, other)
   await tabs(page).nth(1).click()
   await expect(frontTab(page)).toHaveText('Second')
   await message(page).fill('Unsent')
@@ -355,7 +355,7 @@ test('a reload during work keeps the tabs, their chats and the front tab', async
   await expect(visible(page, '.answer')).toHaveText(['Before during after'])
   await expect(page.getByRole('status')).toHaveText(/\d+s$/)
   await tabs(page).last().click()
-  await expect(page.getByRole('button', { name: '/code/api' })).toBeVisible()
+  await expect(page.getByRole('button', { name: other })).toBeVisible()
   expect([claude.starts.length, second.starts.length]).toEqual([1, 1])
 })
 

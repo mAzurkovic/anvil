@@ -1,11 +1,13 @@
-import { dialog, ipcMain, type BrowserWindow } from 'electron'
+import { ipcMain } from 'electron'
 import { resolve } from 'node:path'
 import { fileTools } from '../shared/files'
 import { requestNames, type Requests } from '../shared/requests'
 import { agents } from './agents'
 import { shortPath } from './agents/changes'
+import { findCommands, sideQuestionCommand } from './agents/completions'
 import { answerCloseQuestion, askToCloseSession, askToCloseWorkspace } from './closing'
 import { isFile, namedPath, readContent } from './files'
+import { expandHome, isDirectory, listFolder } from './folders'
 import { defaults, lacksEffort, lacksMode } from './options'
 import {
   answerNewConversation, answerQuestions, applyDefaults, askSideQuestion, send, setOptions
@@ -16,7 +18,7 @@ import {
 } from './state'
 import { updateAllUsage } from './usage'
 
-const requests = (window: BrowserWindow): Requests => ({
+const requests: Requests = {
   getState: stateEvent,
 
   createWorkspace() {
@@ -89,13 +91,18 @@ const requests = (window: BrowserWindow): Requests => ({
 
   answerCloseQuestion,
 
-  async selectFolder(sessionId) {
-    const { filePaths } = await dialog.showOpenDialog(window, { properties: ['openDirectory'] })
+  listFolder(sessionId, path, base) {
     const session = sessions.get(sessionId)
-    if (filePaths.length && session?.state === 'new') {
-      session.folder = filePaths[0]
-      changed()
-    }
+    return listFolder(session?.folder ?? null, path, base)
+  },
+
+  async selectFolder(sessionId, folder) {
+    const session = sessions.get(sessionId)
+    if (session?.state !== 'new' || !folder) return
+    const target = resolve(expandHome(folder))
+    if (!(await isDirectory(target))) return
+    session.folder = target
+    changed()
   },
 
   setOptions(sessionId, patch) {
@@ -147,10 +154,15 @@ const requests = (window: BrowserWindow): Requests => ({
     }
   },
 
-  complete(sessionId, word) {
+  async complete(sessionId, word) {
     const session = sessions.get(sessionId)
     if (!session || (!session.folder && word[0] === '@')) return []
-    return agents[session.agent].complete(session.folder ?? undefined, word, session.state !== 'new')
+    const canAskSideQuestion = Boolean(agents[session.agent].supportsSideQuestions) && session.state !== 'new'
+    const found = await agents[session.agent].complete(session.folder ?? undefined, word, canAskSideQuestion)
+    if (word[0] !== '/' || !canAskSideQuestion) return found
+    const side = findCommands([sideQuestionCommand], word.slice(1))
+    if (!side.length || found.some(({ text }) => text === side[0].text)) return found
+    return [...side, ...found]
   },
 
   addPicture,
@@ -159,7 +171,7 @@ const requests = (window: BrowserWindow): Requests => ({
 
   askSideQuestion(sessionId, question) {
     const session = sessions.get(sessionId)
-    if (!session?.folder || session.agent !== 'claude') return
+    if (!session?.folder || !agents[session.agent].supportsSideQuestions) return
     if (session.state === 'new' || session.question !== null) return
     return askSideQuestion(session, question)
   },
@@ -182,10 +194,10 @@ const requests = (window: BrowserWindow): Requests => ({
     const session = sessions.get(sessionId)
     if (session?.items.get(itemId)?.kind === 'notice') removeItems(session, [itemId])
   }
-})
+}
 
-export function handleRequests(window: BrowserWindow) {
-  const handlers = requests(window) as Record<string, (...args: unknown[]) => unknown>
+export function handleRequests() {
+  const handlers = requests as unknown as Record<string, (...args: unknown[]) => unknown>
   for (const name of requestNames) ipcMain.handle(name, (_, ...args) => handlers[name](...args))
   ipcMain.on('theme', (event) => {
     event.returnValue = current.theme

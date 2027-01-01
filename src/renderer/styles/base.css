@@ -105,7 +105,8 @@ main {
 .notice svg,
 .sidebar svg,
 .file-panel-bar svg,
-.settings :is(.settings-bar, nav) svg {
+.settings :is(.settings-bar, nav) svg,
+.folder-explorer svg {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;

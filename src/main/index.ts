@@ -2,9 +2,8 @@ import { app, net, protocol } from 'electron'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { pictureType } from '../shared/files'
+import { agentIds } from '../shared/providers'
 import { agents } from './agents'
-import { AntigravityMissing, AntigravitySignedOut } from './agents/antigravity/connection'
-import { CodexMissing } from './agents/codex/connection'
 import { updateAlerts } from './alerts'
 import { sendEventsTo } from './events'
 import { models } from './options'
@@ -40,30 +39,19 @@ async function loadModels(agent: Agent) {
 }
 
 function loadAllModels() {
-  loadModels('claude').then(showState).catch(console.error)
-  loadModels('codex')
-    .then(() => {
-      current.problems.codex = models.codex.length ? null : 'failed'
-    })
-    .catch((error) => {
-      console.error(error)
-      current.problems.codex = error instanceof CodexMissing ? 'missing' : 'failed'
-    })
-    .then(showState)
-  loadModels('antigravity')
-    .then(() => {
-      current.problems.antigravity = models.antigravity.length ? null : 'failed'
-    })
-    .catch((error) => {
-      console.error(error)
-      current.problems.antigravity =
-        error instanceof AntigravityMissing
-          ? 'missing'
-          : error instanceof AntigravitySignedOut
-            ? 'signedOut'
-            : 'failed'
-    })
-    .then(showState)
+  for (const agent of agentIds) {
+    const provider = agents[agent]
+    loadModels(agent)
+      .then(() => {
+        if (provider.reportEmptyModels) current.problems[agent] = models[agent].length ? null : 'failed'
+      })
+      .catch((error) => {
+        console.error(error)
+        const problem = provider.classifyProblem?.(error) ?? null
+        if (problem !== null) current.problems[agent] = problem
+      })
+      .then(showState)
+  }
 }
 
 app.whenReady().then(() => {
@@ -76,7 +64,7 @@ app.whenReady().then(() => {
   const window = openWindow()
   sendEventsTo(window)
   handleQuit(window)
-  handleRequests(window)
+  handleRequests()
 
   updateAlerts(stateEvent())
   loadAllModels()

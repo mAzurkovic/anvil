@@ -28,8 +28,10 @@ export const newView = (): ChatView => ({
   turns: new Set()
 })
 
-export function Chat({ sessionId, view, items, onOpenFile }: {
+export function Chat({ sessionId, agent, canContinue, view, items, onOpenFile }: {
   sessionId: string
+  agent: Agent
+  canContinue: boolean
   view: ChatView
   items: Item[]
   onOpenFile: OpenFileHandler
@@ -55,6 +57,12 @@ export function Chat({ sessionId, view, items, onOpenFile }: {
     !ids.isDisjointFrom(openActions) || !ids.isDisjointFrom(openGroups)
   const isTurnOpen = ({ id, work }: Turn) => openTurns.has(id) || isOpen(work)
   const rows = toRows(chatItems, finishedTurns(items), isTurnOpen)
+  const lastUserIndex = items.findLastIndex((item) => item.kind === 'user')
+  const activeLimitId = canContinue
+    ? items
+        .slice(lastUserIndex + 1)
+        .findLast((item) => item.kind === 'notice' && item.limit?.interrupted)?.id
+    : undefined
 
   // A turn stays open when the user closes the last open part of it.
   const keepTurnOpen = useCallback((id: string) => {
@@ -102,8 +110,16 @@ export function Chat({ sessionId, view, items, onOpenFile }: {
       )
     }
     if (!Array.isArray(row)) {
-      if (row.kind === 'side') return <SideQuestion key={row.id} item={row} />
-      return <Message key={row.id} sessionId={sessionId} item={row} onOpenFile={onOpenFile} />
+      if (row.kind === 'side') return <SideQuestion key={row.id} agent={agent} item={row} />
+      return (
+        <Message
+          key={row.id}
+          sessionId={sessionId}
+          item={row}
+          canContinue={row.id === activeLimitId}
+          onOpenFile={onOpenFile}
+        />
+      )
     }
     const grouped = row.length > 1
     const actions = row.map((item) => (

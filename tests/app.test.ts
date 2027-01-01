@@ -50,7 +50,7 @@ test('shows the first screen after the state event arrives', async ({ page }) =>
     problems: { claude: null, codex: 'missing', antigravity: 'missing' },
     defaults: expect.objectContaining({ model: null, modelName: null, effort: null, mode: null }),
     sound: true,
-    claudeModel: null,
+    defaultModels: { claude: null, codex: null, antigravity: null },
     usage: expect.any(Object),
     front: expect.any(String),
     saveError: null,

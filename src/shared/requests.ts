@@ -2,7 +2,7 @@
 export const requestNames = [
   'getState', 'createWorkspace', 'renameWorkspace', 'setWorkspaceColor', 'moveWorkspace',
   'closeWorkspace', 'createSession', 'renameSession', 'showSession', 'closeSession',
-  'answerCloseQuestion', 'selectFolder', 'setOptions', 'setDefaults', 'setTheme', 'setSound',
+  'answerCloseQuestion', 'listFolder', 'selectFolder', 'setOptions', 'setDefaults', 'setTheme', 'setSound',
   'updateUsage', 'loadItems', 'findFile', 'readFile', 'complete', 'addPicture', 'send',
   'askSideQuestion', 'answer', 'answerQuestions', 'answerQuestion', 'stop', 'removeNotice'
 ] as const

@@ -11,7 +11,8 @@ export const SessionView = memo(function SessionView({
   items,
   front,
   shown,
-  frontPrompt
+  frontPrompt,
+  onSelectFolder
 }: {
   session: Session
   models: StateEvent['models']
@@ -20,6 +21,7 @@ export const SessionView = memo(function SessionView({
   front: boolean
   shown: boolean
   frontPrompt: RefObject<HTMLTextAreaElement | null>
+  onSelectFolder: () => void
 }) {
   const [view] = useState(newView)
   const [file, setFile] = useState<OpenFile | null>(null)
@@ -41,7 +43,14 @@ export const SessionView = memo(function SessionView({
         ) : (
           // Closing a chat loses an answer that the user did not send.
           (shown || session.state === 'needs' || items.some((item) => item.kind === 'approval' && item.answer === null)) && (
-            <Chat sessionId={session.id} view={view} items={items} onOpenFile={openFile} />
+            <Chat
+              sessionId={session.id}
+              agent={session.options.agent}
+              canContinue={session.state !== 'working' && session.question === null}
+              view={view}
+              items={items}
+              onOpenFile={openFile}
+            />
           )
         )}
         <WorkStatus session={session} items={items} />
@@ -54,6 +63,7 @@ export const SessionView = memo(function SessionView({
             return (item.kind === 'user' && item.text) || []
           })}
           promptRef={front ? frontPrompt : undefined}
+          onSelectFolder={onSelectFolder}
         />
       </div>
       {file && (

@@ -1,8 +1,9 @@
 import { app, dialog, nativeTheme } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { colors } from '../shared/colors'
+import { perAgent } from '../shared/providers'
 import { inboxState } from '../shared/states'
 import { themes } from '../shared/themes'
 import { noPlan, type AgentProcess } from './agents/agent'
@@ -34,8 +35,8 @@ interface AppState extends Pick<StateEvent, 'problems' | 'sound' | 'usage' | 'sa
 
 export const current = {
   sound: true,
-  problems: { claude: null, codex: null, antigravity: null },
-  usage: { claude: noUsage, codex: noUsage, antigravity: noUsage },
+  problems: perAgent<AgentProblem | null>(() => null),
+  usage: perAgent<Usage>(() => noUsage),
   saveError: null,
   closeQuestion: null,
   quitting: false
@@ -101,7 +102,7 @@ export function nameOf({ name, folder }: SavedWorkspace) {
 }
 
 function shortFolder(folder: string | null) {
-  const home = homedir()
+  const home = resolve(homedir())
   return folder && `${folder}/`.startsWith(`${home}/`) ? `~${folder.slice(home.length)}` : folder
 }
 
@@ -139,15 +140,11 @@ export function stateEvent(): StateEvent {
       front: workspace.front
     })),
     sessions: [...sessions.values()].map(shownSession),
-    models: {
-      claude: listModels('claude'),
-      codex: listModels('codex'),
-      antigravity: listModels('antigravity')
-    },
+    models: perAgent(listModels),
     problems: current.problems,
     defaults: { ...shownOptions(defaults), ...defaults },
     sound: current.sound,
-    claudeModel: shownOptions(noOptions).modelName,
+    defaultModels: perAgent((agent) => shownOptions({ agent, model: null, effort: null, mode: null }).modelName),
     usage: current.usage,
     front: current.front.front,
     saveError: current.saveError,

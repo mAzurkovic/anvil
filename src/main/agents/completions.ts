@@ -22,6 +22,12 @@ export interface Command {
   aliases?: string[]
 }
 
+export const sideQuestionCommand: Command = {
+  name: 'btw',
+  description: 'Ask a quick question while the work continues',
+  argumentHint: '<question>'
+}
+
 export function findCommands(commands: Command[], typed: string, prefix = '/'): Completion[] {
   const text = typed.toLowerCase()
   const unique: Command[] = []

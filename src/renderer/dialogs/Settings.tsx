@@ -33,17 +33,17 @@ async function selectTheme(theme: string) {
   if (theme === latestTheme) dataset.theme = theme
 }
 
-export function Settings({ state: { defaults, claudeModel, models, problems, sound }, onClose }: {
+export function Settings({ state: { defaults, defaultModels, models, problems, sound }, onClose }: {
   state: StateEvent
   onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [section, setSection] = useState(sections[0].name)
   const { own, agent, model, modelName, effort, efforts } = defaults
-  const from = (agent: Agent, name?: string | null) =>
-    name ? `${name} (from ${agentName(agent)})` : 'Default'
-  const claudeDefault = from('claude', claudeModel)
-  const shownModel = model === null ? claudeDefault : modelName
+  const from = (provider: Agent, name?: string | null) =>
+    name ? `${name} (from ${agentName(provider)})` : 'Default'
+  const defaultLabel = (provider: Agent) => from(provider, defaultModels[provider])
+  const shownModel = model === null ? defaultLabel(agent) : modelName
 
   useLayoutEffect(() => {
     dialog.current!.showModal()
@@ -89,7 +89,7 @@ export function Settings({ state: { defaults, claudeModel, models, problems, sou
                   model={model}
                   models={models}
                   problems={problems}
-                  defaultName={claudeDefault}
+                  defaultName={defaultLabel}
                   onSelect={window.anvil.setDefaults}
                 />
               </div>

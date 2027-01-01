@@ -1,10 +1,10 @@
 import type { Page } from '@playwright/test'
 import { basename, join } from 'node:path'
 import {
-  chooseInFolderWindow,
   confirmClose,
   expect,
   isRunning,
+  selectFolder,
   sendPrompt,
   startConversation,
   startIn,
@@ -49,9 +49,7 @@ test('starts with one workspace, and its first prompt gives it the name of the f
   await expect(sessionNames(page)).toHaveText(['New session'])
   await expect(page.getByRole('button', { name: 'Select a folder' })).toBeVisible()
   expect((await page.locator('.sidebar').boundingBox())!.width).toBe(296)
-  await chooseInFolderWindow(anvil, [folder])
-  await page.getByRole('button', { name: 'Select a folder' }).click()
-  await expect(page.getByRole('button', { name: folder })).toBeVisible()
+  await selectFolder(anvil, page, folder)
   await expect(names(page)).toHaveText(['New workspace'])
   await sendPrompt(page, claude, 'Hello')
   await expect(names(page)).toHaveText([basename(folder)])

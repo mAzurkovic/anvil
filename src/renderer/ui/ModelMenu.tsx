@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
+import { hasDefaultModelRow } from '../../shared/providers'
 import { Icon } from './Icon'
 import { agentName, agents, ProviderIcon } from './ProviderIcon'
 
@@ -29,7 +30,7 @@ export function ModelMenu({
   model: string | null
   models: StateEvent['models']
   problems: StateEvent['problems']
-  defaultName?: string
+  defaultName?: string | ((agent: Agent) => string | undefined)
   fixedAgent?: boolean
   effort?: ReactNode
   onSelect: (choice: Pick<Options, 'agent' | 'model'>) => void
@@ -42,6 +43,7 @@ export function ModelMenu({
   const first = models[shown].filter(({ extra }) => !extra)
   const more = models[shown].filter(({ extra }) => extra)
   const shownEffort = shown === agent && effort
+  const shownDefault = typeof defaultName === 'function' ? defaultName(shown) : defaultName
 
   function isSelected(value: string | null) {
     return shown === agent && value === model
@@ -93,7 +95,7 @@ export function ModelMenu({
         )}
         <div className="models">
           <div role="group" aria-label="Model">
-            {shown === 'claude' && defaultName && row(null, defaultName)}
+            {hasDefaultModelRow(shown) && shownDefault && row(null, shownDefault)}
             {first.map(({ value, name }) => row(value, name))}
             {problem && <p>{problemText(shown, problem)}</p>}
           </div>

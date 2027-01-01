@@ -1,8 +1,14 @@
+interface LimitNotice {
+  resetsAt: number | null
+  interrupted: boolean
+}
+
 interface TextItem {
   id: string
   kind: 'user' | 'text' | 'notice' | 'info'
   text: string
   pictures?: string[]
+  limit?: LimitNotice
 }
 
 interface ToolItem {
@@ -82,6 +88,24 @@ interface FileContent {
   problem?: string
 }
 
+interface FolderEntry {
+  name: string
+  path: string
+  folder: boolean
+}
+
+interface FolderListing {
+  path: string
+  home: string
+  entries: FolderEntry[]
+  error?: string
+}
+
+interface FolderResult {
+  listing?: FolderListing
+  error?: string
+}
+
 interface Prompt {
   text: string
   pictures: string[]
@@ -124,6 +148,7 @@ interface ShownOptions extends Options {
   modelName: string | null
   efforts: string[] | null
   modes: string[]
+  supportsSideQuestions?: boolean
 }
 
 interface Session {
@@ -180,8 +205,7 @@ interface StateEvent {
   problems: Record<Agent, AgentProblem | null>
   defaults: ShownOptions
   sound: boolean
-  // The model that Claude Code uses without a selection.
-  claudeModel: string | null
+  defaultModels: Record<Agent, string | null>
   usage: Record<Agent, Usage>
   front: string
   saveError: string | null
@@ -220,7 +244,8 @@ interface AnvilApi {
   showSession(sessionId: string): Promise<void>
   closeSession(sessionId?: string): Promise<void>
   answerCloseQuestion(id: string, confirmed: boolean): Promise<void>
-  selectFolder(sessionId: string): Promise<void>
+  listFolder(sessionId: string, path?: string, base?: string): Promise<FolderResult>
+  selectFolder(sessionId: string, folder: string): Promise<void>
   setOptions(sessionId: string, patch: Partial<Options>): Promise<void>
   setDefaults(patch: Partial<Options>): Promise<void>
   setTheme(theme: string): Promise<void>

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { agents } from './agents'
 import type { AgentEvent } from './agents/agent'
+import { parseLimit } from './agents/limits'
 import { defaults, lacksEffort, lacksMode, listedModel, offeredMode } from './options'
 import {
   addLine, current, changed, defaultTitle, loadPicture, removeItems, savePictures, sessions, setItem, showState,
@@ -158,6 +159,38 @@ function endTurn(session: OpenSession, event: Extract<AgentEvent, { type: 'turnE
   changed()
 }
 
+function recordItem(session: OpenSession, item: Item) {
+  if (item.kind !== 'text' && item.kind !== 'notice') return setItem(session, item)
+  const parsed = parseLimit(item.text, item.kind === 'notice', current.usage[session.agent])
+  if (!parsed) return setItem(session, item)
+  const interrupted = session.state === 'working' || session.turnStartedAt !== undefined
+  const previous = [...session.items.values()].findLast(
+    (entry) => entry.kind !== 'turn' && entry.id !== item.id
+  )
+  if (previous?.kind === 'notice' && previous.limit) {
+    if (session.items.has(item.id)) removeItems(session, [item.id])
+    return setItem(session, {
+      ...previous,
+      text: parsed.text,
+      limit: {
+        resetsAt: parsed.resetsAt ?? previous.limit.resetsAt,
+        interrupted: previous.limit.interrupted || interrupted
+      }
+    })
+  }
+  const existing = session.items.get(item.id)
+  const existingLimit = existing?.kind === 'notice' ? existing.limit : undefined
+  setItem(session, {
+    id: item.id,
+    kind: 'notice',
+    text: parsed.text,
+    limit: {
+      resetsAt: parsed.resetsAt ?? existingLimit?.resetsAt ?? null,
+      interrupted: Boolean(existingLimit?.interrupted) || interrupted
+    }
+  })
+}
+
 function onAgentEvent(session: OpenSession, event: AgentEvent) {
   if (current.quitting) return
   if (event.type === 'turnEnd' || (event.type === 'closed' && session.state === 'working')) {
@@ -198,7 +231,7 @@ function onAgentEvent(session: OpenSession, event: AgentEvent) {
     session.background = event.tasks
     showState()
   } else if (event.type === 'item') {
-    setItem(session, event.item)
+    recordItem(session, event.item)
     if (event.item.kind === 'approval') showState()
   } else if (event.type === 'closed' || !event.more) {
     endTurn(session, event)

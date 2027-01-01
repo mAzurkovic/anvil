@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
+import { defaultAgent } from '../shared/providers'
 
 export const optionNames = ['model', 'effort', 'mode'] as const
 
@@ -103,7 +104,7 @@ export function openStorage(file: string) {
         workspaces: read<SavedWorkspace & { inFront: number }>('workspace'),
         sessions: read<Omit<SavedSession, 'chosen'> & { chosen: string | null }>('session').map((session) => ({
           ...session,
-          agent: session.agent ?? 'claude',
+          agent: session.agent ?? defaultAgent,
           unread: Boolean(session.unread),
           chosen: session.chosen
             ? (JSON.parse(session.chosen) as SavedSession['chosen'])
