@@ -1,0 +1,292 @@
+.first-screen .prompt-area {
+  max-width: 760px;
+}
+
+.completions-place {
+  position: relative;
+}
+
+.completions {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 6px;
+  left: 0;
+  max-height: min(290px, 40vh);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: 0 6px 24px rgb(22 25 29 / 12%);
+}
+
+.completion {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.completion:hover,
+.completion[aria-selected='true'] {
+  background: var(--hover);
+}
+
+.completion-name {
+  flex-shrink: 0;
+  max-width: 100%;
+  font-weight: 500;
+}
+
+.completion-name.path {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.completion-description {
+  color: var(--soft);
+  font-size: 12px;
+}
+
+.prompt-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 14px 10px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--box);
+  box-shadow: 0 1px 4px rgb(22 25 29 / 6%);
+}
+
+.prompt-box:focus-within {
+  border-color: var(--edge-line);
+}
+
+.prompt-text {
+  position: relative;
+  display: grid;
+}
+
+.suggestion {
+  position: absolute;
+  inset: 0;
+  padding: 0 2px;
+  overflow: hidden;
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  pointer-events: none;
+}
+
+.suggestion-text {
+  visibility: hidden;
+}
+
+.prompt-box .suggestion-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  height: 20px;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: var(--link-soft);
+  color: var(--link);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+  vertical-align: 1px;
+  pointer-events: auto;
+}
+
+.prompt-box .suggestion-key path {
+  stroke: currentColor;
+}
+
+.prompt-box .suggestion-key:hover {
+  background: var(--link-hover);
+}
+
+.parts {
+  display: grid;
+  min-height: 3lh;
+  max-height: min(12lh, 40vh);
+  overflow-y: auto;
+}
+
+.with-code {
+  gap: 6px;
+  min-height: 0;
+  max-height: 40vh;
+}
+
+.prompt-box textarea {
+  padding: 0 2px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  font-size: 14px;
+  box-sizing: border-box;
+  min-width: 0;
+  overflow-y: hidden;
+  field-sizing: content;
+}
+
+.prompt-box .formatted {
+  color: transparent;
+  caret-color: var(--text);
+}
+
+/* The lines must break at the same places as in the text field.
+   It is above the field, so a selection does not cover the text. */
+.draft {
+  z-index: 1;
+  pointer-events: none;
+  min-width: 0;
+  padding: 0 2px;
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.draft-sign {
+  color: var(--disabled-text);
+}
+
+/* Real bold text is wider, and then the cursor is not at its place. */
+.draft-bold {
+  -webkit-text-stroke: 0.45px currentColor;
+}
+
+/* Without its italic font, the browser slants the normal letters, and they keep their width. */
+@font-face {
+  font-family: 'IBM Plex Sans Slanted';
+  src: url('@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2') format('woff2');
+}
+
+.draft-italic {
+  font-family: 'IBM Plex Sans Slanted', 'IBM Plex Sans', system-ui, sans-serif;
+  font-style: italic;
+}
+
+.draft-mention,
+.sent-mention {
+  color: var(--keyword);
+}
+
+.draft-mention {
+  -webkit-text-stroke: 0.25px currentColor;
+}
+
+.sent-mention {
+  font-weight: 500;
+}
+
+.draft-code {
+  border-radius: 4px;
+  background: var(--draft-code);
+}
+
+.draft-number {
+  color: var(--weak);
+}
+
+.draft-bullet {
+  position: relative;
+  color: transparent;
+}
+
+.draft-bullet::before {
+  content: '•';
+  position: absolute;
+  inset: 0;
+  color: var(--text);
+  text-align: center;
+}
+
+.sent-item {
+  display: flex;
+}
+
+.sent-item > :first-child {
+  flex-shrink: 0;
+  margin-right: 3px;
+}
+
+.sent-item > :last-child {
+  min-width: 0;
+}
+
+.prompt-box .code,
+.prompt pre {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--box-line);
+  border-radius: 8px;
+  background: var(--raised);
+  font: 13px/1.45 'IBM Plex Mono', monospace;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.prompt-box .code:focus {
+  border-color: var(--strong-line);
+}
+
+.prompt-box button {
+  align-self: flex-end;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--main);
+}
+
+.prompt-box .remove-picture {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  background: var(--soft);
+}
+
+.prompt-box .remove-picture path {
+  stroke: var(--raised);
+}
+
+.prompt-box button:disabled {
+  background: var(--strong-line);
+}
+
+.prompt-box .stop {
+  background: #eb5757;
+}
+
+.prompt-box rect {
+  fill: #fff;
+}
+
+.prompt-box path {
+  fill: none;
+  stroke: var(--on-main);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.picture-problems {
+  margin-top: 6px;
+  padding: 0 6px;
+  color: var(--red);
+  font-size: 13px;
+  white-space: pre-line;
+}

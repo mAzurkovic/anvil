@@ -1,0 +1,184 @@
+.action,
+.action-box {
+  font-size: 13px;
+}
+
+.turn,
+.group {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 0;
+  color: var(--weak);
+  text-align: left;
+}
+
+.turn {
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.turn-time {
+  flex: none;
+  font-size: 12px;
+}
+
+.group-state {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.turn:hover .turn-title,
+.group:hover .group-title {
+  color: var(--text);
+}
+
+/* The lines of a folder tree, from a group to each of its tool calls. */
+.grouped {
+  position: relative;
+  margin: -10px 0 0 6px;
+  padding-left: 22px;
+}
+
+.grouped::before,
+.grouped::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  border: 0 solid var(--menu-line);
+}
+
+.grouped::before {
+  top: -8px;
+  bottom: 0;
+  border-left-width: 1px;
+}
+
+.grouped::after {
+  top: 9px;
+  width: 14px;
+  border-top-width: 1px;
+}
+
+.grouped:not(:has(+ .grouped))::before {
+  bottom: auto;
+  height: 17px;
+}
+
+.grouped > div.action-line {
+  padding-left: 21px;
+}
+
+.action-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.action-line:has(.command) {
+  flex-wrap: nowrap;
+}
+
+.action-line:has(.command) > :not(.command) {
+  flex: none;
+}
+
+summary.action-line {
+  cursor: pointer;
+}
+
+summary.action-line::before,
+.turn-title::after,
+.group-title::after {
+  content: '';
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin: 6px 2px 0 0;
+  border: solid var(--weak);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+
+.turn-title::after,
+.group-title::after {
+  display: inline-block;
+  margin: 0 0 2px 9px;
+}
+
+details[open] > summary::before,
+[aria-expanded='true'] > .turn-title::after,
+[aria-expanded='true'] > .group-title::after {
+  transform: rotate(45deg);
+}
+
+.action-name {
+  font-weight: 500;
+}
+
+.action-summary {
+  min-width: 0;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.file-name {
+  display: inline;
+  padding: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.file-name:hover {
+  text-decoration: underline;
+}
+
+.command:not(.full) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  word-break: break-all;
+}
+
+.action-result {
+  color: var(--weak);
+}
+
+.action-box {
+  box-sizing: border-box;
+  max-height: 320px;
+  margin-top: 8px;
+  border: 1px solid var(--box-line);
+  border-radius: 8px;
+  overflow: auto;
+}
+
+.action-box pre {
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 8px 12px;
+  font: inherit;
+}
+
+.action-box pre + pre {
+  border-top: 1px solid var(--box-line);
+}
+
+.change-file {
+  font-weight: 600;
+}
+
+.added {
+  color: var(--green);
+}
+
+.removed {
+  color: var(--red);
+}

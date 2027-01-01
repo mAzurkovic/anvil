@@ -8,8 +8,9 @@ on:
       - package*.json
       - resources/**
       - scripts/**
+      - src/main/environment.ts
       - src/main/terminal.ts
-      - tests-app/**
+      - tests/app/**
       - tests/install.test.ts
       - tests/terminal.test.ts
   push:

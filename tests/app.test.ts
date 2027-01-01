@@ -61,8 +61,8 @@ test('shows the first screen after the state event arrives', async ({ page }) =>
 test('shows an error when the reply is an error', async ({ anvil, page }) => {
   await expect(page.getByRole('heading')).toBeVisible()
   await anvil.evaluate(({ ipcMain }) => {
-    ipcMain.removeHandler('state')
-    ipcMain.handle('state', () => {
+    ipcMain.removeHandler('getState')
+    ipcMain.handle('getState', () => {
       throw new Error('failed')
     })
   })

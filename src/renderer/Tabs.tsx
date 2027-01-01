@@ -1,62 +1,7 @@
-import { useEffect, useRef, type ReactNode } from 'react'
-import { ProviderIcon } from './ProviderIcon'
-import { StateDot } from './StateDot'
-
-export function CloseButton({ label, title = label, onClick }: {
-  label: string
-  title?: string
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      className="close"
-      aria-label={label}
-      title={title}
-      onClick={({ detail }) => detail < 2 && onClick()}
-    >
-      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12">
-        <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
-      </svg>
-    </button>
-  )
-}
-
-export function CloseSession({ id, title }: Pick<Session, 'id' | 'title'>) {
-  return (
-    <CloseButton
-      label={`Close ${title}`}
-      title="Close"
-      onClick={() => window.anvil.closeSession(id)}
-    />
-  )
-}
-
-export function IconButton({ className, label, onClick, children }: {
-  className: string
-  label: string
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button type="button" className={className} aria-label={label} title={label} onClick={onClick}>
-      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">{children}</svg>
-    </button>
-  )
-}
-
-export function SidebarButton({ label, arrow, onClick }: {
-  label: string
-  arrow: string
-  onClick: () => void
-}) {
-  return (
-    <IconButton className="toggle-sidebar" label={label} onClick={onClick}>
-      <rect x="2" y="2" width="12" height="12" rx="2" />
-      <path d={`M6 2v12${arrow}`} />
-    </IconButton>
-  )
-}
+import { useEffect, useRef } from 'react'
+import { CloseSession, IconButton, SidebarButton } from './ui/buttons'
+import { ProviderIcon } from './ui/ProviderIcon'
+import { StateDot } from './ui/StateDot'
 
 export function Tabs({ sessions, front, sidebarOpen, onShowSidebar, onClick }: {
   sessions: Session[]

@@ -28,6 +28,17 @@ export interface SavedItem {
   item: Item
 }
 
+interface SavedState {
+  workspaces: Iterable<SavedWorkspace>
+  sessions: Iterable<SavedSession>
+  front: SavedWorkspace
+  defaults: Options
+  sound: boolean
+  theme: string
+  // Only to save all of them again.
+  items?: SavedItem[]
+}
+
 export function openStorage(file: string) {
   const database = new DatabaseSync(file)
   database.exec(`
@@ -107,15 +118,7 @@ export function openStorage(file: string) {
         }))
       }
     },
-    saveState(
-      workspaces: Iterable<SavedWorkspace>,
-      sessions: Iterable<SavedSession>,
-      front: SavedWorkspace,
-      defaults: Options,
-      sound: boolean,
-      theme: string,
-      items?: SavedItem[]
-    ) {
+    saveState({ workspaces, sessions, front, defaults, sound, theme, items }: SavedState) {
       database.exec('BEGIN IMMEDIATE')
       try {
         database.exec('DELETE FROM workspace; DELETE FROM session')

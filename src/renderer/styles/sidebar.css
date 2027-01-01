@@ -1,0 +1,307 @@
+.sidebar {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  border-right: 1px solid var(--line);
+  background: var(--side);
+  color: var(--side-text);
+  transition: 0.16s ease-out;
+  transition-property: margin-left, visibility;
+}
+
+.sidebar[inert] {
+  margin-left: calc(-1 * var(--width));
+  visibility: hidden;
+}
+
+.workspaces {
+  flex: 1;
+  padding: 0 10px 14px;
+  overflow-y: auto;
+}
+
+.inbox {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-height: 50%;
+  padding: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.inbox-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  height: 26px;
+  padding: 0 8px;
+}
+
+.inbox-count {
+  color: var(--link);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.inbox ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.inbox-row {
+  display: grid;
+  grid-template-columns: auto 1fr fit-content(40%);
+  align-items: center;
+  gap: 1px 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  color: var(--row-text);
+  text-align: left;
+}
+
+.sidebar .inbox-row:hover {
+  background: var(--side-hover);
+  color: var(--text);
+}
+
+.inbox-workspace {
+  color: var(--weak);
+  font-size: 12px;
+}
+
+.inbox-need {
+  grid-column: 2 / -1;
+  color: var(--weak);
+  font-size: 12px;
+}
+
+.inbox-empty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  color: var(--empty-text);
+  font-size: 12px;
+}
+
+.settings-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+}
+
+.settings-row button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.sidebar .settings-row button:hover {
+  background: var(--side-hover);
+  color: var(--text);
+}
+
+.sidebar-title,
+.sidebar-row {
+  display: flex;
+  align-items: center;
+}
+
+.sidebar-title {
+  padding: 0 2px 2px 8px;
+}
+
+.logo {
+  height: 14px;
+  margin: 0 auto;
+}
+
+@media (prefers-color-scheme: dark) {
+  .logo {
+    filter: invert(1);
+  }
+}
+
+.sidebar-row {
+  position: relative;
+  padding-right: 2px;
+  border-radius: 8px;
+}
+
+.sidebar-row:hover:not(:where(.workspace-row)) {
+  background: var(--side-hover);
+  color: var(--text);
+}
+
+.sidebar-row:has([aria-current='true']) {
+  background: var(--row);
+  color: var(--text);
+}
+
+.sidebar-row > .sidebar-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 0 0 2px;
+  text-align: left;
+}
+
+.sidebar-sessions {
+  padding: 0 0 10px;
+  color: var(--row-text);
+}
+
+.sidebar-sessions .sidebar-row {
+  margin-bottom: 1px;
+}
+
+.sidebar-sessions .sidebar-name {
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 4px 0 28px;
+}
+
+.sidebar-sessions .state {
+  margin-right: 2px;
+  margin-left: -20px;
+}
+
+.sidebar-row > .state {
+  margin-left: 8px;
+}
+
+.sidebar-text {
+  flex: 1;
+}
+
+.arrow {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 32px;
+  padding: 0;
+}
+
+.arrow[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+
+.color {
+  flex: none;
+  position: absolute;
+  left: -7px;
+  width: 4px;
+  height: 22px;
+  border-radius: 2px;
+}
+
+.age {
+  flex: none;
+  padding-right: 4px;
+  color: var(--faint);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.count {
+  font-size: 12px;
+}
+
+.sidebar input {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 24px;
+  margin: 6px 0 6px -3px;
+  padding: 0 4px;
+  border: 1px solid var(--link);
+  border-radius: 5px;
+  background: var(--raised);
+  outline: 0;
+}
+
+.sidebar .sidebar-sessions input {
+  margin: 4px 0 4px 23px;
+}
+
+.sidebar .sidebar-sessions .state + input {
+  margin-left: 3px;
+}
+
+.sidebar .open-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 36px;
+  margin-bottom: 14px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--ring-line);
+  border-radius: 8px;
+  text-align: left;
+}
+
+.sidebar .open-search:hover {
+  background: var(--side-hover);
+  color: var(--text);
+}
+
+kbd {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--track);
+  font-size: 11px;
+}
+
+/* The buttons of a row show only when the user points at it or uses the keyboard. */
+.sidebar-row > :is(.rename, .close, .options) {
+  opacity: 0;
+}
+
+.sidebar-row:is(:hover, :focus-within, :has(:popover-open)) > :is(.rename, .close, .options) {
+  opacity: 1;
+}
+
+.sidebar-row > .rename {
+  position: absolute;
+  right: 28px;
+}
+
+.sidebar-row > .close {
+  position: absolute;
+  right: 2px;
+}
+
+.sidebar-row:has(> .close):is(:hover, :focus-within) > .sidebar-name {
+  padding-right: 54px;
+}
+
+.sidebar-row:has(> .close):is(:hover, :focus-within) .age {
+  display: none;
+}
+
+.sidebar :is(.add, .compose, .toggle-sidebar, .options, .rename, .close):hover {
+  background: var(--icon-hover);
+  color: var(--text);
+}

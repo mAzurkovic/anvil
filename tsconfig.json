@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "tests", "tests-app", "tests-claude", "tests-codex", "*.config.ts"]
+  "include": ["src", "tests", "*.config.ts"]
 }

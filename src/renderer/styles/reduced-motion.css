@@ -1,0 +1,15 @@
+@media (prefers-reduced-motion: reduce) {
+  dialog,
+  dialog::backdrop {
+    animation: none;
+  }
+
+  .sidebar {
+    transition: none;
+  }
+
+  .work-dots i,
+  .state {
+    animation: none;
+  }
+}

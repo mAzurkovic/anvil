@@ -1,0 +1,179 @@
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 14px/1.45 'IBM Plex Sans', system-ui, sans-serif;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  border: 0;
+  background: transparent;
+}
+
+::placeholder {
+  color: var(--placeholder);
+}
+
+button:enabled {
+  cursor: pointer;
+}
+
+main {
+  height: 100vh;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / auto minmax(0, 1fr);
+}
+
+#root > p {
+  margin: 48px 20px;
+}
+
+.window-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  margin-bottom: 6px;
+  padding-right: 12px;
+}
+
+.window-bar,
+.beside-buttons {
+  /* The close, minimize and zoom buttons of macOS are there, but not in full screen. */
+  padding-left: max(8px, env(titlebar-area-x, 0px) - 8px);
+}
+
+.resizer {
+  grid-area: 1 / 2;
+  z-index: 2;
+  width: 7px;
+  margin-left: -4px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.resizer:hover,
+.resizer:active,
+.resizer:focus-visible {
+  outline: 0;
+  background: linear-gradient(90deg, transparent 2px, var(--strong-line) 2px 4px, transparent 4px);
+}
+
+.save-error {
+  grid-area: 2 / 1 / auto / -1;
+  margin: 8px;
+}
+
+.workspace {
+  grid-area: 1 / 2;
+  display: flex;
+  flex-direction: column;
+}
+
+.close,
+.rename,
+.add,
+.compose,
+.toggle-sidebar,
+.options {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 6px;
+}
+
+.add,
+.compose,
+.toggle-sidebar,
+.options {
+  width: 32px;
+  height: 32px;
+}
+
+.tabs svg,
+.notice svg,
+.sidebar svg,
+.file-panel-bar svg,
+.settings :is(.settings-bar, nav) svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sessions {
+  flex: 1;
+  position: relative;
+}
+
+.session {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.conversation {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.session[hidden] {
+  visibility: hidden;
+}
+
+.first-screen {
+  box-sizing: border-box;
+  padding-bottom: 12vh;
+  justify-content: center;
+}
+
+h1 {
+  margin: 0 0 22px;
+  font-size: 20px;
+  font-weight: 500;
+  text-align: center;
+}
+
+code,
+kbd,
+.count,
+.inbox-count,
+.inbox-workspace,
+.action,
+.action-box,
+.path {
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+code {
+  font-size: 13px;
+}
+
+.inbox-workspace,
+.inbox-need,
+.sidebar-text,
+.tab-title,
+.work-text,
+.group-state,
+.completion-name,
+.completion-description,
+.result-name,
+.result-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

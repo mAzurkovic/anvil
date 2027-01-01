@@ -1,6 +1,9 @@
 # Old prototype, only to look at
 /prototype/
 
+# Early design pictures, only to look at
+/design/mocks/
+
 node_modules/
 out/
 dist/
