@@ -13,6 +13,7 @@
     "test:codex": "electron-vite build && playwright test -c tests/codex",
     "test:app": "npm run package && playwright test -c tests/app",
     "package": "electron-vite build && scripts/package.sh",
+    "lint": "node scripts/lint.mjs",
     "typecheck": "tsc"
   },
   "devDependencies": {

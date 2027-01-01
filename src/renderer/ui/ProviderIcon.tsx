@@ -1,3 +1,5 @@
+import { useId } from 'react'
+
 // The logos come from @lobehub/icons-static-svg.
 const providers = {
   claude: {
@@ -12,8 +14,8 @@ const providers = {
   },
   antigravity: {
     name: 'Antigravity',
-    color: '#4796e3',
-    path: 'M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z'
+    color: '#3186ff',
+    path: 'M21.751 22.607c1.34 1.005 3.35.335 1.508-1.508C17.73 15.74 18.904 1 12.037 1 5.17 1 6.342 15.74.815 21.1c-2.01 2.009.167 2.511 1.507 1.506 5.192-3.517 4.857-9.714 9.715-9.714 4.857 0 4.522 6.197 9.714 9.715z'
   }
 }
 
@@ -28,10 +30,37 @@ export function agentColor(agent: Agent) {
 }
 
 export function ProviderIcon({ provider }: { provider: Agent }) {
+  const id = useId()
   const { name, color, path } = providers[provider]
   return (
     <svg className="provider" role="img" aria-label={name} width="14" height="14" viewBox="0 0 24 24">
-      <path fill={color} fillRule="evenodd" clipRule="evenodd" d={path} />
+      {provider === 'antigravity' ? (
+        <>
+          <defs>
+            <clipPath id={id}><path d={path} /></clipPath>
+            <radialGradient id={`${id}-g`} cx="24%" cy="38%" r="50%">
+              <stop offset="0%" stopColor="#00b95c" />
+              <stop offset="100%" stopColor="#00b95c" stopOpacity="0" />
+            </radialGradient>
+            <radialGradient id={`${id}-r`} cx="76%" cy="28%" r="46%">
+              <stop offset="0%" stopColor="#fc413d" />
+              <stop offset="100%" stopColor="#fc413d" stopOpacity="0" />
+            </radialGradient>
+            <radialGradient id={`${id}-y`} cx="48%" cy="14%" r="36%">
+              <stop offset="0%" stopColor="#fbbc04" />
+              <stop offset="100%" stopColor="#fbbc04" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          <g clipPath={`url(#${id})`}>
+            <rect width="24" height="24" fill={color} />
+            <rect width="24" height="24" fill={`url(#${id}-g)`} />
+            <rect width="24" height="24" fill={`url(#${id}-r)`} />
+            <rect width="24" height="24" fill={`url(#${id}-y)`} />
+          </g>
+        </>
+      ) : (
+        <path fill={color} fillRule="evenodd" clipRule="evenodd" d={path} />
+      )}
     </svg>
   )
 }

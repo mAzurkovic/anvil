@@ -4,30 +4,12 @@ import { pictureType } from '../../../shared/files'
 import { terminal } from '../../environment'
 import type { AgentEvent, AgentProcess, StartOptions } from '../agent'
 import { createUpdates } from '../updates'
-import { allowResponse, createPermission, type PermissionDecision } from './approvals'
-import {
-  AUTH_REQUIRED,
-  connect,
-  Refusal,
-  SESSION_NOT_FOUND,
-  type Connection
-} from './connection'
+import { AUTH_REQUIRED, connect, Refusal, SESSION_NOT_FOUND, type Connection } from './connection'
 import { extractSnapshot } from './info'
-import { mergeToolCall, toToolItem } from './items'
-import type {
-  ConfigOption,
-  Message,
-  PermissionOption,
-  SessionReply,
-  SessionUpdate,
-  ToolCall
-} from './protocol'
+import { allowOutcome, createPermission, mergeToolCall, toToolItem, type PermissionDecision } from './items'
+import type { ConfigOption, Message, PermissionOption, SessionReply, SessionUpdate, ToolCall } from './protocol'
 
-type SessionOptions = Pick<Options, 'model' | 'effort' | 'mode'>
-
-function isTurboMode(id: string) {
-  return id === 'turbo' || id === 'always-proceed'
-}
+const isTurbo = (id: string) => id === 'turbo' || id === 'always-proceed'
 
 export function start(
   { folder, resumeId, options }: StartOptions,
@@ -38,10 +20,7 @@ export function start(
   const tools = new Map<string, ToolCall>()
   const running = new Map<string, ToolItem>()
   const refused = new Set<string>()
-  const approvals = new Map<
-    string,
-    { requestId: number | string; decision: PermissionDecision }
-  >()
+  const approvals = new Map<string, { requestId: number | string; decision: PermissionDecision }>()
 
   let antigravity: Connection
   let sessionId: string
@@ -75,10 +54,7 @@ export function start(
       show({ ...(action ?? decision.deniedLine), state: 'denied' })
     }
     show({ ...decision.item, answer })
-    antigravity.respond(
-      requestId,
-      answer === 'closed' ? decision.cancelled : decision[answer]
-    )
+    antigravity.respond(requestId, answer === 'closed' ? decision.cancelled : decision[answer])
   }
 
   function closeOpenActions() {
@@ -104,14 +80,14 @@ export function start(
   }
 
   function showFailure(error: Error) {
-    const signedOut = error instanceof Refusal && error.code === AUTH_REQUIRED
-    const advice = signedOut ? 'Sign in to Antigravity: run `agy` in the terminal.' : null
+    const advice = error instanceof Refusal && error.code === AUTH_REQUIRED
+      ? 'Sign in to Antigravity: run `agy` in the terminal.'
+      : null
     showNotice([error.message, advice].filter(Boolean).join('\n'))
   }
 
   function reportTurnEnd() {
-    if (closed) return
-    onEvent({ type: 'turnEnd', more: activePrompts > 0 || unanswered.size > 0 })
+    if (!closed) onEvent({ type: 'turnEnd', more: activePrompts > 0 || unanswered.size > 0 })
   }
 
   function applySnapshot(reply: SessionReply) {
@@ -119,23 +95,14 @@ export function start(
     if (snap.model) model = snap.model
     effort = snap.effort
     if (snap.modes.length) availableModes = snap.modes
-    availableEfforts = snap.efforts.map(({ value }) => value)
-    if (snap.mode && !localTurbo) {
-      mode = isTurboMode(snap.mode) ? 'turbo' : snap.mode
-    }
+    availableEfforts = snap.efforts
+    if (snap.mode && !localTurbo) mode = isTurbo(snap.mode) ? 'turbo' : snap.mode
   }
 
-  function handlePermission(requestId: number | string, params: Record<string, any>) {
-    const toolCall = (params.toolCall ?? {}) as ToolCall
-    const permOptions = (params.options ?? []) as PermissionOption[]
-    if (localTurbo) {
-      antigravity.respond(requestId, allowResponse(permOptions))
-      return
-    }
+  function handlePermission(requestId: number | string, toolCall: ToolCall = { toolCallId: '' }, permOptions: PermissionOption[] = []) {
+    if (localTurbo) return antigravity.respond(requestId, allowOutcome(permOptions))
     flushText()
-    const merged = toolCall.toolCallId
-      ? mergeToolCall(tools.get(toolCall.toolCallId), toolCall)
-      : toolCall
+    const merged = toolCall.toolCallId ? mergeToolCall(tools.get(toolCall.toolCallId), toolCall) : toolCall
     const decision = createPermission(merged, permOptions, folder)
     approvals.set(decision.item.id, { requestId, decision })
     show(decision.item)
@@ -143,70 +110,40 @@ export function start(
 
   function handleUpdate(update: SessionUpdate) {
     if (update.sessionUpdate === 'agent_message_chunk') {
-      const { content, messageId } = update as Extract<
-        SessionUpdate,
-        { sessionUpdate: 'agent_message_chunk' }
-      >
-      if (content?.type !== 'text' || !content.text) return
-      if (openText && messageId && openText.messageId && openText.messageId !== messageId) {
-        flushText()
-      }
-      openText ??= { id: randomUUID(), messageId, text: '' }
-      openText.text += content.text
+      if (update.content.type !== 'text' || !update.content.text) return
+      if (openText && update.messageId && openText.messageId && openText.messageId !== update.messageId) flushText()
+      openText ??= { id: randomUUID(), messageId: update.messageId, text: '' }
+      openText.text += update.content.text
       showSoon({ id: openText.id, kind: 'text', text: openText.text })
       showActivity('Writing')
     } else if (update.sessionUpdate === 'agent_thought_chunk') {
       showActivity('Thinking')
-    } else if (
-      update.sessionUpdate === 'tool_call' ||
-      update.sessionUpdate === 'tool_call_update'
-    ) {
+    } else if (update.sessionUpdate === 'tool_call' || update.sessionUpdate === 'tool_call_update') {
       flushText()
       showActivity(null)
-      const call = update as ToolCall
-      if (!call.toolCallId) return
-      const merged = mergeToolCall(tools.get(call.toolCallId), call)
-      tools.set(call.toolCallId, merged)
-      const denied = merged.status === 'failed' && refused.has(call.toolCallId)
-      const item = toToolItem(merged, folder, denied)
+      if (!update.toolCallId) return
+      const merged = mergeToolCall(tools.get(update.toolCallId), update)
+      tools.set(update.toolCallId, merged)
+      const item = toToolItem(merged, folder, merged.status === 'failed' && refused.has(update.toolCallId))
       if (item.state === 'running') running.set(item.id, item)
       else running.delete(item.id)
       show(item)
-    } else if (update.sessionUpdate === 'current_mode_update') {
-      const { currentModeId } = update as Extract<
-        SessionUpdate,
-        { sessionUpdate: 'current_mode_update' }
-      >
-      if (!localTurbo && currentModeId) {
-        mode = isTurboMode(currentModeId) ? 'turbo' : currentModeId
-        if (opened) onEvent({ type: 'mode', mode })
-      }
+    } else if (update.sessionUpdate === 'current_mode_update' && !localTurbo && update.currentModeId) {
+      mode = isTurbo(update.currentModeId) ? 'turbo' : update.currentModeId
+      if (opened) onEvent({ type: 'mode', mode })
     } else if (update.sessionUpdate === 'config_option_update') {
-      const { configOptions } = update as Extract<
-        SessionUpdate,
-        { sessionUpdate: 'config_option_update' }
-      >
-      const beforeMode = mode
-      applySnapshot({ configOptions })
-      if (opened && mode !== beforeMode) onEvent({ type: 'mode', mode })
+      const before = mode
+      applySnapshot({ configOptions: update.configOptions })
+      if (opened && mode !== before) onEvent({ type: 'mode', mode })
     } else if (update.sessionUpdate === 'compaction_update') {
-      const { status, inProgress } = update as Extract<
-        SessionUpdate,
-        { sessionUpdate: 'compaction_update' }
-      >
-      const compacting = inProgress || status === 'in_progress' || status === 'compacting'
-      showActivity(compacting ? 'Making the conversation shorter' : null)
+      const active = update.inProgress || update.status === 'in_progress' || update.status === 'compacting'
+      showActivity(active ? 'Making the conversation shorter' : null)
     } else if (update.sessionUpdate === 'prompt_suggestions_update') {
-      const { suggestions } = update as Extract<
-        SessionUpdate,
-        { sessionUpdate: 'prompt_suggestions_update' }
-      >
-      const first = suggestions?.[0]
+      const first = update.suggestions?.[0]
       const text = typeof first === 'string' ? first : first?.text
       if (text) onEvent({ type: 'suggestion', text })
-    } else if (update.sessionUpdate === 'notice') {
-      const { message, text } = update as Extract<SessionUpdate, { sessionUpdate: 'notice' }>
-      if (message || text) showNotice((message ?? text)!)
+    } else if (update.sessionUpdate === 'notice' && (update.message || update.text)) {
+      showNotice((update.message ?? update.text)!)
     }
   }
 
@@ -214,25 +151,23 @@ export function start(
     if (closed) return
     if (message.id !== undefined) {
       if (message.method === 'session/request_permission') {
-        return handlePermission(message.id, message.params ?? {})
+        const params = message.params as { toolCall?: ToolCall; options?: PermissionOption[] } | undefined
+        return handlePermission(message.id, params?.toolCall, params?.options)
       }
       return antigravity.refuse(message.id, `Anvil does not support ${message.method}.`)
     }
     if (message.method === 'session/update') {
-      const params = message.params
-      if (params?.sessionId && sessionId && params.sessionId !== sessionId) return
-      if (params?.update) handleUpdate(params.update as SessionUpdate)
+      const params = message.params as { sessionId?: string; update?: SessionUpdate } | undefined
+      if ((!params?.sessionId || !sessionId || params.sessionId === sessionId) && params?.update) {
+        handleUpdate(params.update)
+      }
     }
   }
 
   async function setMode(wanted: string) {
-    const nativeTurbo = availableModes.find(isTurboMode)
+    const nativeTurbo = availableModes.find(isTurbo)
     if (wanted === 'turbo' && !nativeTurbo) {
-      const fallback = availableModes.includes('auto')
-        ? 'auto'
-        : availableModes.includes('accept-edits')
-          ? 'accept-edits'
-          : 'default'
+      const fallback = ['auto', 'accept-edits', 'default'].find((id) => availableModes.includes(id)) ?? 'default'
       if (!availableModes.length || availableModes.includes(fallback)) {
         await antigravity.request('session/set_mode', { sessionId, modeId: fallback }).catch(() => {})
       }
@@ -243,10 +178,10 @@ export function start(
     const modeId = wanted === 'turbo' ? nativeTurbo! : wanted
     await antigravity.request('session/set_mode', { sessionId, modeId })
     localTurbo = false
-    mode = isTurboMode(modeId) ? 'turbo' : modeId
+    mode = isTurbo(modeId) ? 'turbo' : modeId
   }
 
-  async function applyOptions(patch: Partial<SessionOptions>) {
+  async function applyOptions(patch: Partial<Pick<Options, 'model' | 'effort' | 'mode'>>) {
     if (patch.model) {
       const reply = await antigravity.request<{ configOptions?: ConfigOption[] }>(
         'session/set_config_option',
@@ -263,33 +198,7 @@ export function start(
       effort = patch.effort
       if (reply?.configOptions) applySnapshot({ configOptions: reply.configOptions })
     }
-    if (patch.mode) {
-      await setMode(patch.mode)
-    }
-  }
-
-  async function openSession(): Promise<SessionReply | undefined> {
-    if (!resumeId) {
-      return antigravity.request<SessionReply>('session/new', { cwd: folder, mcpServers: [] })
-    }
-    try {
-      const resumed = await antigravity.request<SessionReply>('session/resume', {
-        sessionId: resumeId,
-        cwd: folder,
-        mcpServers: []
-      })
-      return { ...resumed, sessionId: resumed.sessionId ?? resumeId }
-    } catch (error) {
-      if (
-        error instanceof Refusal &&
-        (error.code === SESSION_NOT_FOUND || /session not found/i.test(error.message))
-      ) {
-        showNotice(error.message)
-        close([...unanswered])
-        return undefined
-      }
-      throw error
-    }
+    if (patch.mode) await setMode(patch.mode)
   }
 
   async function open() {
@@ -302,8 +211,19 @@ export function start(
     if (!existsSync(folder)) throw new Error(`The folder ${folder} does not exist.`)
     antigravity = connect(found, receive, fail)
     await antigravity.ready
-    const session = await openSession()
-    if (!session || closed) return
+    let session: SessionReply
+    try {
+      session = resumeId
+        ? await antigravity.request<SessionReply>('session/resume', { sessionId: resumeId, cwd: folder, mcpServers: [] })
+        : await antigravity.request<SessionReply>('session/new', { cwd: folder, mcpServers: [] })
+    } catch (error) {
+      if (resumeId && error instanceof Refusal && (error.code === SESSION_NOT_FOUND || /session not found/i.test(error.message))) {
+        showNotice(error.message)
+        return close([...unanswered])
+      }
+      throw error
+    }
+    if (closed) return
     sessionId = session.sessionId ?? resumeId!
     applySnapshot(session)
     try {
@@ -348,32 +268,24 @@ export function start(
     }
   }
 
-  async function change(patch: Partial<Options>): Promise<Partial<Options>> {
-    if (!opened || closed) return {}
-    await applyOptions(patch)
-    return patch.mode ? { mode } : {}
-  }
-
   return {
     async send(uuid: UUID, text: string, pictures: Uint8Array[]) {
       unanswered.add(uuid)
       waiting.add(uuid)
       const prompt = [
-        ...pictures.map((data) => ({
-          type: 'image',
-          data: Buffer.from(data).toString('base64'),
-          mimeType: pictureType(data)
-        })),
+        ...pictures.map((data) => ({ type: 'image', data: Buffer.from(data).toString('base64'), mimeType: pictureType(data) })),
         ...(text.trim() ? [{ type: 'text', text }] : [])
       ]
       await lastChange
       if (waiting.delete(uuid) && opened && !closed) startTurn(uuid, prompt)
     },
-    answer(itemId: string, allow: boolean) {
-      settle(itemId, allow ? 'allow' : 'deny')
-    },
+    answer: (itemId: string, allow: boolean) => settle(itemId, allow ? 'allow' : 'deny'),
     change(patch: Partial<Options>) {
-      const result = lastChange.then(() => change(patch))
+      const result = lastChange.then(async () => {
+        if (!opened || closed) return {}
+        await applyOptions(patch)
+        return patch.mode ? { mode } : {}
+      })
       lastChange = result.catch(() => {})
       return result
     },

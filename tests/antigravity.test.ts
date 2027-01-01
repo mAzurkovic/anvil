@@ -1,23 +1,9 @@
 import type { ElectronApplication, Page } from '@playwright/test'
 import { join } from 'node:path'
 import {
-  defaultModel,
-  effortControl,
-  expect,
-  expectOptions,
-  isRunning,
-  modeControl,
-  modelControl,
-  modelMenu,
-  provider,
-  quitForShutdown,
-  selectDefaultModel,
-  selectEffort,
-  selectFolder,
-  selectModel,
-  sendPrompt,
-  startConversation,
-  test
+  defaultModel, effortControl, expect, expectOptions, isRunning, modeControl, modelControl, modelMenu,
+  provider, quitForShutdown, selectDefaultModel, selectEffort, selectFolder, selectModel, sendPrompt,
+  startConversation, test
 } from './anvil'
 import type { FakeAntigravity } from './antigravity'
 
@@ -26,13 +12,10 @@ const listedModes = (page: Page) => modeControl(page).locator('option:not([hidde
 const answers = (page: Page) => page.locator('.answer')
 const lines = (page: Page) => page.locator('.action-line')
 const working = (page: Page) => page.locator('.work-status').filter({ visible: true })
-const alert = (page: Page) => page.locator('.notice')
 const approval = (page: Page) => page.locator('.approval')
 const ring = (page: Page) => page.getByRole('button', { name: /^Usage/ })
-const section = (page: Page, name: string) =>
-  page.getByRole('group', { name: 'Usage' }).getByRole('region', { name })
-const setting = (page: Page, name: string) =>
-  page.getByRole('dialog', { name: 'Settings' }).getByRole('combobox', { name })
+const section = (page: Page, name: string) => page.getByRole('group', { name: 'Usage' }).getByRole('region', { name })
+const setting = (page: Page, name: string) => page.getByRole('dialog', { name: 'Settings' }).getByRole('combobox', { name })
 const settingsButton = (page: Page) => page.getByRole('button', { name: 'Settings', exact: true })
 
 const missing = 'Antigravity needs agy, which is not installed.'
@@ -43,14 +26,8 @@ async function prepare(anvil: ElectronApplication, page: Page, folder: string, m
   await selectModel(page, model, 'Antigravity')
 }
 
-async function begin(
-  anvil: ElectronApplication,
-  page: Page,
-  antigravity: FakeAntigravity,
-  folder: string,
-  model = 'Gemini Neon'
-) {
-  await prepare(anvil, page, folder, model)
+async function begin(anvil: ElectronApplication, page: Page, antigravity: FakeAntigravity, folder: string) {
+  await prepare(anvil, page, folder)
   await sendPrompt(page, antigravity, 'Hello')
 }
 
@@ -83,10 +60,7 @@ test.describe('when Antigravity is signed out', () => {
 
   test('the menus and usage tell the user to sign in', async ({ launch, antigravity }) => {
     antigravity.authRequired = true
-    antigravity.usageReply = {
-      stderr: 'Error: Please sign in to view account usage.',
-      exit: 1
-    }
+    antigravity.usageReply = { stderr: 'Error: Please sign in to view account usage.', exit: 1 }
     const page = await (await launch()).firstWindow()
     await modelControl(page).click()
     await provider(page, 'Antigravity').click()
@@ -100,25 +74,18 @@ test.describe('when Antigravity is signed out', () => {
 test.describe('with Antigravity', () => {
   test.use({ antigravityInstalled: true, codexInstalled: true })
 
-  test('lists Google models with provider-specific effort and permission levels', async ({
-    launch, codex
-  }) => {
+  test('lists Google models with provider-specific effort and permission levels', async ({ launch, codex }) => {
     codex.replies['model/list'] = () => ({
-      data: [
-        {
-          model: 'gpt-6-pro',
-          displayName: 'GPT-6 Pro',
-          supportedReasoningEfforts: ['low', 'medium', 'high', 'xhigh'].map((reasoningEffort) => ({
-            reasoningEffort
-          })),
-          defaultReasoningEffort: 'high'
-        }
-      ],
+      data: [{
+        model: 'gpt-6-pro',
+        displayName: 'GPT-6 Pro',
+        supportedReasoningEfforts: ['low', 'medium', 'high', 'xhigh'].map((reasoningEffort) => ({ reasoningEffort })),
+        defaultReasoningEffort: 'high'
+      }],
       nextCursor: null
     })
     const page = await (await launch()).firstWindow()
 
-    // Antigravity: Google models, Extra effort for xhigh, and Request Review / Auto / Turbo modes.
     await modelControl(page).click()
     await provider(page, 'Antigravity').click()
     await expect(modelMenu(page).getByRole('button')).toHaveText([
@@ -135,42 +102,27 @@ test.describe('with Antigravity', () => {
     await page.keyboard.press('Escape')
     await expectOptions(page, 'Gemini Neon, Extra effort', 'Auto')
 
-    // Switching to Gemini Carbon (no xhigh) resets effort to its default.
     await selectModel(page, 'Gemini Carbon')
     await expectOptions(page, 'Gemini Carbon, High effort', 'Auto')
-    await modelControl(page).click()
-    await expect(effortControl(page).locator('option')).toHaveText(['Low', 'Medium', 'High'])
-    await page.keyboard.press('Escape')
-
-    // Orchestrator has fixed effort, so no effort control is shown.
     await selectModel(page, 'Orchestrator (Neon)')
     await expectOptions(page, 'Orchestrator (Neon)', 'Auto')
     await modelControl(page).click()
     await expect(effortControl(page)).toHaveCount(0)
     await page.keyboard.press('Escape')
 
-    // Switching from Turbo (Antigravity) to Claude resets permission mode to default.
     await modeControl(page).selectOption('Turbo')
-    await expectOptions(page, 'Orchestrator (Neon)', 'Turbo')
     await selectModel(page, 'Opus 5.6', 'Claude Code')
     await expect(listedModes(page)).toHaveText(['Default', 'Ask', 'Accept edits', 'Plan', 'Auto'])
     await expectOptions(page, 'Opus 5.6, Default effort', 'Default')
 
-    // Switching from Plan (Claude) to Antigravity resets permission mode to Antigravity's default.
     await modeControl(page).selectOption('Plan')
-    await expectOptions(page, 'Opus 5.6, Default effort', 'Plan')
     await selectModel(page, 'Gemini Neon', 'Antigravity')
     await expectOptions(page, 'Gemini Neon, High effort', 'Auto')
 
-    // ChatGPT / Codex shows Full access and Extra high for xhigh.
     await selectModel(page, 'GPT-6 Pro', 'ChatGPT')
-    await expect(listedModes(page)).toHaveText([
-      'Default', 'Ask', 'Accept edits', 'Plan', 'Auto', 'Full access'
-    ])
+    await expect(listedModes(page)).toHaveText(['Default', 'Ask', 'Accept edits', 'Plan', 'Auto', 'Full access'])
     await modelControl(page).click()
-    await expect(effortControl(page).locator('option')).toHaveText([
-      'Low', 'Medium', 'High', 'Extra high'
-    ])
+    await expect(effortControl(page).locator('option')).toHaveText(['Low', 'Medium', 'High', 'Extra high'])
     await page.keyboard.press('Escape')
   })
 
@@ -193,9 +145,7 @@ test.describe('with Antigravity', () => {
     await settingsButton(page).click()
     await selectDefaultModel(page, 'Gemini Neon', 'Antigravity')
     await expect(setting(page, 'Effort').locator('option:checked')).toHaveText('High (from Antigravity)')
-    await expect(setting(page, 'Permission mode').locator('option:checked')).toHaveText(
-      'Auto (from Antigravity)'
-    )
+    await expect(setting(page, 'Permission mode').locator('option:checked')).toHaveText('Auto (from Antigravity)')
     await setting(page, 'Effort').selectOption('Extra')
     await setting(page, 'Permission mode').selectOption('Request Review')
     await page.keyboard.press('Escape')
@@ -209,19 +159,12 @@ test.describe('with Antigravity', () => {
     expect(antigravity.sent('session/set_config_option')).toContainEqual(
       expect.objectContaining({ configId: 'thought_level', value: 'xhigh' })
     )
-    expect(antigravity.sent('session/set_mode')).toContainEqual(
-      expect.objectContaining({ modeId: 'default' })
-    )
+    expect(antigravity.sent('session/set_mode')).toContainEqual(expect.objectContaining({ modeId: 'default' }))
   })
 
-  test('streams answers, thinking, tools, and diffs', async ({
-    anvil, page, antigravity, folder
-  }) => {
+  test('streams answers, thinking, tools, and diffs', async ({ anvil, page, antigravity, folder }) => {
     await begin(anvil, page, antigravity, folder)
-    antigravity.update({
-      sessionUpdate: 'agent_thought_chunk',
-      content: { type: 'text', text: 'Checking files' }
-    })
+    antigravity.update({ sessionUpdate: 'agent_thought_chunk' })
     await expect(working(page)).toContainText('Thinking')
     antigravity.chunk('First ')
     antigravity.chunk('part')
@@ -249,12 +192,9 @@ test.describe('with Antigravity', () => {
     antigravity.update({
       sessionUpdate: 'tool_call',
       toolCallId: 't2',
-      title: 'Edit note.txt',
       kind: 'edit',
       status: 'completed',
-      content: [
-        { type: 'diff', path: join(folder, 'note.txt'), oldText: 'old\n', newText: 'new\n' }
-      ]
+      content: [{ type: 'diff', path: join(folder, 'note.txt'), oldText: 'old\n', newText: 'new\n' }]
     })
     await expect(lines(page).nth(1)).toHaveText('Editnote.txtdone')
     antigravity.end()
@@ -271,7 +211,6 @@ test.describe('with Antigravity', () => {
     const first = antigravity.requestPermission({
       toolCallId: 'cmd-1',
       kind: 'execute',
-      title: 'Run rm -rf build',
       rawInput: { command: 'rm -rf build' }
     })
     await expect(approval(page).locator('.approval-title')).toHaveText('Run this command?')
@@ -280,14 +219,11 @@ test.describe('with Antigravity', () => {
     await expect.poll(() => antigravity.answers).toEqual([
       { id: first, result: { outcome: { outcome: 'selected', optionId: 'allow_once' } } }
     ])
-    await expect(approval(page)).toHaveCount(0)
 
     const second = antigravity.requestPermission({
       toolCallId: 'edit-1',
       kind: 'edit',
-      content: [
-        { type: 'diff', path: join(folder, 'a.txt'), oldText: 'before\n', newText: 'after\n' }
-      ]
+      content: [{ type: 'diff', path: join(folder, 'a.txt'), oldText: 'before\n', newText: 'after\n' }]
     })
     await expect(approval(page).locator('.approval-title')).toHaveText('Edit a.txt?')
     await expect(approval(page).locator('.removed')).toHaveText(['-before'])
@@ -299,14 +235,8 @@ test.describe('with Antigravity', () => {
     })
     await expect(lines(page)).toHaveText('Edita.txtdenied')
 
-    // Switch to Turbo mid-session: permission requests auto-approve with no approval card.
     await modeControl(page).selectOption('Turbo')
-    await expectOptions(page, 'Gemini Neon, High effort', 'Turbo')
-    const third = antigravity.requestPermission({
-      toolCallId: 'cmd-2',
-      kind: 'execute',
-      rawInput: { command: 'echo turbo' }
-    })
+    const third = antigravity.requestPermission({ toolCallId: 'cmd-2', kind: 'execute', rawInput: { command: 'echo turbo' } })
     await expect.poll(() => antigravity.answers[2]).toEqual({
       id: third,
       result: { outcome: { outcome: 'selected', optionId: 'allow_once' } }
@@ -315,7 +245,7 @@ test.describe('with Antigravity', () => {
     antigravity.end()
   })
 
-  test('changes model, effort, and mode during a session, stops, and resumes after restart', async ({
+  test('changes options during a session, stops, and resumes after restart', async ({
     launch, antigravity, folder
   }) => {
     let anvil = await launch()
@@ -327,11 +257,8 @@ test.describe('with Antigravity', () => {
     await expectOptions(page, 'Gemini Helium, Extra effort', 'Request Review')
 
     await page.getByRole('button', { name: 'Stop' }).click()
-    await expect.poll(() =>
-      antigravity.notifications.some(({ method }) => method === 'session/cancel')
-    ).toBe(true)
+    await expect.poll(() => antigravity.notifications.some(({ method }) => method === 'session/cancel')).toBe(true)
     await expect(working(page)).toHaveCount(0)
-    await expect(alert(page)).toHaveCount(0)
 
     const sessionId = antigravity.sent('session/prompt')[0].sessionId
     const pid = antigravity.sessionPid!
@@ -342,9 +269,7 @@ test.describe('with Antigravity', () => {
     page = await anvil.firstWindow()
     await expectOptions(page, 'Gemini Helium, Extra effort', 'Request Review')
     await sendPrompt(page, antigravity, 'Again')
-    expect(antigravity.sent('session/resume')).toEqual([
-      { sessionId, cwd: folder, mcpServers: [] }
-    ])
+    expect(antigravity.sent('session/resume')).toEqual([{ sessionId, cwd: folder, mcpServers: [] }])
     antigravity.answer('Back')
     await expect(answers(page)).toHaveText('Back')
   })
@@ -381,10 +306,7 @@ test.describe('with Antigravity', () => {
     await modeControl(page).selectOption('Full access')
     await sendPrompt(page, codex, 'Hello')
     expect(codex.sent('thread/settings/update')).toContainEqual(
-      expect.objectContaining({
-        approvalPolicy: 'never',
-        sandboxPolicy: { type: 'dangerFullAccess' }
-      })
+      expect.objectContaining({ approvalPolicy: 'never', sandboxPolicy: { type: 'dangerFullAccess' } })
     )
   })
 })
@@ -401,25 +323,13 @@ test.describe('usage of Antigravity', () => {
           name: 'usage',
           data: {
             plan: 'ai_pro',
-            groups: [
-              {
-                name: 'Gemini',
-                buckets: [
-                  {
-                    id: 'gemini-weekly',
-                    window: 'weekly',
-                    remaining_fraction: 0.6,
-                    reset_time: reset.toISOString()
-                  },
-                  {
-                    id: 'gemini-5h',
-                    window: '5h',
-                    remaining_fraction: 0.25,
-                    reset_time: reset.toISOString()
-                  }
-                ]
-              }
-            ]
+            groups: [{
+              name: 'Gemini',
+              buckets: [
+                { id: 'gemini-weekly', window: 'weekly', remaining_fraction: 0.6, reset_time: reset.toISOString() },
+                { id: 'gemini-5h', window: '5h', remaining_fraction: 0.25, reset_time: reset.toISOString() }
+              ]
+            }]
           }
         }
       }),

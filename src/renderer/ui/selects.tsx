@@ -1,4 +1,4 @@
-import { effortName, modeInfo, modeName } from '../../shared/providers'
+import { effortName, modeName } from '../../shared/providers'
 
 export { effortName, modeName }
 
@@ -8,8 +8,6 @@ export function ModeSelect({ options: { agent, mode, modes }, isNew, unselected,
   unselected?: string
   onChange: (patch: Partial<Options>) => void
 }) {
-  const modeOffered = modes.includes(mode ?? '')
-
   return (
     <select
       aria-label="Permission mode"
@@ -17,18 +15,9 @@ export function ModeSelect({ options: { agent, mode, modes }, isNew, unselected,
       onChange={({ target }) => onChange({ mode: target.value || null })}
     >
       {unselected && <option value="" hidden={!isNew}>{unselected}</option>}
-      {modes.map((value) => {
-        const info = modeInfo(agent, value)
-        return (
-          <option key={value} value={value} title={info?.description}>
-            {info?.name ?? modeName(agent, value)}
-          </option>
-        )
-      })}
-      {mode !== null && !modeOffered && (
-        <option value={mode} hidden>
-          {modeName(agent, mode)}
-        </option>
+      {modes.map((value) => <option key={value} value={value}>{modeName(agent, value)}</option>)}
+      {mode !== null && !modes.includes(mode) && (
+        <option value={mode} hidden>{modeName(agent, mode)}</option>
       )}
     </select>
   )
