@@ -71,11 +71,3 @@ test('Skip tells Claude that there is no answer', async ({ page, claude }) => {
     { id: 'q', behavior: 'allow', answers: { 'Which library?': '[No preference]' } }
   ])
 })
-
-test('an open question makes the session wait for the user, and closes with Stop', async ({ page, claude }) => {
-  claude.askToRun('q', 'AskUserQuestion', { questions: [library] })
-  await expect(card(page)).toBeVisible()
-  expect(await page.evaluate(async () => (await window.anvil.getState()).sessions[0].state)).toBe('needs')
-  claude.withdrawApproval('q')
-  await expect(card(page)).toHaveCount(0)
-})

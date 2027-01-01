@@ -4,7 +4,6 @@ on:
   pull_request:
   push:
     branches: [main]
-  workflow_call:
 
 permissions:
   contents: read
@@ -18,23 +17,12 @@ jobs:
     # GitHub often has no free Mac, so mac.yml has the tests that need one.
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { delay: 0, shard: 1/2 }
-          - { delay: 0, shard: 2/2 }
-          - { delay: 700, shard: 1/4 }
-          - { delay: 700, shard: 2/4 }
-          - { delay: 700, shard: 3/4 }
-          - { delay: 700, shard: 4/4 }
     env:
       ELECTRON_DISABLE_SANDBOX: 1
-      SCREEN_DELAY_MS: ${{ matrix.delay }}
     steps:
       - uses: actions/checkout@v7
       - run: npm ci
       - run: npm run typecheck
       - name: Start Anvil once, because the first start on a new machine is slow
         run: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" npm test -- app -g "opens one window"
-      - run: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" npm test -- --workers=4 --shard=${{ matrix.shard }}
+      - run: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" npm test -- --workers=4

@@ -93,7 +93,7 @@ npm run test:codex    # sends one short prompt to the real Codex, and uses your 
 
 A development copy (`npm run dev`) saves its chats in a separate file, so it does not change the chats of the installed Anvil.
 
-A push of a version tag, such as `v0.1.0`, runs the tests on GitHub, builds the Mac app on Linux, and then publishes a release. Make the tag on a commit of `main` for which the Mac check passed.
+A push of a version tag, such as `v0.1.0`, builds the Mac app on Linux and publishes a release. Make the tag on a commit of `main` for which the CI and Mac checks passed. If not, the release stops.
 
 `docs/design/index.html` is the design document. Open it in a browser. The [issues](https://github.com/mAzurkovic/anvil/issues) list the next tasks.
 

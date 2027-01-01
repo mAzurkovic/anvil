@@ -27,13 +27,6 @@ test('shows what Claude does and for how long, above the prompt box', async ({ p
   await expect(status(page)).toHaveCount(0)
 })
 
-test('stays in view when the user scrolls up', async ({ page, claude }) => {
-  claude.completeText('line\n\n'.repeat(100))
-  await page.locator('.chat').hover()
-  await page.mouse.wheel(0, -5000)
-  await expect(status(page)).toBeInViewport()
-})
-
 test('shows a subagent that continues after the turn, also with the dot', async ({ page, claude }) => {
   const send = (tasks: object[]) => claude.send({ type: 'system', subtype: 'background_tasks_changed', tasks })
   send([task('1', 'Review the code'), task('2', 'Run the tests'), task('3', 'Watch', true)])

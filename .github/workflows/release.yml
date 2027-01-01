@@ -8,21 +8,29 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    uses: ./.github/workflows/ci.yml
-
   release:
-    needs: test
     # Linux builds the Mac app, because GitHub often has no free Mac with Apple silicon.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
+      actions: read
     env:
       ELECTRON_INSTALL_PLATFORM: darwin
       ELECTRON_INSTALL_ARCH: arm64
     steps:
       - uses: actions/checkout@v7
+      - name: Make sure that the tests of this commit passed on main
+        run: |
+          for workflow in ci.yml mac.yml; do
+            passed="$(gh run list --workflow "$workflow" --commit "$GITHUB_SHA" --branch main --event push --status success --json databaseId --jq length)"
+            if [ "$passed" = 0 ]; then
+              echo "::error::$workflow has not passed for this commit on main. Wait for it, then run this job again."
+              exit 1
+            fi
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: npm version --no-git-tag-version --allow-same-version "${GITHUB_REF_NAME#v}"
       - run: npm ci
       - name: Install rcodesign, which signs Mac apps on Linux
