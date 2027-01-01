@@ -1,17 +1,23 @@
 <p align="center">
-  <img src="design/logo/banner.svg" alt="Anvil: the ADE for modern engineering" width="100%">
+  <img src="design/logo/icon.svg" alt="Logo of Anvil" width="128">
+</p>
+
+<h1 align="center">Anvil</h1>
+
+<p align="center">
+  <b>Build with all your coding agents in one place.</b>
 </p>
 
 <p align="center">
-  <a href="https://github.com/mAzurkovic/anvil/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mAzurkovic/anvil/ci.yml?branch=main&label=build" alt="Build status"></a>
-  <img src="https://img.shields.io/badge/status-alpha-orange" alt="Status: alpha">
-  <img src="https://img.shields.io/badge/platform-macOS-lightgrey" alt="Platform: macOS">
-  <img src="https://img.shields.io/badge/agents-Claude%20Code%20%7C%20ChatGPT%20%7C%20Antigravity-2F6FED" alt="Agents: Claude Code, ChatGPT and Antigravity">
+  Run agents like Claude Code, ChatGPT and Antigravity side by side, and see which ones need you.
 </p>
 
 <p align="center">
-  <b>Run many Claude Code, ChatGPT and Antigravity sessions at the same time, in one Mac app.</b><br>
-  Group them in workspaces, and see in the Inbox which ones wait for you.
+  <a href="#quick-start">Download</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#permission-modes">Permission modes</a> ·
+  <a href="#known-limits">Known limits</a> ·
+  <a href="#development">Development</a>
 </p>
 
 <p align="center">
@@ -40,7 +46,7 @@ Anvil is an Agentic Development Environment (ADE): a Mac app around Claude Code,
 - **Usage:** see how much of your Claude, ChatGPT and Antigravity plans is used, and when each limit resets.
 - **Themes:** use System, Light, Dark, Solarized, Nord or Dracula.
 
-With Claude Code, you can also type `/` for commands, `@` for files, and `/btw` for a side question while Claude works.
+In a prompt, type `/` for commands and skills, and `@` for files. This works with all three agents.
 
 ## Permission modes
 
@@ -59,7 +65,7 @@ Anvil shows Auto for Claude Code and Antigravity only if they support it. The sa
 
 ## Known limits
 
-- **ChatGPT and Antigravity are experimental.** Anvil uses Codex for ChatGPT sessions, and the Antigravity CLI (`agy`) for Antigravity sessions. The tests use fake copies of these programs. Nobody tested Anvil with the real ones yet.
+- **ChatGPT and Antigravity are experimental.** Anvil uses Codex for ChatGPT sessions, and the Antigravity CLI (`agy`) for Antigravity sessions. Both work with the real programs, but only a few real sessions ran so far. The automatic tests use fake copies.
 - **A ChatGPT session can show as ready too early**, while its work continues in the background ([#86](https://github.com/mAzurkovic/anvil/issues/86)).
 - **Recovery after a crash is not complete.** An old approval can stay open, and its buttons do nothing ([#9](https://github.com/mAzurkovic/anvil/issues/9)).
 - **You can attach only pictures**, not other files ([#21](https://github.com/mAzurkovic/anvil/issues/21)).
