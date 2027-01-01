@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from 'react'
 
 export function isRenaming() {
-  return document.activeElement?.matches('.sidebar input')
+  return document.activeElement?.matches(':is(.sidebar, .tabs) input')
 }
 
 export function NameField({ label, name, current, focusPrompt, onSave }: {

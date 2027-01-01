@@ -12,10 +12,10 @@ import { Search } from './dialogs/Search'
 import { Settings } from './dialogs/Settings'
 import { SessionView } from './SessionView'
 import { useShortcuts, type Dialog } from './shortcuts'
-import { isRenaming } from './sidebar/NameField'
 import { Sidebar } from './sidebar/Sidebar'
 import { useAnvil } from './state'
 import { Tabs } from './Tabs'
+import { isRenaming } from './ui/NameField'
 import { Resizer, usePanelWidth, useSidebarWidth } from './ui/Resizer'
 
 const MAX_OPEN_CHATS = 5
@@ -131,7 +131,7 @@ export function App() {
           front={state.front}
           sidebarOpen={sidebarOpen}
           onShowSidebar={toggleSidebar}
-          onClick={focusPrompt}
+          focusPrompt={focusPrompt}
         />
         <div className="sessions">
           <PanelSize value={panelSize}>
