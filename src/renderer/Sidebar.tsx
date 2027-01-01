@@ -176,6 +176,7 @@ function Inbox({ state, onPoint, focusPrompt }: {
                 <StateDot sessions={[session]} />
                 <span className="sidebar-text">{session.title}</span>
                 <span className="inbox-workspace">{workspace.name}</span>
+                {session.need && <span className="inbox-need" title={session.need}>{session.need}</span>}
               </button>
             </li>
           ))}
