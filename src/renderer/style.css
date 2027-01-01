@@ -767,19 +767,7 @@ dialog:has(> .settings) {
 }
 
 .settings select {
-  field-sizing: content;
   max-width: 60%;
-  padding: 6px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-}
-
-.settings select:hover,
-.settings select:focus-visible {
-  background: var(--hover);
 }
 
 .settings input {
@@ -866,6 +854,75 @@ dialog:has(> .settings) {
 .menu button:focus-visible {
   background: var(--hover);
   color: var(--text);
+}
+
+/* With base-select, the list is a part of the page and not a menu of macOS. */
+select,
+::picker(select) {
+  appearance: base-select;
+}
+
+select {
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+select:is(:hover, :focus-visible, :open) {
+  background: var(--hover);
+}
+
+select::picker-icon {
+  content: '';
+  flex: none;
+  box-sizing: border-box;
+  width: 6px;
+  height: 6px;
+  margin: -3px 1px 0 auto;
+  border: solid currentColor;
+  border-width: 0 1.4px 1.4px 0;
+  rotate: 45deg;
+}
+
+::picker(select) {
+  position-area: bottom span-left;
+  position-try-fallbacks: flip-block;
+  margin: 4px 0;
+  padding: 4px;
+  border: 1px solid var(--menu-line);
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--soft);
+  box-shadow: 0 8px 24px rgb(22 25 29 / 12%);
+}
+
+option {
+  min-height: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+
+option[hidden] {
+  display: none;
+}
+
+option:is(:hover, :focus-visible) {
+  outline: 0;
+  background: var(--hover);
+  color: var(--text);
+}
+
+option::checkmark {
+  content: '✓' / '';
+  order: 1;
+  margin-left: auto;
+  color: var(--link);
 }
 
 .settings-row .usage-ring {
@@ -2148,13 +2205,14 @@ code {
 
 .parts {
   display: grid;
-  height: 3lh;
+  min-height: 3lh;
+  max-height: min(12lh, 40vh);
   overflow-y: auto;
 }
 
 .with-code {
   gap: 6px;
-  height: auto;
+  min-height: 0;
   max-height: 40vh;
 }
 
@@ -2347,16 +2405,6 @@ code {
   align-items: center;
 }
 
-.session-options select {
-  field-sizing: content;
-  border: 0;
-  border-radius: 7px;
-  padding: 6px 2px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-}
-
 .model-control {
   border: 0;
   border-radius: 7px;
@@ -2365,9 +2413,7 @@ code {
 }
 
 .model-control:hover,
-.model-control:focus-visible,
-.session-options select:hover,
-.session-options select:focus-visible {
+.model-control:focus-visible {
   background: var(--hover);
 }
 

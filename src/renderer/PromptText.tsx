@@ -1,4 +1,5 @@
 import { Fragment, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { flushSync } from 'react-dom'
 import { DraftFormat, hasFormat, nextItem, SentFormat } from './Formatted'
 
 export interface Part {
@@ -99,7 +100,10 @@ export function PromptText({ parts, promptRef, placeholder, description, readOnl
       if (next === null) event.currentTarget.setSelectionRange(lineStart, start)
       // The user can undo this, as it is the same as typed text.
       if (next === null) document.execCommand('delete')
-      else document.execCommand('insertText', false, `\n${next}`)
+      else flushSync(() => document.execCommand('insertText', false, `\n${next}`))
+      // Only real typing scrolls to the cursor. A new focus does that too.
+      event.currentTarget.blur()
+      event.currentTarget.focus()
       return true
     }
     if (event.key === 'Enter') {

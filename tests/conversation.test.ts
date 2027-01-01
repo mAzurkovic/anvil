@@ -719,6 +719,21 @@ test.describe('format of a prompt', () => {
     await expect(message(page)).toHaveValue('* one\n* two\n9. nine')
   })
 
+  test('the prompt box grows with a long list, then follows the cursor', async ({ page }) => {
+    const box = page.locator('.parts').filter({ visible: true })
+    const height = () => box.evaluate((element) => element.clientHeight)
+    const short = await height()
+    await message(page).pressSequentially('- one')
+    for (let line = 0; line < 20; line++) {
+      await message(page).press('Shift+Enter')
+      await message(page).pressSequentially('y')
+    }
+    expect(await height()).toBeGreaterThan(short * 2)
+    await message(page).press('Shift+Enter')
+    const below = await box.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop)
+    expect(below).toBeLessThan(5)
+  })
+
   test('shows each format while the user types, before the message is sent', async ({ page }) => {
     await message(page).pressSequentially('* ')
     await expect(draft(page).locator('.draft-bullet')).toHaveText('*')
