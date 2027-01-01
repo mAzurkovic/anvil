@@ -25,14 +25,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - name: Set up the code
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
+      - name: Set up
+        uses: ./.github/actions/setup
       - run: npm run lint
       - run: npm run typecheck
       - run: npx electron-vite build
@@ -49,14 +47,12 @@ jobs:
       ELECTRON_DISABLE_SANDBOX: 1
       SCREEN: -screen 0 1280x1024x24 -noreset
     steps:
-      - uses: actions/checkout@v7
+      - name: Set up the code
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
+      - name: Set up
+        uses: ./.github/actions/setup
       - run: npx electron-vite build
       - name: Start Anvil once, because the first start on a new machine is slow
         run: xvfb-run -a -s "$SCREEN" npx playwright test tests/app.test -g "opens one window" || true
@@ -83,38 +79,50 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       release: ${{ steps.version.outputs.release }}
     steps:
-      - uses: actions/checkout@v7
+      - name: Set up the code
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
       - id: version
         run: scripts/version.sh ${{ inputs.bump }} | tee -a "$GITHUB_OUTPUT"
       - run: npm version --no-git-tag-version "${{ steps.version.outputs.version }}"
-      - run: npm ci --ignore-scripts
-      - name: Install rcodesign, which signs Mac apps on Linux
+      - name: Set up
+        uses: ./.github/actions/setup
+        with:
+          arguments: --ignore-scripts
+      - name: Set up rcodesign, which signs Mac apps on Linux
         run: |
-          curl -fsSL --retry 5 -o rcodesign.tar.gz https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz
+          curl -fsSL --retry 5 --retry-all-errors -o rcodesign.tar.gz https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz
           echo "dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002  rcodesign.tar.gz" | sha256sum -c
           sudo tar -xzf rcodesign.tar.gz -C /usr/local/bin --strip-components=1 --wildcards '*/rcodesign'
+      - name: Set up Electron for each type of Mac
+        run: |
+          for arch in arm64 x64; do
+            for attempt in 1 2 3; do
+              rm -rf node_modules/electron/dist
+              ELECTRON_INSTALL_PLATFORM=darwin ELECTRON_INSTALL_ARCH=$arch npx install-electron && break
+              sleep $((attempt * 10))
+            done
+            mv node_modules/electron/dist "electron-$arch"
+          done
       - name: Package Anvil for each type of Mac
         run: |
           for arch in arm64 x64; do
             rm -rf node_modules/electron/dist
-            ELECTRON_INSTALL_PLATFORM=darwin ELECTRON_INSTALL_ARCH=$arch npx install-electron
+            mv "electron-$arch" node_modules/electron/dist
             npm run package
             mkdir -p "packages/$arch"
             mv dist/Anvil.zip "packages/$arch"
           done
-      - uses: actions/upload-artifact@v7
+      - name: Set up the upload
+        uses: actions/upload-artifact@v7
         with:
           name: Anvil-arm64
           path: packages/arm64/Anvil.zip
           if-no-files-found: error
           overwrite: true
-      - uses: actions/upload-artifact@v7
+      - name: Set up the upload
+        uses: actions/upload-artifact@v7
         with:
           name: Anvil-x64
           path: packages/x64/Anvil.zip
@@ -133,15 +141,14 @@ jobs:
           - name: macOS, Intel
             runner: macos-15-intel
     steps: &system-test
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
+      - name: Set up the code
+        uses: actions/checkout@v7
+      - name: Set up
+        uses: ./.github/actions/setup
       - name: Test the installer and the terminal
         run: npm test -- tests/install tests/terminal
-      - uses: actions/download-artifact@v8
+      - name: Set up the package
+        uses: actions/download-artifact@v8
         with:
           name: Anvil-${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
           path: package
@@ -202,7 +209,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.package.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - name: Set up the code
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Make sure that no newer release exists
@@ -211,14 +219,22 @@ jobs:
             echo "::error::$VERSION is not the next version. This run is too old to release."
             exit 1
           fi
-      - uses: actions/download-artifact@v8
+      - name: Set up the package
+        uses: actions/download-artifact@v8
         with:
           name: Anvil-arm64
           path: package
       - id: previous
         run: echo "tag=$(gh release view --json tagName --jq .tagName)" >> "$GITHUB_OUTPUT"
       # The release is a draft until the upload ends. Only then does GitHub make the tag.
-      - run: gh release create "v$VERSION" package/Anvil.zip --target "$GITHUB_SHA" --title "v$VERSION" --notes-file .github/release-notes.md --generate-notes --latest
+      - name: Release
+        run: |
+          for attempt in 1 2 3; do
+            gh release create "v$VERSION" package/Anvil.zip --target "$GITHUB_SHA" --title "v$VERSION" --notes-file .github/release-notes.md --generate-notes --latest && exit 0
+            sleep $((attempt * 10))
+            if gh release view "v$VERSION" --json isDraft --jq .isDraft | grep -qx false; then exit 0; fi
+          done
+          exit 1
 
   verify:
     name: Verify

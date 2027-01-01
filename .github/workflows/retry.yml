@@ -1,7 +1,12 @@
-name: Retry without a Mac
+name: Retry
 
-# GitHub stops a job when it finds no free Mac. This starts such jobs of main again. It never repeats a failed test.
+# Starts a pipeline again when GitHub caused the failure: no free Mac, a lost machine, or a download that failed.
+# It never repeats a failed test. Setup steps have names that start with "Set up".
 on:
+  workflow_run:
+    workflows: [Pipeline]
+    types: [completed]
+  # GitHub can skip the event above after a retry.
   schedule:
     - cron: '17,47 * * * *'
   workflow_dispatch:
@@ -10,24 +15,42 @@ permissions:
   actions: write
   checks: read
 
+concurrency: retry
+
 jobs:
   retry:
+    name: Retry
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - run: |
-          read -r run status conclusion <<< "$(gh run list --workflow pipeline.yml --branch main --limit 1 --json databaseId,status,conclusion --jq '.[]|"\(.databaseId) \(.status) \(.conclusion)"')"
-          echo "Run $run: $status $conclusion"
-          if [ "$status" != completed ] || [ "$conclusion" = success ]; then exit 0; fi
-          jobs="$(gh api --paginate "repos/$GH_REPO/actions/runs/$run/jobs" --jq '.jobs[]|select(.name != "Gate" and (.conclusion == "failure" or .conclusion == "cancelled"))|.id')"
-          if [ -z "$jobs" ]; then exit 0; fi
-          for job in $jobs; do
-            if ! gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message' | grep -q 'not acquired by Runner'; then
-              echo "Job $job failed for another reason."
-              exit 0
-            fi
+      - name: Start the newest run of each branch again, if GitHub caused its failure
+        run: |
+          github_failed() {
+            case $2 in
+              "Set up"*) [ "$attempt" -lt 4 ]; return ;;
+              ?*) return 1 ;;
+            esac
+            gh api "repos/$GH_REPO/check-runs/$1/annotations" --jq '.[].message' |
+              grep -qE 'not acquired by Runner|lost communication with the server|received a shutdown signal'
+          }
+          gh run list --workflow pipeline.yml --limit 50 --json databaseId,headBranch,status,conclusion,attempt,createdAt,event --jq '
+            group_by([.headBranch, .event])[] | max_by(.createdAt)
+            | select(.status == "completed" and (.conclusion == "failure" or .conclusion == "cancelled"))
+            | select(.attempt < 20 and (.createdAt | fromdate) > now - 172800)  | "\(.databaseId) \(.attempt)"' |
+          while read -r run attempt; do
+            gh api --paginate "repos/$GH_REPO/actions/runs/$run/jobs" --jq '
+              .jobs[] | select(.name != "Gate" and (.conclusion == "failure" or .conclusion == "cancelled"))
+              | "\(.id) \([.steps[] | select(.conclusion == "failure") | .name][0] // "")"' > jobs
+            [ -s jobs ] || continue
+            while read -r job step; do
+              if ! github_failed "$job" "$step"; then
+                echo "Run $run: job $job failed in \"$step\". No retry."
+                continue 2
+              fi
+            done < jobs
+            echo "Run $run: GitHub caused the failure. Starting it again."
+            gh run rerun "$run" --failed < /dev/null
           done
-          gh run rerun "$run" --failed
