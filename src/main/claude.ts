@@ -94,6 +94,11 @@ type SettingsQuery = Query & {
   }>
 }
 
+// The types of the SDK do not have this request yet.
+type SideQuery = Query & {
+  askSideQuestion(question: string): Promise<{ response: string } | null>
+}
+
 export function loadClaudeSettings(cwd: string, terminal?: Promise<Terminal>, model?: string) {
   return ask(cwd, terminal, (messages) => (messages as SettingsQuery).getSettings(), model)
 }
@@ -168,6 +173,8 @@ export function start(
   const prompts = new PassThrough({ objectMode: true })
   const unanswered = new Set<string>()
   let messages: Query | undefined
+  const opened = Promise.withResolvers<Query>()
+  opened.promise.catch(() => {})
   let child: ReturnType<typeof startProcess> | undefined
   let errorOutput = ''
   let stopped = false
@@ -341,7 +348,7 @@ export function start(
     let reason = 'Claude Code stopped.'
     try {
       const found = await terminal
-      if (stopped) return
+      if (stopped) return opened.reject(new Error(reason))
       if (found?.failure) {
         showNotice(found.failure)
         found.failure = undefined
@@ -369,6 +376,7 @@ export function start(
           pathToClaudeCodeExecutable: found ? found.claude : process.env.ANVIL_CLAUDE_PATH
         }
       })
+      opened.resolve(messages)
       for await (const message of messages) {
         conversationLost = isConversationLost(message)
         if (conversationLost) break
@@ -377,6 +385,7 @@ export function start(
     } catch (error) {
       reason = await reasonOf(error)
     }
+    opened.reject(new Error(reason))
     showNow()
     closeOpenActions()
     if (conversationLost) return onEvent({ type: 'closed', takenBack: [...unanswered] })
@@ -406,6 +415,12 @@ export function start(
         message: { role: 'user', content: pictures.length ? content : text },
         parent_tool_use_id: null
       })
+    },
+    // Claude Code answers from a copy of the conversation, so the work continues.
+    async askSideQuestion(question: string) {
+      const reply = await ((await opened.promise) as SideQuery).askSideQuestion(question)
+      if (!reply) throw new Error('Claude Code gave no answer.')
+      return reply.response
     },
     answer(itemId: string, allow: boolean, answers?: Record<string, string>) {
       settle(itemId, allow ? 'allow' : 'deny', answers)

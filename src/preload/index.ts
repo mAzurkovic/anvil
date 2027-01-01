@@ -30,6 +30,8 @@ const api: AnvilApi = {
   addPicture: (data) => ipcRenderer.invoke('picture.add', data),
   send: (sessionId, text, pictures) =>
     ipcRenderer.invoke('session.send', sessionId, text, pictures),
+  askSideQuestion: (sessionId, question) =>
+    ipcRenderer.invoke('session.askSideQuestion', sessionId, question),
   answer: (sessionId, itemId, allow, answers) =>
     ipcRenderer.invoke('session.answer', sessionId, itemId, allow, answers),
   answerQuestion: (sessionId, start) =>

@@ -29,6 +29,7 @@ import { Questions } from './Questions'
 import { Resizer, usePanelWidth, useSidebarWidth } from './Resizer'
 import { Search } from './Search'
 import { Settings } from './Settings'
+import { SideQuestion, toSideQuestion } from './SideQuestion'
 import { isRenaming, Sidebar } from './Sidebar'
 import { CloseButton, Tabs } from './Tabs'
 import { shownDuration, WorkStatus } from './WorkStatus'
@@ -99,7 +100,7 @@ function mergeItems(older: Item[], newer: Item[]) {
   return [...new Map([...older, ...newer].map((item) => [item.id, item])).values()]
 }
 
-type ChatItem = TextItem | ToolItem
+type ChatItem = TextItem | ToolItem | SideItem
 
 interface Turn {
   id: string
@@ -127,7 +128,7 @@ function finishedTurns(items: Item[]) {
 }
 
 function toRows(items: ChatItem[], turns: Turn[], isOpen: (turn: Turn) => boolean) {
-  const rows: (TextItem | ToolItem[] | Turn)[] = []
+  const rows: (TextItem | SideItem | ToolItem[] | Turn)[] = []
   const shown = new Set<Turn>()
   let group: ToolItem[] | null = null
   const turnOf = new Map(turns.flatMap((turn) => [...turn.work].map((id) => [id, turn] as const)))
@@ -184,6 +185,7 @@ function groupTitle(actions: ToolItem[]) {
 
 function groupState(actions: ToolItem[]) {
   const running = actions.findLast(({ state }) => state === 'running')
+  if (running?.description) return running.description
   if (running) return `${providerOf(running.name)} ${running.summary}`.trim()
   const failed = actions.filter(({ state }) => state === 'failed').length
   const denied = actions.filter(({ state }) => state === 'denied').length
@@ -308,7 +310,7 @@ function Chat({ sessionId, view, items, onOpenFile }: {
     )
   }
 
-  function renderRow(row: TextItem | ToolItem[] | Turn) {
+  function renderRow(row: TextItem | SideItem | ToolItem[] | Turn) {
     if ('work' in row) {
       return (
         <button
@@ -324,6 +326,7 @@ function Chat({ sessionId, view, items, onOpenFile }: {
       )
     }
     if (!Array.isArray(row)) {
+      if (row.kind === 'side') return <SideQuestion key={row.id} item={row} />
       return <Message key={row.id} sessionId={sessionId} item={row} onOpenFile={onOpenFile} />
     }
     const grouped = row.length > 1
@@ -430,15 +433,25 @@ function PromptBox({ session, models, codexProblem, sent, promptRef }: {
   const empty = text.trim() === '' && !pictures.length
   const suggestion = question === null && text === '' && parts.length === 1 ? session.suggestion : null
   const canSend = session.folder !== null && question === null && !empty && !adding
+  const canAskSideQuestion = session.options.agent === 'claude' && session.state !== 'new'
+  const placeholder =
+    session.state === 'new'
+      ? 'Describe a task or ask a question'
+      : canAskSideQuestion && session.workingSince !== null
+        ? 'Reply, or type /btw to ask a quick question'
+        : 'Reply'
   const canStop = ['working', 'needs'].includes(session.state) && question === null && empty
 
   function send() {
     if (!canSend) return
-    window.anvil.send(session.id, text, pictures)
+    const sideQuestion = canAskSideQuestion && toSideQuestion(text)
+    if (sideQuestion) window.anvil.askSideQuestion(session.id, sideQuestion)
+    else window.anvil.send(session.id, text, pictures)
     completions.close()
     flushSync(() => {
       setText('')
-      setDraft(emptyDraft)
+      // A side question has only text, so the pictures wait for the next message.
+      if (!sideQuestion) setDraft(emptyDraft)
     })
     // The field with the focus can be gone.
     if (parts.length > 1) promptRef?.current?.focus()
@@ -550,9 +563,7 @@ function PromptBox({ session, models, codexProblem, sent, promptRef }: {
             parts={question ? toDraft(question.text) : parts}
             promptRef={promptRef}
             description={suggestion ? 'Press Tab to use the suggestion' : undefined}
-            placeholder={
-              suggestion ?? (session.state === 'new' ? 'Describe a task or ask a question' : 'Reply')
-            }
+            placeholder={suggestion ?? placeholder}
             readOnly={question !== null}
             onChange={setParts}
             onKeyDown={onKeyDown}
@@ -668,7 +679,10 @@ const SessionView = memo(function SessionView({
           session={session}
           models={models}
           codexProblem={codexProblem}
-          sent={items.flatMap((item) => (item.kind === 'user' && item.text) || [])}
+          sent={items.flatMap((item) => {
+            if (item.kind === 'side') return `/btw ${item.question}`
+            return (item.kind === 'user' && item.text) || []
+          })}
           promptRef={front ? frontPrompt : undefined}
         />
       </div>

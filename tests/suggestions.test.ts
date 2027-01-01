@@ -8,7 +8,7 @@ test.beforeEach(({ anvil, page, claude, folder }) => startConversation(anvil, pa
 
 test('Tab writes the suggestion in the prompt box, and the next Tab moves the focus', async ({ page, claude }) => {
   expect(claude.initialize?.promptSuggestions).toBe(true)
-  await expect(message(page)).toHaveAttribute('placeholder', 'Reply')
+  await expect(message(page)).toHaveAttribute('placeholder', 'Reply, or type /btw to ask a quick question')
   claude.answer('Hi')
   claude.suggest('Run the tests')
   await expect(message(page)).toHaveAttribute('placeholder', 'Run the tests')
@@ -44,7 +44,7 @@ test('goes away while the user writes, and with the next message', async ({ page
   await message(page).fill('')
   await expect(hint(page)).toBeVisible()
   await sendPrompt(page, claude, 'Something else')
-  await expect(message(page)).toHaveAttribute('placeholder', 'Reply')
+  await expect(message(page)).toHaveAttribute('placeholder', 'Reply, or type /btw to ask a quick question')
 })
 
 test('is ignored when it arrives after the next message', async ({ page, claude }) => {

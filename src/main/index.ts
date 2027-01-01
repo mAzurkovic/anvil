@@ -303,6 +303,9 @@ function openSavedData() {
     for (const { sessionId, item } of saved.items) {
       const session = sessions.get(sessionId)
       if (!session) continue
+      if (item.kind === 'side' && item.state === 'running') {
+        Object.assign(item, { state: 'failed', text: 'Anvil quit before the answer.' })
+      }
       session.items.set(item.id, item)
       session.state = 'ready'
     }
@@ -724,7 +727,7 @@ app.whenReady().then(() => {
       if (event.type === 'closed') {
         session.process = null
         if (session.background.length) endBackground(session)
-        if (event.takenBack) askForNewConversation(session, event.takenBack)
+        if (event.takenBack?.length) askForNewConversation(session, event.takenBack)
       }
       const { turnStartedAt: startedAt } = session
       if (startedAt) {
@@ -896,7 +899,7 @@ app.whenReady().then(() => {
     if (session?.agent === 'codex') return []
     const folder = session?.folder
     if (!folder && word[0] === '@') return []
-    return complete(folder ?? app.getPath('userData'), word, terminal)
+    return complete(folder ?? app.getPath('userData'), word, session?.state !== 'new', terminal)
   })
 
   ipcMain.handle('picture.add', (_, data: Uint8Array<ArrayBuffer>) => {
@@ -926,11 +929,27 @@ app.whenReady().then(() => {
     savePictures(sessionId, pictures)
     setItem(session, { id, kind: 'user', text, pictures })
     changed()
+    openProcess(session).send(id, text, pictureData)
+  }
+
+  function openProcess(session: OpenSession) {
     session.process ??= (session.agent === 'codex' ? codex.start : start)(
-      { folder: session.folder, resumeId: session.resumeId, options: session, terminal },
+      { folder: session.folder!, resumeId: session.resumeId, options: session, terminal },
       (event) => onAgentEvent(session, event)
     )
-    session.process.send(id, text, pictureData)
+    return session.process
+  }
+
+  async function askSideQuestion(session: OpenSession, question: string) {
+    const process = openProcess(session)
+    if (!('askSideQuestion' in process)) return
+    const item: SideItem = { id: randomUUID(), kind: 'side', question, state: 'running', text: '' }
+    setItem(session, item)
+    const answered = await process.askSideQuestion(question).then(
+      (text) => ({ state: 'done' as const, text }),
+      (error: Error) => ({ state: 'failed' as const, text: error.message })
+    )
+    if (!quitting && sessions.has(session.id)) setItem(session, { ...item, ...answered })
   }
 
   ipcMain.handle('session.removeNotice', (_, sessionId: string, itemId: string) => {
@@ -941,6 +960,13 @@ app.whenReady().then(() => {
   ipcMain.handle('session.send', (_, sessionId: string, text: string, pictures: string[] = []) =>
     send(sessionId, { text, pictures })
   )
+
+  ipcMain.handle('session.askSideQuestion', (_, sessionId: string, question: string) => {
+    const session = sessions.get(sessionId)
+    if (!session?.folder || session.agent !== 'claude') return
+    if (session.state === 'new' || session.question !== null) return
+    return askSideQuestion(session, question)
+  })
 
   ipcMain.handle('session.answerQuestion', (_, sessionId: string, start: boolean) => {
     const session = sessions.get(sessionId)
