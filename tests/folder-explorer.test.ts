@@ -336,15 +336,18 @@ test('filters items, clears filter and selection on navigation, and toggles hidd
   folder
 }) => {
   const home = join(folder, 'home')
-  await mkdir(join(home, 'docs'), { recursive: true })
-  await mkdir(join(home, 'DocsArchive'), { recursive: true })
-  await mkdir(join(home, 'src'), { recursive: true })
-  await mkdir(join(home, '.git'), { recursive: true })
-  await writeFile(join(home, '.env'), 'SECRET=1')
-  await writeFile(join(home, 'doc.md'), 'hi')
+  const project = join(home, 'project')
+  await mkdir(join(project, 'docs'), { recursive: true })
+  await mkdir(join(project, 'DocsArchive'), { recursive: true })
+  await mkdir(join(project, 'src'), { recursive: true })
+  await mkdir(join(project, '.git'), { recursive: true })
+  await writeFile(join(project, '.env'), 'SECRET=1')
+  await writeFile(join(project, 'doc.md'), 'hi')
   await setHome(anvil, home)
 
   await openExplorer(page)
+  await row(page, 'project').dblclick()
+  await expect(breadcrumbs(page).getByRole('button')).toHaveText(['~', 'project'])
   await expect(showHiddenBox(page)).not.toBeChecked()
   await expect(rows(page)).toHaveText(['docs', 'DocsArchive', 'src', 'doc.md'])
 
@@ -365,7 +368,7 @@ test('filters items, clears filter and selection on navigation, and toggles hidd
   await row(page, 'src').click()
   await expect(row(page, 'src')).toHaveAttribute('aria-selected', 'true')
   await row(page, 'src').dblclick()
-  await expect(breadcrumbs(page).getByRole('button')).toHaveText(['~', 'src'])
+  await expect(breadcrumbs(page).getByRole('button')).toHaveText(['~', 'project', 'src'])
   await expect(filterBox(page)).toHaveValue('')
   await expect(dialog(page).getByRole('status')).toHaveText('This folder is empty.')
 
@@ -373,6 +376,7 @@ test('filters items, clears filter and selection on navigation, and toggles hidd
   await cancelButton(page).click()
   await openExplorer(page)
   await expect(showHiddenBox(page)).not.toBeChecked()
+  await row(page, 'project').dblclick()
   await expect(rows(page)).toHaveText(['docs', 'DocsArchive', 'src', 'doc.md'])
 })
 
