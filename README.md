@@ -17,7 +17,8 @@
   <a href="#features">Features</a> ·
   <a href="#permission-modes">Permission modes</a> ·
   <a href="#known-limits">Known limits</a> ·
-  <a href="#development">Development</a>
+  <a href="#development">Development</a> ·
+  <a href="#contribute">Contribute</a>
 </p>
 
 <p align="center">
@@ -143,6 +144,10 @@ A development copy (`npm run dev`) saves its chats in a separate file, so it doe
 A push of a version tag, such as `v0.1.0`, builds the Mac app on Linux and publishes a release. Make the tag on a commit of `main` for which the CI and Mac checks passed. If not, the release stops.
 
 `docs/design/index.html` is the design document. Open it in a browser. The [issues](https://github.com/mAzurkovic/anvil/issues) list the next tasks.
+
+## Contribute
+
+Bug reports, ideas and code are welcome. Read [how to contribute](CONTRIBUTING.md), or start with a [good first issue](https://github.com/mAzurkovic/anvil/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22).
 
 ## License
 
