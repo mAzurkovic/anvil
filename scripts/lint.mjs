@@ -105,8 +105,8 @@ function checkFile(file) {
     if (/\b(?:hidden\.cjs|skipTaskbar|ANVIL_HIDE)\b/.test(line)) {
       fail(rel, number, 'hidden-window logic is not allowed in src/')
     }
-    const code = line.replace(/\/\/.*$/, '')
-    if (/(?::\s*any\b|\bas\s+any\b|[<,|&]\s*any\s*[>,|&[])/.test(code)) fail(rel, number, 'explicit any is not allowed in src/')
+    const code = line.replace(/'[^']*'|"[^"]*"|`[^`]*`/g, '').replace(/\/\/.*$/, '')
+    if (/(?:[:=]\s*any\b|\bas\s+any\b|[<,|&]\s*any\s*(?:[>,|&[]|$))/.test(code)) fail(rel, number, 'explicit any is not allowed in src/')
   })
 }
 
@@ -129,7 +129,17 @@ function checkProviderParity() {
   }
 }
 
-function checkDiffComments(base) {
+function checkComment(file, number, line) {
+  const text = line.trim()
+  if (/^\/[/*]|\{\/\*|\s\/\/\s/.test(text) && !/\/\/\s*(?:@ts-|eslint-|vite-)/.test(text)) {
+    fail(file, number, 'avoid comments in new code')
+  }
+}
+
+function checkNewComments(base) {
+  for (const file of git('ls-files', '--others', '--exclude-standard', '--', 'src', 'tests').split('\n').filter(Boolean)) {
+    readFileSync(file, 'utf8').split('\n').forEach((line, index) => checkComment(file, index + 1, line))
+  }
   const diffArgs = base === git('rev-parse', 'HEAD') ? ['HEAD'] : [base]
   const diff = git('diff', '-U0', ...diffArgs, '--', 'src', 'tests')
   let currentFile = ''
@@ -141,10 +151,7 @@ function checkDiffComments(base) {
       const hit = line.match(/\+(\d+)/)
       currentLine = hit ? Number(hit[1]) : 0
     } else if (line.startsWith('+') && !line.startsWith('+++')) {
-      const added = line.slice(1).trim()
-      if (/^\/[/*]|\{\/\*|\s\/\/\s/.test(added) && !/\/\/\s*(?:@ts-|eslint-|vite-)/.test(added)) {
-        fail(currentFile, currentLine, 'avoid comments in new code')
-      }
+      checkComment(currentFile, currentLine, line.slice(1))
       currentLine++
     }
   }
@@ -226,7 +233,7 @@ checkCssClasses()
 checkUnusedTestHelpers()
 const base = findBase()
 if (base) {
-  checkDiffComments(base)
+  checkNewComments(base)
   checkCommitEmails(base)
 }
 
