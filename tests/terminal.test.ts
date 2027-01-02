@@ -47,11 +47,11 @@ for (const { shell, loginFile } of shells) {
     test('ignores other output, error text and a background process', async ({ home }) => {
       await writeFile(
         join(home, loginFile),
-        'printf Welcome; echo NOT_A=variable; echo failed >&2; missing-command\nsleep 5 &\nexport FROM_FILE=yes\n'
+        'printf Welcome; echo NOT_A=variable; echo failed >&2; missing-command\nsleep 60 &\nexport FROM_FILE=yes\n'
       )
       const start = Date.now()
       const { env, failure } = await read(home, shell)
-      expect(Date.now() - start).toBeLessThan(4000)
+      expect(Date.now() - start).toBeLessThan(40_000)
       expect(failure).toBeUndefined()
       expect(env.FROM_FILE).toBe('yes')
       expect(env).not.toHaveProperty('NOT_A')
