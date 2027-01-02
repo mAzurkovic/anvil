@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+
+email="$(git config user.email || true)"
+case "$email" in
+  *@users.noreply.github.com) exit 0 ;;
+esac
+
+echo "Refusing to commit: git config user.email must end with @users.noreply.github.com (got: ${email:-unset})." >&2
+echo 'Fix with: git config user.email "<id>+<user>@users.noreply.github.com"' >&2
+exit 1

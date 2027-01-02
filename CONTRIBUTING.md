@@ -67,7 +67,7 @@ Each merge to `main` that changes the app makes a new patch release, when all te
 4. Use short, simple English.
 5. The title goes into the release notes, so say what changes for the user. A maintainer adds the label `enhancement`, `bug` or `documentation`, which selects the group in the notes.
 
-This repository is public. Put no secrets, local paths or personal details in commits or pictures. Commits also show your email address. GitHub can give you a [private one](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-email-preferences/setting-your-commit-email-address).
+This repository is public. Put no secrets, local paths or personal details in commits or pictures. Commits also show your email address, so Anvil accepts only the private one that GitHub gives you. `npm install` adds a check that stops a commit with a different address. See [how to set it](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-email-preferences/setting-your-commit-email-address).
 
 You can use a coding agent. [`CLAUDE.md`](CLAUDE.md) has the rules for agents. Read and test the result yourself before you open the pull request.
 
