@@ -9,6 +9,7 @@ import {
   quitForShutdown,
   selectEffort,
   selectFolder,
+  selectMode,
   selectModel,
   sendPrompt,
   startConversation,
@@ -41,7 +42,7 @@ test('the first prompt uses the options of a new session, and the text stays', a
   await message(page).fill('Draft')
   await selectModel(page, 'Opus 5.6')
   await selectEffort(page, 'Max')
-  await modeControl(page).selectOption('Plan')
+  await selectMode(page, 'Plan')
   await expectOptions(page, 'Opus 5.6, Max effort', 'Plan')
   await expect(message(page)).toHaveValue('Draft')
   await sendPrompt(page, claude, 'Hello')
@@ -61,7 +62,7 @@ test('changes apply during a turn and between turns', async ({ anvil, page, clau
   await expectOptions(page, 'Sonnet 5.6, High effort', 'Ask')
   claude.answer('Hi')
   await expect(page.getByText('Hi', { exact: true })).toBeVisible()
-  await modeControl(page).selectOption('Accept edits')
+  await selectMode(page, 'Accept edits')
   await expectOptions(page, 'Sonnet 5.6, High effort', 'Accept edits')
   await selectModel(page, 'Default model')
   await expectOptions(page, 'Default model, High effort', 'Accept edits')
@@ -76,7 +77,7 @@ test('shows a mode and a model that Claude Code changes itself', async ({
   anvil, page, claude, folder
 }) => {
   await selectModel(page, 'Opus 5.6')
-  await modeControl(page).selectOption('Plan')
+  await selectMode(page, 'Plan')
   await selectFolder(anvil, page, folder)
   await sendPrompt(page, claude, 'Hello')
   claude.begin('claude-opus-5-6', 'plan')
@@ -100,7 +101,7 @@ test('a refused change keeps the value and shows the reason', async ({
   await startConversation(anvil, page, claude, folder)
   await expectOptions(page, 'Opus 5.6, Default effort', 'Ask')
   claude.refusal = 'Auto mode is disabled by your organization'
-  await modeControl(page).selectOption('Auto')
+  await selectMode(page, 'Auto', false)
   await expect(page.getByRole('alert')).toHaveText(claude.refusal)
   await expectOptions(page, 'Opus 5.6, Default effort', 'Ask')
 })
@@ -113,7 +114,7 @@ test('each session keeps its own options after a restart', async ({
   await startConversation(anvil, page, claude, folder)
   await selectModel(page, 'Sonnet 5.6')
   await selectEffort(page, 'High')
-  await modeControl(page).selectOption('Plan')
+  await selectMode(page, 'Plan')
   await expectOptions(page, 'Sonnet 5.6, High effort', 'Plan')
   await startNext(page, claudes, 'Second')
   await expectOptions(page, 'Opus 5.6, Default effort', 'Ask')

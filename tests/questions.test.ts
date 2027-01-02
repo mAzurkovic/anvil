@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, modeControl, selectFolder, selectModel, sendPrompt, startConversation, test } from './anvil'
+import { expect, selectFolder, selectMode, selectModel, sendPrompt, startConversation, test } from './anvil'
 
 const card = (page: Page, name: string | RegExp = /asks a question$/) => page.getByRole('form', { name })
 const button = (page: Page, name: string) => card(page).getByRole('button', { name, exact: true })
@@ -742,7 +742,7 @@ test.describe('Antigravity questions', () => {
     await expect(page.getByRole('region', { name: 'Run this command?' })).toBeVisible()
     await expect(card(page)).toContainText('Keep waiting?')
 
-    await modeControl(page).selectOption('Turbo')
+    await selectMode(page, 'Turbo')
     await expect.poll(() => antigravity.answers).toEqual([
       { id: permId, result: { outcome: { outcome: 'selected', optionId: 'allow_once' } } }
     ])
