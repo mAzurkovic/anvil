@@ -1,5 +1,6 @@
 import { app } from 'electron'
-import { homedir, userInfo } from 'node:os'
+import { userInfo } from 'node:os'
+import { homeDir } from './folders'
 import { readTerminal } from './terminal'
 
 export const dataFolder = app.getPath('userData')
@@ -9,7 +10,7 @@ export const terminal = app.isPackaged
   ? app.whenReady().then(() =>
       readTerminal({
         shell: userInfo().shell!,
-        home: homedir(),
+        home: homeDir(),
         locale: app.getSystemLocale(),
         env: process.env
       })

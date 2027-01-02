@@ -1,11 +1,10 @@
-import { useLayoutEffect, useRef, type KeyboardEvent } from 'react'
+import { useRef, type KeyboardEvent } from 'react'
+import { Dialog } from '../ui/Dialog'
 
 export function CloseQuestion({ title, text, button, onAnswer }: Omit<CloseQuestion, 'id'> & {
   onAnswer: (confirmed: boolean) => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
-
-  useLayoutEffect(() => dialog.current!.showModal(), [])
 
   function closeOnlyQuestion(event: KeyboardEvent) {
     if (event.key !== 'Escape') return
@@ -14,8 +13,8 @@ export function CloseQuestion({ title, text, button, onAnswer }: Omit<CloseQuest
   }
 
   return (
-    <dialog
-      ref={dialog}
+    <Dialog
+      dialogRef={dialog}
       className="close-question"
       aria-labelledby="close-question-title"
       aria-describedby="close-question-text"
@@ -29,6 +28,6 @@ export function CloseQuestion({ title, text, button, onAnswer }: Omit<CloseQuest
         <button>Cancel</button>
         <button value="confirm" className="allow">{button}</button>
       </form>
-    </dialog>
+    </Dialog>
   )
 }

@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Dialog } from '../ui/Dialog'
 import { ProviderIcon } from '../ui/ProviderIcon'
 import { StateDot } from '../ui/StateDot'
 
@@ -37,8 +38,6 @@ export function Search({ state: { workspaces, sessions }, onClose }: {
   ].filter(({ name }) => plain(name).includes(query))
   const selected = results.find(({ id }) => id === selectedId) ?? results[0]
 
-  useLayoutEffect(() => dialog.current!.showModal(), [])
-
   useLayoutEffect(() => {
     dialog.current!.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [selected?.id, text])
@@ -57,21 +56,15 @@ export function Search({ state: { workspaces, sessions }, onClose }: {
     if (next) setSelectedId(next.id)
   }
 
-  function onMouseDown(event: MouseEvent) {
-    if (event.target instanceof HTMLInputElement) return
-    event.preventDefault()
-    if (event.target === dialog.current && event.detail < 2) onClose()
-  }
-
   // Escape sends cancel immediately, but close only later. Until then, Anvil ignores shortcuts.
   return (
-    <dialog
-      ref={dialog}
+    <Dialog
+      dialogRef={dialog}
       className="search"
       aria-label="Search"
       onCancel={onClose}
       onClose={onClose}
-      onMouseDown={onMouseDown}
+      onBackdropClose={onClose}
     >
       <input
         role="combobox"
@@ -107,6 +100,6 @@ export function Search({ state: { workspaces, sessions }, onClose }: {
         ))}
       </div>
       <p role="status">{!results.length && 'No sessions or workspaces match.'}</p>
-    </dialog>
+    </Dialog>
   )
 }

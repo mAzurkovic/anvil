@@ -1,5 +1,6 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { CloseButton } from '../ui/buttons'
+import { Dialog } from '../ui/Dialog'
 import { Icon } from '../ui/Icon'
 
 const plain = (text: string) => text.normalize().toLowerCase()
@@ -86,7 +87,6 @@ export function FolderExplorer({ sessionId, onClose }: {
   }
 
   useLayoutEffect(() => {
-    dialog.current!.showModal()
     filterRef.current?.focus()
   }, [])
 
@@ -178,14 +178,7 @@ export function FolderExplorer({ sessionId, onClose }: {
     }
   }
 
-  function onMouseDown(event: MouseEvent<HTMLDialogElement>) {
-    if (event.target === dialog.current) {
-      event.preventDefault()
-      if (event.detail < 2) onClose()
-      return
-    }
-    if (event.target instanceof Element && event.target.closest('input, button, label')) return
-    event.preventDefault()
+  function exitEditOnBackgroundMouseDown() {
     if (editingPath && !pathError) {
       setEditingPath(false)
       filterRef.current?.focus()
@@ -204,13 +197,14 @@ export function FolderExplorer({ sessionId, onClose }: {
   }
 
   return (
-    <dialog
-      ref={dialog}
+    <Dialog
+      dialogRef={dialog}
       aria-labelledby="folder-explorer-title"
       onCancel={onClose}
       onClose={onClose}
+      onBackdropClose={onClose}
       onKeyDown={onKeyDown}
-      onMouseDown={onMouseDown}
+      onNonInteractiveMouseDown={exitEditOnBackgroundMouseDown}
     >
       <div className="folder-explorer">
         <div className="folder-explorer-bar">
@@ -345,6 +339,6 @@ export function FolderExplorer({ sessionId, onClose }: {
           </div>
         </div>
       </div>
-    </dialog>
+    </Dialog>
   )
 }
