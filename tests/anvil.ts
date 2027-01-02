@@ -367,6 +367,8 @@ export const test = base.extend<{
         args: [...args, ...hiddenArgs, `--user-data-dir=${dataFolder}`],
         env: {
           ...(process.env as Record<string, string>),
+          XDG_CACHE_HOME: join(dataFolder, 'cache'),
+          XDG_CONFIG_HOME: join(dataFolder, 'config'),
           ANVIL_CLAUDE_PATH: join(__dirname, 'fake-claude.mjs'),
           ANVIL_CODEX_PATH: join(__dirname, codexInstalled ? 'fake-codex.mjs' : 'not-installed'),
           ANVIL_ANTIGRAVITY_PATH: join(
@@ -527,6 +529,11 @@ export async function selectEffort(page: Page, name: string) {
   await effortControl(page).selectOption(name)
   await page.keyboard.press('Escape')
   await expect(modelMenu(page)).toHaveCount(0)
+}
+
+export async function selectMode(page: Page, name: string, wait = true) {
+  await modeControl(page).selectOption(name)
+  if (wait) await expect(modeControl(page).locator('option:checked')).toHaveText(name)
 }
 
 export async function expectOptions(page: Page, modelAndEffort: string, mode: string) {

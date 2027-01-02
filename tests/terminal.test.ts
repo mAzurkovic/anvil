@@ -1,8 +1,9 @@
 import { expect, test as base } from '@playwright/test'
-import { chmod, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { readTerminal } from '../src/main/terminal'
+import { isRunning } from './anvil'
 
 const basicPath = '/usr/bin:/bin:/usr/sbin:/sbin'
 const shells = [
@@ -47,11 +48,12 @@ for (const { shell, loginFile } of shells) {
     test('ignores other output, error text and a background process', async ({ home }) => {
       await writeFile(
         join(home, loginFile),
-        'printf Welcome; echo NOT_A=variable; echo failed >&2; missing-command\nsleep 60 &\nexport FROM_FILE=yes\n'
+        'printf Welcome; echo NOT_A=variable; echo failed >&2; missing-command\nsleep 300 &\necho $! > "$HOME/background"\nexport FROM_FILE=yes\n'
       )
-      const start = Date.now()
       const { env, failure } = await read(home, shell)
-      expect(Date.now() - start).toBeLessThan(40_000)
+      const background = Number(await readFile(join(home, 'background'), 'utf8'))
+      expect(isRunning(background)).toBe(true)
+      process.kill(background)
       expect(failure).toBeUndefined()
       expect(env.FROM_FILE).toBe('yes')
       expect(env).not.toHaveProperty('NOT_A')

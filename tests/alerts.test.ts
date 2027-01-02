@@ -64,7 +64,7 @@ for (const [way, state, act] of [
   ['is stopped', 'Ready', (claude) => claude.endStopped()],
   ['loses its Claude Code', 'Ready', (claude) => claude.exit(1)]
 ] as [string, string, (claude: FakeClaude) => void][]) {
-  test(`a session that is not open and ${way} makes one sound`, async ({ anvil, page, claude, second }) => {
+  test(`a session that is not open and ${way} makes one sound`, async ({ anvil, page, claude, second: _second }) => {
     await expectSounds(anvil, 0)
     act(claude)
     await expectState(page, 'Hello', state)
@@ -113,7 +113,7 @@ async function answerWithWorkInBackground(page: Page, claude: FakeClaude, title:
     .toBeNull()
 }
 
-test('a session is ready only when all of its work in the background ends', async ({ anvil, page, claude, second }) => {
+test('a session is ready only when all of its work in the background ends', async ({ anvil, page, claude, second: _second }) => {
   await answerWithWorkInBackground(page, claude, 'Hello', 'Review', 'Tests')
   claude.runInBackground('Tests')
   await page.waitForTimeout(SOUND_GAP_MS)
@@ -128,7 +128,7 @@ test('a session is ready only when all of its work in the background ends', asyn
   await expectSounds(anvil, 1)
 })
 
-test('the switch turns the sound off and on, but not the number', async ({ anvil, page, claude, second }) => {
+test('the switch turns the sound off and on, but not the number', async ({ anvil, page, claude, second: _second }) => {
   await clickMenuItem(anvil)
   await showSection(page, 'Alerts')
   await expect(soundSwitch(page)).toBeChecked()

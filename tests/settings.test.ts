@@ -6,8 +6,8 @@ import {
   defaultModel,
   expect,
   expectOptions,
-  modeControl,
   selectDefaultModel,
+  selectMode,
   selectModel,
   startConversation,
   startedWith,
@@ -122,7 +122,7 @@ test('an option that the user changed in a session keeps its value, also after a
   let page = await anvil.firstWindow()
   await setDefaults(page, { Model: 'Sonnet 5.6', 'Permission mode': 'Plan' })
   await selectModel(page, 'Opus 5.6')
-  await modeControl(page).selectOption('Default')
+  await selectMode(page, 'Default')
   await expectOptions(page, 'Opus 5.6, Default effort', 'Default')
   await expectDefaults(page, 'Sonnet 5.6', 'Default', 'Plan')
   await setDefaults(page, { Model: 'Haiku 5.5', 'Permission mode': 'Accept edits' })

@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { themes } from '../../shared/themes'
 import { CloseButton } from '../ui/buttons'
+import { Dialog } from '../ui/Dialog'
 import { Icon, slidersIcon } from '../ui/Icon'
 import { ModelMenu } from '../ui/ModelMenu'
 import { agentName } from '../ui/ProviderIcon'
@@ -46,18 +47,11 @@ export function Settings({ state: { defaults, defaultModels, models, problems, s
   const shownModel = model === null ? defaultLabel(agent) : modelName
 
   useLayoutEffect(() => {
-    dialog.current!.showModal()
     dialog.current!.querySelector<HTMLElement>('.model-control')!.focus()
   }, [])
 
-  function onMouseDown(event: MouseEvent) {
-    if (event.target !== dialog.current) return
-    event.preventDefault()
-    if (event.detail < 2) onClose()
-  }
-
   return (
-    <dialog ref={dialog} aria-label="Settings" onClose={onClose} onMouseDown={onMouseDown}>
+    <Dialog dialogRef={dialog} aria-label="Settings" onClose={onClose} onBackdropClose={onClose}>
       <div className="settings">
         <div className="settings-bar">
           <h2>Settings</h2>
@@ -141,6 +135,6 @@ export function Settings({ state: { defaults, defaultModels, models, problems, s
           )}
         </div>
       </div>
-    </dialog>
+    </Dialog>
   )
 }

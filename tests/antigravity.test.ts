@@ -2,7 +2,7 @@ import type { ElectronApplication, Page } from '@playwright/test'
 import { join } from 'node:path'
 import {
   defaultModel, effortControl, expect, expectOptions, isRunning, modeControl, modelControl, modelMenu,
-  provider, quitForShutdown, selectDefaultModel, selectEffort, selectFolder, selectModel, sendPrompt,
+  provider, quitForShutdown, selectDefaultModel, selectEffort, selectFolder, selectMode, selectModel, sendPrompt,
   startConversation, test
 } from './anvil'
 import type { FakeAntigravity } from './antigravity'
@@ -110,12 +110,12 @@ test.describe('with Antigravity', () => {
     await expect(effortControl(page)).toHaveCount(0)
     await page.keyboard.press('Escape')
 
-    await modeControl(page).selectOption('Turbo')
+    await selectMode(page, 'Turbo')
     await selectModel(page, 'Opus 5.6', 'Claude Code')
     await expect(listedModes(page)).toHaveText(['Default', 'Ask', 'Accept edits', 'Plan', 'Auto'])
     await expectOptions(page, 'Opus 5.6, Default effort', 'Default')
 
-    await modeControl(page).selectOption('Plan')
+    await selectMode(page, 'Plan')
     await selectModel(page, 'Gemini Neon', 'Antigravity')
     await expectOptions(page, 'Gemini Neon, High effort', 'Auto')
 
@@ -205,7 +205,7 @@ test.describe('with Antigravity', () => {
     anvil, page, antigravity, folder
   }) => {
     await prepare(anvil, page, folder)
-    await modeControl(page).selectOption('Request Review')
+    await selectMode(page, 'Request Review')
     await sendPrompt(page, antigravity, 'Hello')
 
     const first = antigravity.requestPermission({
@@ -235,7 +235,7 @@ test.describe('with Antigravity', () => {
     })
     await expect(lines(page)).toHaveText('Edita.txtdenied')
 
-    await modeControl(page).selectOption('Turbo')
+    await selectMode(page, 'Turbo')
     await expectOptions(page, 'Gemini Neon, High effort', 'Turbo')
     const third = antigravity.requestPermission({ toolCallId: 'cmd-2', kind: 'execute', rawInput: { command: 'echo turbo' } })
     await expect.poll(() => antigravity.answers[2]).toEqual({
@@ -254,7 +254,7 @@ test.describe('with Antigravity', () => {
     await begin(anvil, page, antigravity, folder)
     await selectModel(page, 'Gemini Helium')
     await selectEffort(page, 'Extra')
-    await modeControl(page).selectOption('Request Review')
+    await selectMode(page, 'Request Review')
     await expectOptions(page, 'Gemini Helium, Extra effort', 'Request Review')
 
     await page.getByRole('button', { name: 'Stop' }).click()
@@ -304,7 +304,7 @@ test.describe('with Antigravity', () => {
   }) => {
     await selectFolder(anvil, page, folder)
     await selectModel(page, 'GPT-6.1 Sol', 'ChatGPT')
-    await modeControl(page).selectOption('Full access')
+    await selectMode(page, 'Full access')
     await sendPrompt(page, codex, 'Hello')
     expect(codex.sent('thread/settings/update')).toContainEqual(
       expect.objectContaining({ approvalPolicy: 'never', sandboxPolicy: { type: 'dangerFullAccess' } })

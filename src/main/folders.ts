@@ -4,7 +4,11 @@ import { join, resolve } from 'node:path'
 
 const byName = new Intl.Collator(undefined, { sensitivity: 'base' })
 
-export function expandHome(input: string, home = resolve(homedir())) {
+export function homeDir() {
+  return resolve(homedir())
+}
+
+export function expandHome(input: string, home = homeDir()) {
   if (input === '~') return home
   if (input.startsWith('~/')) return join(home, input.slice(2))
   return input
@@ -61,7 +65,7 @@ export async function listFolder(
   input?: string,
   base?: string
 ): Promise<FolderResult> {
-  const home = resolve(homedir())
+  const home = homeDir()
   if (input === undefined) {
     const start = sessionFolder && (await isDirectory(sessionFolder)) ? resolve(sessionFolder) : home
     return { listing: await readFolder(start, home) }

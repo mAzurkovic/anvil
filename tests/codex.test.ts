@@ -17,6 +17,7 @@ import {
   selectDefaultModel,
   selectEffort,
   selectFolder,
+  selectMode,
   selectModel,
   sendPrompt,
   startConversation,
@@ -192,19 +193,19 @@ test.describe('with Codex', () => {
       }
       await prepare(anvil, page, folder)
       await selectEffort(page, 'High')
-      await modeControl(page).selectOption(mode)
+      await selectMode(page, mode)
       await sendToCodex(page, codex, 'Hello')
       const updates = () => codex.sent('thread/settings/update')
       expect(updates()).toEqual([expected])
       await expectOptions(page, 'GPT-6.1 Sol, High effort', mode)
 
       const other = mode === 'Ask' ? 'Plan' : 'Ask'
-      await modeControl(page).selectOption(other)
+      await selectMode(page, other)
       await expect.poll(updates).toHaveLength(2)
       await expectOptions(page, 'GPT-6.1 Sol, High effort', other)
       codex.answer('Hi')
       await expect(working(page)).toHaveCount(0)
-      await modeControl(page).selectOption(mode)
+      await selectMode(page, mode)
       await expect.poll(updates).toHaveLength(3)
       expect(updates()[2]).toEqual(expected)
       await expectOptions(page, 'GPT-6.1 Sol, High effort', mode)
@@ -403,7 +404,7 @@ test.describe('with Codex', () => {
     codex.beginTurn(codex.turn!)
     codex.say('Started')
     await expect(page.locator('.answer')).toHaveText('Started')
-    await modeControl(page).selectOption('Plan')
+    await selectMode(page, 'Plan')
     await expect.poll(() => codex.sent('thread/settings/update')).toHaveLength(2)
     await expectOptions(page, 'GPT-6.1 Sol, Medium effort', 'Plan')
     const pid = codex.sessionPid!

@@ -1,7 +1,6 @@
 import { app, dialog, nativeTheme } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { homedir } from 'node:os'
-import { basename, join, resolve } from 'node:path'
+import { basename, join } from 'node:path'
 import { colors } from '../shared/colors'
 import { perAgent } from '../shared/providers'
 import { inboxState } from '../shared/states'
@@ -9,6 +8,7 @@ import { themes } from '../shared/themes'
 import { noPlan, type AgentProcess } from './agents/agent'
 import { dataFolder } from './environment'
 import { emit } from './events'
+import { homeDir } from './folders'
 import { needOf } from './need'
 import { defaults, listModels, loadAgentOptions, noOptions, shownOptions } from './options'
 import { openStorage, type SavedItem, type SavedSession, type SavedWorkspace } from './storage'
@@ -102,7 +102,7 @@ export function nameOf({ name, folder }: SavedWorkspace) {
 }
 
 function shortFolder(folder: string | null) {
-  const home = resolve(homedir())
+  const home = homeDir()
   return folder && `${folder}/`.startsWith(`${home}/`) ? `~${folder.slice(home.length)}` : folder
 }
 

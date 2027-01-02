@@ -6,6 +6,7 @@
   "main": "out/main/index.js",
   "scripts": {
     "postinstall": "install-electron",
+    "prepare": "git config core.hooksPath .githooks || true",
     "dev": "electron-vite dev",
     "test": "electron-vite build && playwright test",
     "test:slow": "electron-vite build && SCREEN_DELAY_MS=700 playwright test",
