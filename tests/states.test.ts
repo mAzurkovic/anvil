@@ -84,7 +84,7 @@ test('shows the green dot after an error, after a stop and when Claude Code ends
 })
 
 test.describe('open approvals', () => {
-  test.beforeEach(async ({ page, claude, second }) => {
+  test.beforeEach(async ({ page, claude, second: _second }) => {
     claude.askToRun('one', 'Bash', { command: 'one' })
     claude.askToRun('two', 'Bash', { command: 'two' })
     await expectStates(page, ['Needs your answer', 'Working'])
@@ -133,7 +133,7 @@ test('a workspace shows its most important state, also when it is collapsed', as
 })
 
 test.describe('after a restart', () => {
-  test('shows the old green dots and one for each interrupted session', async ({ anvil, page, claude, claudes, launch, second }) => {
+  test('shows the old green dots and one for each interrupted session', async ({ anvil, page, claude, claudes, launch, second: _second }) => {
     const third = await startNext(page, claudes, 'Third')
     await startNext(page, claudes, 'Fourth')
     const last = await startNext(page, claudes, 'Last')
